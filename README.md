@@ -15,7 +15,15 @@ npm ci
 npm run build
 ```
 
-Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 34 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discovered locations are stored locally when the browser permits.
+Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 36 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discovered locations are stored locally when the browser permits.
+
+## See the new hulls in 1.1.0
+
+1. Open **Hangar → Inspect in 3D** or press **X** in flight or on the ground. Drag to rotate the vehicle. Scroll or use **+ / −** to inspect the surface and press **R** to reset the view.
+2. Switch the preview with **1 / 2 / 3** or the arrow buttons. Look for the two illuminated bands on Vesper, the three exhaust panels on Kestrel and the suspended core on Halo.
+3. Choose **Pilot** to take that vehicle into your current location. **Esc** or **X** returns without changing your selection. Try **N** after an Earth landing to see how the red lights illuminate the ground at night.
+
+The gunmetal finish uses a generated relief map, variable roughness and reflected light. Each model has its own arrangement of panel seams, vents, lens housings and red LED cells. The inspection view shares the 3D geometry and materials used in flight.
 
 ## Flying
 

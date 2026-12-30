@@ -1,3 +1,4 @@
+import { inspectionRoom } from './inspection.js';
 import * as T from 'three';
 import { catalog, LY } from './catalog.js';
 import {
@@ -98,16 +99,27 @@ function notice(s) {
   $('#notice').style.opacity = 1;
   timer = setTimeout(() => ($('#notice').style.opacity = 0), 2300);
 }
+let inspection;
+const modelFor = (i) => (fleet[i] ??= makeCraft(i));
+function inspect() {
+  if (transition || boot) return;
+  closePanel();
+  inspection ??= inspectionRoom(renderer, modelFor, choose, closePanel);
+  $('#hud').hidden = true;
+  $('#notice').style.opacity = 0;
+  mod = 'inspect';
+  inspection.open(model);
+}
 function choose(i) {
   if (ship) ship.removeFromParent();
   model = i;
-  ship = fleet[i] ??= makeCraft(i);
+  ship = modelFor(i);
   (site?.env || scene).add(ship);
   $('#badge').innerHTML = badge(i);
   $('#craft strong').textContent = ships[i][0];
   if (site) {
     ship.scale.setScalar(1);
-    site.env.userData.light.color.set(ships[i][2]);
+    site.setCraft(i, ship);
     ship.position.set(0, 0.61, 0);
     ship.rotation.set(0, 0.15, 0);
     ship.visible = true;
@@ -255,6 +267,10 @@ function resetKeys() {
   $('#stick b').style.transform = 'none';
 }
 function closePanel() {
+  if (mod === 'inspect') {
+    inspection.close();
+    $('#hud').hidden = hide;
+  }
   mod = '';
   $('#modal').hidden = true;
   resetKeys();
@@ -301,8 +317,7 @@ function advance(now) {
       yaw = 0;
       pitch = -0.12;
       vel.setScalar(0);
-      site.env.environment = envMap.texture;
-      site.env.environmentIntensity = 0.25;
+      site.env.environmentIntensity = 0.35;
       cam.far = 3600;
       cam.near = 0.045;
       cam.fov = 67;
@@ -526,7 +541,9 @@ function panel(a) {
             '</span></div></button>',
         )
         .join('') +
-      '</div>';
+      '</div><div class="inspect-row">' +
+      button('inspect', 'Inspect in 3D', 'cam') +
+      '<kbd>X</kbd></div>';
   }
   if (a === 'log') {
     const list = catalog.filter((b) => journal[b.id]);
@@ -591,6 +608,7 @@ function panel(a) {
         ['Star atlas / hangar / logbook', 'M H J'],
         ['Hide controls / full screen', 'V F'],
         ['Choose craft', '1 2 3'],
+        ['Inspect the hull', 'X'],
       ]
         .map(([s, k]) => row(s, keys(k)))
         .join('') +
@@ -655,6 +673,8 @@ function action(a) {
   if (transition || boot) return;
   if (['atlas', 'hangar', 'log', 'help', 'info'].includes(a)) return panel(a);
   switch (a) {
+    case 'inspect':
+      return inspect();
     case 'fly':
       closePanel();
       break;
@@ -729,6 +749,10 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (mod === 'inspect') {
+    if (!e.repeat || e.code !== 'KeyX') inspection.key(e);
+    return;
+  }
   if (e.code === 'Escape') {
     if (hide) {
       hide = false;
@@ -736,12 +760,14 @@ window.addEventListener('keydown', (e) => {
     }
     return closePanel();
   }
+  if (mod === 'hangar' && e.code === 'KeyX') return inspect();
   if (mod || transition || boot) return;
   if (e.target.type === 'range' && e.code.startsWith('Arrow')) return;
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
   held.add(e.code);
   const a = {
+    KeyX: 'inspect',
     KeyM: 'atlas',
     KeyH: 'hangar',
     KeyJ: 'log',
@@ -768,7 +794,7 @@ window.addEventListener('keydown', (e) => {
     refresh();
   }
   if (/^Digit[123]$/.test(e.code)) {
-    choose(Number(e.key) - 1);
+    choose(Number(e.code.slice(-1)) - 1);
     notice('Piloting ' + ships[model][0]);
   }
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
@@ -784,12 +810,17 @@ window.addEventListener('keyup', (e) => held.delete(e.code));
 window.addEventListener('blur', resetKeys);
 const canvas = renderer.domElement;
 canvas.onpointerdown = (e) => {
+  if (mod === 'inspect') {
+    canvas.setPointerCapture(e.pointerId);
+    return inspection.down(e);
+  }
   if (mod || transition || boot) return;
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   if (orbit) orbitToggle();
 };
 canvas.onpointermove = (e) => {
+  if (mod === 'inspect') return inspection.move(e);
   if (e.pointerId !== drag?.id) return;
   let speed = (0.0039 * ships[model][5]) / zoom;
   yaw -= (e.clientX - drag.x) * speed;
@@ -797,8 +828,12 @@ canvas.onpointermove = (e) => {
   drag.x = e.clientX;
   drag.y = e.clientY;
 };
-canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
+canvas.onpointerup = canvas.onpointercancel = () => {
+  drag = null;
+  inspection?.up();
+};
 canvas.onwheel = (e) => {
+  if (mod === 'inspect') return inspection.wheel(e);
   if (!site) zoom = clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.62, 4);
 };
 $('#stick').onpointerdown = (e) => {
@@ -957,6 +992,7 @@ function walk(dt, u) {
     ship.position.y = 0.61 + s * s * 22;
   } else ship.position.y = 0.61 + 0.016 * sin(sim * 2);
   site.update(dt, sim, cam);
+  site.reflect(renderer, ship);
   renderer.render(site.env, cam);
 }
 let last = 0,
@@ -986,6 +1022,11 @@ function frame(now) {
       return;
     }
     boot = false;
+  }
+  if (mod === 'inspect') {
+    inspection.render();
+    requestAnimationFrame(frame);
+    return;
   }
   const u = transition ? advance(now) : 0;
   if (site) walk(dt, u);

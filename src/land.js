@@ -553,10 +553,9 @@ export function siteScene(b, ship) {
     }),
   );
   env.add(storm);
-  const blue = new T.PointLight(0x4deaff, 6, 6);
-  blue.position.y = 0.46;
-  env.add(blue);
-  env.userData.light = blue;
+  // A pair of red lights illuminates the real landing surface below the emitters.
+  const spill = [-1, 1].map(() => new T.PointLight(0xff1408, 2.35, 4.3, 2));
+  env.add(...spill);
   const torch = new T.PointLight(0xffeddc, 0, 21);
   env.add(torch);
   const globe =
@@ -567,7 +566,49 @@ export function siteScene(b, ship) {
     globe.position.set(130, 127, -470);
     env.add(globe);
   }
+  const localMap = new T.WebGLCubeRenderTarget(96, { type: T.HalfFloatType });
+  const eyeProbe = new T.CubeCamera(0.09, 2300, localMap);
+  const lake = new T.MeshBasicMaterial({ color: 0x21435c });
+  let previous = -1,
+    weatherAt = null;
   const state = {
+    craft: ship,
+    setCraft(index, current) {
+      state.craft = current;
+      spill.forEach((l, j) =>
+        l.position.set((j ? 1 : -1) * (index === 1 ? 1.04 : 0.87), 0.37, index === 1 ? 1.14 : 0.38),
+      );
+      previous = -1;
+    },
+    reflect(renderer, current) {
+      if (Math.abs(state.phase - previous) < 0.042 && state.weather === weatherAt) return;
+      if (current.position.y > 1.2) return;
+      const auto = renderer.shadowMap.autoUpdate;
+      const material = water?.material,
+        drawWater = water?.onBeforeRender;
+      try {
+        // Do not reflect the previous orbital cube, self, or another live water pass.
+        current.visible = false;
+        env.environment = null;
+        if (water) {
+          water.material = lake;
+          water.onBeforeRender = () => {};
+        }
+        renderer.shadowMap.autoUpdate = false;
+        eyeProbe.position.copy(current.position);
+        eyeProbe.update(renderer, env);
+        previous = state.phase;
+        weatherAt = state.weather;
+      } finally {
+        current.visible = true;
+        env.environment = localMap.texture;
+        if (water) {
+          water.material = material;
+          water.onBeforeRender = drawWater;
+        }
+        renderer.shadowMap.autoUpdate = auto;
+      }
+    },
     env,
     b,
     H,
@@ -622,7 +663,8 @@ export function siteScene(b, ship) {
     env.fog.density = empty
       ? 0.00018
       : (b.i === 3 ? 0.018 : 0.0032) + stormy * (b.i === 4 ? 0.0045 : 0.003);
-    env.environmentIntensity = 0.04 + 0.21 * day;
+    env.environmentIntensity = 0.21 + 0.46 * day;
+    for (const light of spill) light.position.y = state.craft.position.y - 0.24;
     if (water) {
       const m = water.material.uniforms;
       m.time.value = t;
@@ -645,8 +687,10 @@ export function siteScene(b, ship) {
     fly(t);
   };
   state.dispose = () => {
-    env.remove(ship);
+    env.remove(state.craft);
     key.shadow.dispose();
+    localMap.dispose();
+    lake.dispose();
     normals?.dispose();
     foliage?.dispose();
     bank?.map.dispose();

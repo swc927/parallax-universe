@@ -1,3 +1,5 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { armor, diodeMatrix } from './finish.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -5,15 +7,15 @@ export const ships = [
   [
     'Vesper',
     'Disc',
-    '#5eeeff',
-    'A silver survey saucer with balanced thrust and a panoramic observation dome.',
+    '#ff8275',
+    'A titanium survey saucer with balanced thrust and a panoramic observation dome.',
     1,
     1,
   ],
   [
     'Kestrel',
     'Delta',
-    '#ffac54',
+    '#ff8275',
     'An angular interceptor with three engines. Quickest in a straight line.',
     1.62,
     0.83,
@@ -21,7 +23,7 @@ export const ships = [
   [
     'Halo',
     'Annular',
-    '#cb91ff',
+    '#ff8275',
     'A suspended core within twin field rings. Slow approach and precise lateral control.',
     0.71,
     1.37,
@@ -62,237 +64,415 @@ export function flare(color, w, h, opacity = 1) {
 }
 export function makeCraft(index) {
   const root = new T.Group(),
-    batch = new Map(),
-    color = ships[index][2],
-    hot = new T.Color(color);
-  const alloy = (color, m = 0.8, r = 0.25) =>
-    new T.MeshStandardMaterial({
-      color,
-      metalness: m,
-      roughness: r,
-      envMapIntensity: 1.55,
-      side: T.DoubleSide,
-    });
-  const silver = alloy(index === 1 ? 0x68717e : 0xc6d1de, 0.77, 0.28),
-    shine = alloy(0xf5fbff, 0.94, 0.14),
-    steel = alloy(0x4a5260),
-    graphite = alloy(0x1c222e, 0.53, 0.37),
-    bronze = alloy(0xb59670, 0.81, 0.31);
-  const glass = alloy(0x123551, 0.77, 0.075),
-    light = new T.MeshBasicMaterial({ color: hot.clone().lerp(new T.Color('white'), 0.54) }),
-    neon = new T.MeshBasicMaterial({ color }),
-    gold = new T.MeshBasicMaterial({ color: 0xffb567 });
-  const at = (geo, m, x = 0, y = 0, z = 0, rot = 0) => {
-    geo.rotateY(rot);
-    geo.translate(x, y, z);
+    batch = new Map();
+  const alloy = (color, m, r, damage = 1) => armor(color, m, r, damage, index);
+  const shell = alloy(0x4c586b, 0.78, 0.365),
+    inset = alloy(0x202536, 0.68, 0.425, 0.85),
+    gasket = alloy(0x0f131d, 0.38, 0.51, 0.45),
+    panel = alloy(0x343d4e, 0.73, 0.345),
+    edge = alloy(0x8190a3, 0.9, 0.24, 0.57),
+    brushed = alloy(0x616c7b, 0.84, 0.315, 0.81),
+    glass = alloy(0x17243a, 0.69, 0.108, 0.065);
+  const lens = new T.MeshBasicMaterial({ color: 0xff1c10 }),
+    core = new T.MeshBasicMaterial({ color: 0xff9873 }),
+    matrix = diodeMatrix();
+  const { sin, cos, PI } = Math;
+  // Assemble parts once in hull coordinates, then batch by finish.
+  function at(geometry, m, x = 0, y = 0, z = 0, angle = 0) {
+    geometry.rotateY(angle);
+    geometry.translate(x, y, z);
     if (!batch.has(m)) batch.set(m, []);
-    batch.get(m).push(geo.index ? geo.toNonIndexed() : geo);
-  };
-  const ball = (x, y, z, w, h, d, m) => at(new T.SphereGeometry(1, 56, 28).scale(w, h, d), m, x, y, z);
-  const box = (x, y, z, w, h, d, m, a = 0) => at(new T.BoxGeometry(w, h, d), m, x, y, z, a);
-  const ring = (r, t, y, m, arc = tau, a = 0, x = 0, z = 0) =>
-    at(
-      new T.TorusGeometry(r, t, 8, Math.max(6, Math.ceil((112 * arc) / tau)), arc).rotateX(-Math.PI / 2),
-      m,
-      x,
-      y,
-      z,
-      a,
-    );
-  const disk = (points, m, span = tau, start = 0) =>
+    batch.get(m).push(geometry.index ? geometry.toNonIndexed() : geometry);
+  }
+  function disk(points, m, span = tau, start = 0) {
     at(
       new T.LatheGeometry(
         points.map((p) => new T.Vector2(...p)),
-        Math.max(5, Math.ceil((128 * span) / tau)),
+        Math.max(5, Math.ceil((192 * span) / tau)),
         start,
         span,
       ),
       m,
     );
-  const glow = (x, y, z, w, h, c = color, f = 1) => {
+  }
+  const ball = (x, y, z, w, h, d, m) => at(new T.SphereGeometry(1, 64, 32).scale(w, h, d), m, x, y, z);
+  const box = (x, y, z, w, h, d, m, a = 0, bevel = 0) =>
+    at(bevel ? new RoundedBoxGeometry(w, h, d, 1, bevel) : new T.BoxGeometry(w, h, d), m, x, y, z, a);
+  function rail(r, t, y, m, span = tau, start = 0) {
+    const points = Math.max(6, Math.ceil((160 * span) / tau));
+    at(new T.TorusGeometry(r, t, 8, points, span).rotateX(-PI / 2), m, 0, y, 0, start - PI / 2);
+  }
+  function radial(n, r, y, w, h, d, m, offset = 0, bevel = 0) {
+    for (let j = 0; j < n; j++) {
+      const a = (tau * (j + offset)) / n;
+      box(r * sin(a), y, r * cos(a), w, h, d, m, a, bevel);
+    }
+  }
+  function bolt(x, y, z, r = 0.017) {
+    at(new T.CylinderGeometry(r * 1.25, r * 1.4, 0.007, 10), gasket, x, y, z);
+    at(new T.CylinderGeometry(r * 0.87, r, 0.011, 6), brushed, x, y + 0.004, z);
+    at(new T.CylinderGeometry(r * 0.44, r * 0.44, 0.002, 6), gasket, x, y + 0.01, z);
+  }
+  function bolts(n, r, y, size = 0.017, offset = 0) {
+    for (let j = 0; j < n; j++) {
+      const a = ((j + offset) * tau) / n;
+      bolt(r * sin(a), y, r * cos(a), size);
+    }
+  }
+  function glow(x, y, z, w, h, f = 0.63, c = '#ff1306') {
     const s = flare(c, w, h, f);
     s.position.set(x, y, z);
     root.add(s);
-  };
-  const radial = (n, r, y, w, h, d, m, offset = 0) => {
-    for (let j = 0; j < n; j++) {
-      let a = (tau * (j + offset)) / n;
-      box(Math.sin(a) * r, y, Math.cos(a) * r, w, h, d, m, a);
+  }
+  function ledArc(r, mid, h, a, span, rows) {
+    const g = new T.LatheGeometry(
+      [new T.Vector2(r, mid - h / 2), new T.Vector2(r, mid + h / 2)],
+      Math.max(8, Math.ceil(span * 36)),
+      a - span / 2,
+      span,
+    );
+    const uv = g.attributes.uv,
+      cols = Math.round((span * r * rows) / h);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * cols, uv.getY(i) * rows);
+    at(g, matrix);
+    const count = Math.ceil((span * r) / 0.21);
+    for (let k = 0; k < count; k++) {
+      const angle = a + ((k + 0.5) / count - 0.5) * span;
+      glow((r + 0.042) * sin(angle), mid + 0.015, (r + 0.042) * cos(angle), 0.61, h * 2.95, 0.465);
     }
-  };
+  }
+  function ledBar(x, y, z, w, h, a = 0, rows = 4) {
+    const p = new T.PlaneGeometry(w, h),
+      uv = p.attributes.uv;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * Math.round((w * rows) / h), uv.getY(i) * rows);
+    at(p, matrix, x, y, z, a);
+    const count = Math.ceil(w / 0.18);
+    for (let k = 0; k < count; k++) {
+      const d = ((k + 0.5) / count - 0.5) * w;
+      glow(
+        x + 0.066 * sin(a) + d * cos(a),
+        y,
+        z + 0.066 * cos(a) - d * sin(a),
+        h * 2.72,
+        h * 2.33,
+        0.55,
+      );
+    }
+  }
+  // Layered sensor pod with a recessed lens, retaining bolts and indicator arc.
+  function sensor(r, y, a, s) {
+    const mount = (geo, m, x, z, h) =>
+      at(geo, m, sin(a) * (r + z) + cos(a) * x, y + h, cos(a) * (r + z) - sin(a) * x, a);
+    function cap(radius, depth, z, m, x = 0, h = 0, n = 36) {
+      mount(
+        new T.CylinderGeometry(radius * s * 0.98, radius * s, depth * s, n).rotateX(PI / 2),
+        m,
+        x * s,
+        z * s,
+        h * s,
+      );
+    }
+    cap(1, 0.42, -0.09, gasket);
+    cap(0.93, 0.13, 0.128, brushed);
+    cap(0.88, 0.14, 0.19, inset);
+    cap(0.72, 0.03, 0.27, gasket);
+    cap(0.59, 0.09, 0.3, edge);
+    cap(0.54, 0.1, 0.32, panel);
+    cap(0.39, 0.16, 0.36, gasket);
+    cap(0.29, 0.09, 0.44, lens);
+    cap(0.17, 0.04, 0.492, core);
+    mount(
+      new T.TorusGeometry(0.685 * s, 0.029 * s, 6, 26, PI * 0.66).rotateZ(0.47),
+      lens,
+      0,
+      0.31 * s,
+      0,
+    );
+    for (let j = 0; j < 8; j++) {
+      const t = (tau * j) / 8;
+      cap(0.055, 0.046, 0.27, edge, 0.812 * cos(t), 0.812 * sin(t), 6);
+    }
+    glow(sin(a) * (r + s * 0.57), y, cos(a) * (r + s * 0.57), 3 * s, 3 * s, 0.74);
+  }
+  // Flush landing rangefinder, visible from beneath the vehicle.
+  function port(x, y, z, r) {
+    const layer = (size, depth, h, m, n = 48) =>
+      at(new T.CylinderGeometry(size * r, (size - 0.022) * r, h * r, n), m, x, y - depth * r, z);
+    layer(1, 0, 0.19, inset);
+    layer(0.94, 0.101, 0.05, brushed);
+    layer(0.89, 0.135, 0.053, gasket);
+    layer(0.723, 0.165, 0.04, edge);
+    layer(0.691, 0.184, 0.035, panel);
+    layer(0.555, 0.203, 0.035, lens);
+    layer(0.5, 0.222, 0.037, inset);
+    layer(0.39, 0.237, 0.036, gasket);
+    layer(0.306, 0.26, 0.038, brushed);
+    layer(0.268, 0.28, 0.038, glass);
+    layer(0.128, 0.299, 0.026, core);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * tau) / 12;
+      const ox = x + sin(a) * r * 0.809,
+        oz = z + cos(a) * r * 0.809;
+      at(new T.CylinderGeometry(0.039 * r, 0.039 * r, 0.041 * r, 6), brushed, ox, y - 0.17 * r, oz);
+    }
+  }
+  function cowl(r, y, h) {
+    const t = y + h * 0.42;
+    disk(
+      [
+        [0.001, y - 0.02],
+        [r * 0.95, y - 0.02],
+        [r, y + 0.012],
+        [r, t],
+        [r * 0.97, t + 0.02],
+        [0.001, t],
+      ],
+      inset,
+    );
+    ball(0, t - 0.01, 0, r * 0.975, h * 0.6, r * 0.975, shell);
+    rail(r * 0.99, 0.017, t, edge);
+    rail(r * 0.985, 0.014, y + 0.006, edge);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * PI) / 2;
+      ledArc(r + 0.002, (t + y) * 0.5, 0.42 * h - 0.025, a, 1.24, 5);
+      sensor(r + 0.017, y + h * 0.245, a + PI * 0.25, h * 0.245);
+    }
+    // Continuous shoulder seam and sunken hex fasteners on the dome.
+    rail(r * 0.757, 0.008, t + 0.367 * h - 0.009, inset);
+    bolts(12, r * 0.716, t + 0.404 * h - 0.006, 0.015, 0.5);
+  }
   if (index === 0) {
     disk(
       [
-        [0.01, -0.37],
-        [0.49, -0.36],
-        [0.78, -0.27],
-        [1.4, -0.2],
-        [1.78, -0.117],
-        [1.81, -0.07],
-        [1.81, 0.045],
-        [1.77, 0.11],
-        [1.45, 0.2],
-        [0.82, 0.315],
-        [0.01, 0.33],
+        [0.001, -0.393],
+        [0.48, -0.38],
+        [1.24, -0.28],
+        [1.72, -0.153],
+        [1.787, -0.103],
+        [1.797, -0.085],
+        [1.797, 0.09],
+        [1.725, 0.148],
+        [1.24, 0.269],
+        [0.78, 0.335],
+        [0.001, 0.336],
       ],
-      graphite,
+      inset,
     );
-    for (let i = 0; i < 48; i++) {
-      const a = (i * tau) / 48,
-        b = tau / 48 - 0.004;
+    const n = 24;
+    for (let i = 0; i < n; i++) {
+      const a = ((i - 0.5) * tau) / n,
+        span = tau / n - 0.006;
       disk(
         [
-          [0.75, 0.35],
-          [1, 0.328],
-          [1.38, 0.243],
-          [1.7, 0.145],
-          [1.802, 0.091],
-          [1.811, 0.05],
+          [0.86, 0.336],
+          [0.882, 0.343],
+          [1.04, 0.325],
+          [1.285, 0.284],
+          [1.59, 0.198],
+          [1.769, 0.143],
+          [1.812, 0.11],
+          [1.814, 0.093],
+          [1.796, 0.081],
         ],
-        i % 6 === 1 ? steel : i % 3 ? silver : shine,
-        b,
-        a,
+        i % 6 === 3 ? panel : shell,
+        span,
+        a + 0.003,
       );
       disk(
         [
-          [1.8, -0.085],
-          [1.74, -0.155],
-          [1.17, -0.256],
-          [0.84, -0.28],
+          [1.79, -0.092],
+          [1.812, -0.108],
+          [1.766, -0.149],
+          [1.36, -0.258],
+          [0.89, -0.326],
+          [0.84, -0.324],
         ],
-        i % 5 === 0 ? steel : silver,
-        b,
-        a,
+        i % 3 ? panel : shell,
+        span,
+        a + 0.003,
       );
-      if (i % 4 !== 0)
-        disk(
-          [
-            [1.813, -0.037],
-            [1.815, 0.018],
-          ],
-          light,
-          b - 0.006,
-          a + 0.003,
-        );
-      else
-        disk(
-          [
-            [1.815, -0.012],
-            [1.815, 0.001],
-          ],
-          bronze,
-          b,
-          a,
-        );
     }
-    for (let [r, y, t, m] of [
-      [1.8, 0.054, 0.012, shine],
-      [1.814, 0.033, 0.009, neon],
-      [1.801, -0.062, 0.014, steel],
-      [1.74, -0.153, 0.018, shine],
-      [1.61, 0.17, 0.013, steel],
-      [1.42, 0.233, 0.009, bronze],
-      [1.29, 0.267, 0.014, graphite],
-      [0.99, 0.338, 0.025, shine],
-      [0.92, 0.368, 0.034, steel],
-      [0.905, 0.4, 0.009, neon],
-      [0.85, 0.425, 0.022, shine],
-      [0.77, -0.29, 0.055, steel],
-      [0.67, -0.33, 0.031, light],
-      [0.46, -0.365, 0.045, steel],
+    for (const [r, w, y, m] of [
+      [1.808, 0.011, 0.09, edge],
+      [1.809, 0.011, -0.104, edge],
+      [1.79, 0.01, -0.14, panel],
+      [1.702, 0.008, 0.164, brushed],
+      [1.529, 0.007, 0.216, gasket],
+      [1.306, 0.011, 0.279, inset],
+      [1.035, 0.009, 0.326, brushed],
+      [0.933, 0.027, 0.349, gasket],
+      [0.894, 0.024, 0.373, brushed],
+      [0.85, 0.024, 0.397, panel],
+      [0.82, 0.021, -0.332, brushed],
+      [0.715, 0.049, -0.35, gasket],
+      [0.676, 0.026, -0.365, lens],
+      [0.52, 0.021, -0.384, edge],
     ])
-      ring(r, t, y, m);
-    radial(96, 1.51, 0.206, 0.016, 0.014, 0.038, graphite);
-    radial(32, 1.131, 0.309, 0.105, 0.017, 0.082, steel);
-    radial(32, 1.133, 0.318, 0.078, 0.008, 0.035, graphite);
-    radial(32, 1.133, 0.323, 0.043, 0.003, 0.01, gold);
-    radial(12, 1.812, -0.008, 0.086, 0.104, 0.022, steel);
-    radial(12, 1.83, -0.008, 0.039, 0.028, 0.013, gold);
-    ball(0, 0.361, 0, 0.84, 0.367, 0.84, glass);
-    ring(0.804, 0.017, 0.47, steel);
-    ring(0.61, 0.012, 0.612, shine);
-    disk(
-      [
-        [0.01, 0.74],
-        [0.26, 0.729],
-        [0.43, 0.693],
-        [0.567, 0.647],
-        [0.594, 0.624],
-      ],
-      silver,
-    );
-    ring(0.43, 0.009, 0.694, steel);
-    ring(0.217, 0.012, 0.736, light);
-    ball(0, 0.735, 0, 0.17, 0.031, 0.17, graphite);
-    for (let j = 0; j < 14; j++) {
-      let a = (tau * (j + 0.5)) / 14;
-      glow(1.84 * Math.sin(a), -0.012, 1.84 * Math.cos(a), 1.12, 0.29, color, 0.68);
+      rail(r, w, y, m);
+    for (let i = 0; i < 12; i++) {
+      const a = (tau * i) / 12;
+      ledArc(1.801, -0.01, 0.155, a, tau / 12 - 0.119, 4);
+      if (i % 3 === 1) sensor(1.804, -0.005, a + PI / 12, 0.114);
     }
-    glow(0, -0.395, 0.18, 1.96, 0.58);
+    radial(12, 1.799, -0.006, 0.174, 0.2, 0.061, panel, 0.5, 0.013);
+    radial(12, 1.831, -0.006, 0.112, 0.11, 0.009, gasket, 0.5);
+    radial(12, 1.84, -0.006, 0.061, 0.018, 0.018, lens, 0.5);
+    radial(24, 1.155, 0.309, 0.101, 0.025, 0.114, inset, 0, 0.009);
+    for (let i = 0; i < 4; i++)
+      radial(24, 1.12 + i * 0.023, 0.324, 0.079, 0.008, 0.011, i === 0 ? brushed : gasket);
+    bolts(24, 1.636, 0.184, 0.016);
+    bolts(24, 1.387, 0.256, 0.015, 0.425);
+    cowl(0.836, 0.391, 0.436);
+    port(0, -0.396, 0, 0.464);
+    radial(24, 1.088, -0.302, 0.099, 0.02, 0.131, inset, 0, 0.009);
+    radial(24, 1.098, -0.314, 0.074, 0.008, 0.026, brushed);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * tau) / 6;
+      port(1.465 * sin(a), -0.221, 1.465 * cos(a), 0.092);
+    }
   } else if (index === 1) {
-    for (let sign of [-1, 1]) {
-      const s = new T.Shape();
-      s.moveTo(0, -1.95);
-      s.lineTo(sign * 1.86, 1.28);
-      s.lineTo(sign * 1.66, 1.39);
-      s.lineTo(sign * 0.08, 0.8);
-      s.closePath();
-      const wing = new T.ExtrudeGeometry(s, {
+    for (const sign of [-1, 1]) {
+      const shape = new T.Shape();
+      shape.moveTo(0, -1.95);
+      shape.lineTo(sign * 1.86, 1.28);
+      shape.lineTo(sign * 1.66, 1.39);
+      shape.lineTo(sign * 0.08, 0.8);
+      shape.closePath();
+      const wing = new T.ExtrudeGeometry(shape, {
         bevelSize: 0.045,
         bevelThickness: 0.056,
         depth: 0.12,
         bevelSegments: 2,
-      }).rotateX(Math.PI / 2);
-      at(wing, silver);
-      box(sign * 0.965, 0.019, -0.212, 0.05, 0.11, 3.39, bronze, sign * 0.52);
-      box(sign * 1.327, 0.049, 0.55, 0.032, 0.067, 1.64, light, sign * 0.52);
-      for (let j = 0; j < 6; j++)
+      }).rotateX(PI / 2);
+      at(wing, shell);
+      const yaw = sign * 0.519;
+      box(sign * 0.91, -0.177, -0.155, 0.097, 0.031, 3.27, inset, yaw, 0.012);
+      for (let i = 0; i < 6; i++) {
+        const z = -1.274 + i * 0.423;
+        box(sign * (z + 1.75) * 0.57, -0.195, z, 0.027, 0.011, 0.36, i % 2 ? lens : brushed, yaw);
+      }
+      box(sign * 0.647, -0.18, 0.388, 0.29, 0.053, 1.15, panel, sign * 0.31, 0.026);
+      for (let i = 0; i < 9; i++) {
+        const z = -0.031 + i * 0.103;
+        box(sign * (0.523 + 0.31 * z), -0.213, z, 0.219, 0.021, 0.038, gasket, sign * 0.31, 0.006);
+      }
+      port(sign * 1.231, -0.18, 0.741, 0.187);
+      // Recessed wing rail with a split red guide strip.
+      box(sign * 0.94, 0.055, -0.207, 0.102, 0.037, 3.32, inset, yaw, 0.012);
+      box(sign * 0.931, 0.075, -0.202, 0.022, 0.012, 3.25, brushed, yaw);
+      for (let j = 0; j < 5; j++) {
+        const z = -0.69 + j * 0.39,
+          x = sign * (z + 1.89) * 0.57;
+        box(x, 0.078, z, 0.033, 0.02, 0.366, lens, yaw);
+        glow(x, 0.089, z, 0.44, 0.15, 0.43);
+      }
+      for (let j = 0; j < 8; j++) {
+        const x = sign * (0.482 + j * 0.076);
+        box(x, 0.078, 0.37 + j * 0.061, 0.063, 0.073, 0.5, graphiteTrim(j), sign * 0.3, 0.011);
+        bolt(x, 0.119, 0.39 + j * 0.061, 0.013);
+      }
+      for (let j = 0; j < 9; j++) {
+        const z = -0.53 + j * 0.205;
+        bolt(sign * (z + 1.95) * 0.47, 0.057, z, 0.016);
+      }
+      // Each outrigger has its own armored shroud and recessed exhaust grid.
+      ball(sign * 1.343, 0.049, 0.937, 0.236, 0.201, 0.523, panel);
+      box(sign * 1.342, 0.032, 1.293, 0.463, 0.306, 0.314, shell, 0, 0.073);
+      box(sign * 1.342, 0.032, 1.45, 0.426, 0.234, 0.05, brushed, 0, 0.025);
+      box(sign * 1.342, 0.032, 1.469, 0.407, 0.206, 0.035, gasket, 0, 0.016);
+      ledBar(sign * 1.342, 0.032, 1.491, 0.355, 0.157);
+      for (let j = 0; j < 5; j++)
         box(
-          sign * (0.42 + j * 0.088),
-          0.102,
-          0.37 + j * 0.082,
-          0.062,
-          0.055,
-          0.53,
-          graphite,
-          sign * 0.3,
+          sign * 1.342,
+          0.247 - j * 0.003,
+          0.973 + j * 0.045,
+          0.219,
+          0.017,
+          0.024,
+          j === 0 ? brushed : inset,
         );
-      ball(sign * 1.34, 0.025, 0.886, 0.22, 0.18, 0.56, steel);
-      box(sign * 1.34, 0.02, 1.395, 0.3, 0.097, 0.122, light);
-      glow(sign * 1.34, 0, 1.47, 1.3, 0.77);
     }
-    ball(0, 0.07, 0, 0.56, 0.25, 1.46, graphite);
-    ball(0, 0.2, -0.37, 0.39, 0.299, 0.78, glass);
-    for (let i = 0; i < 6; i++)
-      box(0, 0.3 - i * 0.02, 0.4 + i * 0.111, 0.85 - i * 0.038, 0.06, 0.07, steel);
-    box(0, 0, 1.332, 0.74, 0.15, 0.22, light);
-    glow(0, 0.03, 1.5, 2, 0.64);
+    function graphiteTrim(i) {
+      return i === 0 || i === 7 ? brushed : inset;
+    }
+    ball(0, 0.052, 0, 0.552, 0.281, 1.4, panel);
+    ball(0, 0.19, -0.37, 0.384, 0.322, 0.797, glass);
+    box(0, 0.012, 1.175, 0.962, 0.344, 0.496, shell, 0, 0.091);
+    box(0, 0.008, 1.413, 0.858, 0.278, 0.054, brushed, 0, 0.023);
+    box(0, 0.008, 1.439, 0.827, 0.241, 0.026, gasket, 0, 0.011);
+    ledBar(0, 0.008, 1.455, 0.771, 0.187, 0, 5);
+    for (let i = 0; i < 6; i++) {
+      const y = 0.348 - i * 0.017,
+        z = 0.429 + i * 0.111,
+        w = 0.855 - i * 0.042;
+      box(0, y, z, w, 0.062, 0.092, i % 3 ? panel : shell, 0, 0.023);
+      box(0, y - 0.005, z + 0.047, w * 0.8, 0.019, 0.007, i === 4 ? lens : gasket);
+      for (let s of [-1, 1]) bolt(s * w * 0.414, y + 0.03, z, 0.012);
+    }
+    for (let i = 0; i < 2; i++) sensor(0.513, 0.155, PI * (0.5 + i), 0.095);
+    port(0, -0.226, 0, 0.361);
+    box(0, -0.168, -1.276, 0.259, 0.168, 1.04, inset, 0, 0.05);
+    box(0, -0.248, -1.492, 0.183, 0.022, 0.31, brushed, 0, 0.011);
+    for (let j = 0; j < 4; j++)
+      box(0, -0.263, -1.607 + 0.073 * j, 0.141, 0.016, 0.04, j === 0 ? lens : gasket);
+    box(0, -0.157, 0.869, 0.49, 0.145, 0.748, panel, 0, 0.056);
+    for (let j = 0; j < 5; j++)
+      box(0, -0.23, 0.652 + j * 0.103, 0.353, 0.026, 0.046, j === 4 ? lens : gasket);
   } else {
-    ring(1.58, 0.174, 0, steel);
-    ring(1.59, 0.034, 0.169, light);
-    ring(1.43, 0.026, 0.093, neon);
-    ring(1.84, 0.039, 0, shine);
-    ring(1.88, 0.014, 0, light);
-    ring(1.38, 0.019, -0.126, bronze);
+    rail(1.58, 0.188, 0, panel);
+    rail(1.814, 0.024, 0, gasket);
+    rail(1.42, 0.03, 0.089, lens);
+    rail(1.363, 0.022, 0, brushed);
+    rail(1.418, 0.019, -0.124, edge);
+    disk(
+      [
+        [1.705, -0.15],
+        [1.81, -0.103],
+        [1.843, -0.081],
+        [1.843, 0.081],
+        [1.81, 0.102],
+        [1.705, 0.15],
+      ],
+      inset,
+    );
     for (let i = 0; i < 12; i++) {
-      ring(1.62, 0.156, 0.056, silver, 0.338, (i * tau) / 12);
-      const a = (i * tau) / 12;
-      glow(1.58 * Math.sin(a), 0.2, 1.58 * Math.cos(a), 0.82, 0.45, color, 0.68);
+      const a = (tau * i) / 12;
+      rail(1.617, 0.202, 0.008, i % 3 ? shell : panel, 0.421, a - 0.21);
+      ledArc(1.849, 0, 0.133, a, 0.397, 4);
+      if (i % 3 === 0) sensor(1.829, 0, a + PI / 12, 0.113);
     }
-    radial(3, 1.03, 0, 0.12, 0.1, 0.87, bronze);
-    ball(0, 0, 0, 0.8, 0.5, 0.8, glass);
-    ring(0.785, 0.023, 0, light);
-    ring(0.71, 0.05, 0.244, silver);
-    ring(0.71, 0.05, -0.244, silver);
-    ring(0.54, 0.03, 0.38, bronze);
-    ball(0, 0.45, 0, 0.34, 0.14, 0.34, light);
-    glow(0, 0.56, 0, 1.64, 0.89);
+    radial(12, 1.821, 0, 0.158, 0.194, 0.085, shell, 0.5, 0.02);
+    radial(36, 1.598, 0.204, 0.064, 0.016, 0.094, inset, 0, 0.007);
+    bolts(24, 1.671, 0.203, 0.016, 0.5);
+    rail(1.847, 0.013, 0.085, brushed);
+    rail(1.847, 0.013, -0.085, edge);
+    rail(1.565, 0.013, 0.211, brushed);
+    rail(1.492, 0.012, 0.17, inset);
+    radial(3, 1.085, 0, 0.158, 0.14, 0.87, panel, 0, 0.033);
+    radial(3, 1.086, 0.072, 0.083, 0.011, 0.562, lens);
+    bolts(3, 1.342, 0.079, 0.021);
+    ball(0, 0, 0, 0.799, 0.524, 0.799, panel);
+    port(0, -0.514, 0, 0.349);
+    rail(0.726, 0.041, -0.202, brushed);
+    rail(0.725, 0.021, -0.225, lens);
+    for (let i = 0; i < 6; i++) {
+      ledArc(0.801, 0.036, 0.191, (tau * i) / 6, 0.872, 5);
+      sensor(0.8, 0.036, (tau * (i + 0.5)) / 6, 0.097);
+    }
+    rail(0.799, 0.019, 0.147, brushed);
+    rail(0.8, 0.019, -0.075, edge);
+    rail(0.71, 0.021, 0.25, edge);
+    rail(0.55, 0.024, 0.384, inset);
+    ball(0, 0.39, 0, 0.43, 0.191, 0.43, glass);
+    rail(0.357, 0.017, 0.498, lens);
+    glow(0, 0.513, 0.17, 1, 0.43, 0.66);
   }
-  for (let [m, all] of batch) {
+  for (const [m, all] of batch) {
     const part = new T.Mesh(mergeGeometries(all), m);
     part.castShadow = part.receiveShadow = true;
     root.add(part);
-    for (let g of all) g.dispose();
+    for (const g of all) g.dispose();
   }
   return root;
 }
