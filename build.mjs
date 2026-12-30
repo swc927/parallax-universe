@@ -10,10 +10,13 @@ const code = (
   })
 ).outputFiles[0].text;
 const packed = {};
-let css = ['ui', 'overview', 'beam', 'globe', 'arsenal', 'planetfall']
+let css = ['ui', 'overview', 'beam', 'globe', 'arsenal', 'planetfall', 'habitat']
   .map((name) => read('src/' + name + '.css', 'utf8'))
   .join('\n');
+// Package only game asset IDs. Synced duplicate files and filesystem metadata
+// can appear next to the originals and must not change the portable release.
 for (let file of readdirSync('assets')) {
+  if (!/^[a-zA-Z0-9_-]+\.(webp|woff2)$/.test(file)) continue;
   const font = file.endsWith('.woff2'),
     name = file.split('.')[0];
   const url =
@@ -25,6 +28,7 @@ for (let file of readdirSync('assets')) {
   else packed[name] = url;
 }
 const licenses = readdirSync('licenses')
+  .filter((name) => /^[a-zA-Z0-9_-]+\.txt$/.test(name))
   .map((f) => read('licenses/' + f, 'utf8'))
   .join('\n');
 const html = read('src/ui.html', 'utf8')

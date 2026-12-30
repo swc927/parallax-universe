@@ -416,7 +416,9 @@ function anatomy(info, material) {
           r = 0.179 - j * 0.028;
         const part = joint(parent, 0, 0, j ? -l : -0.72, (o, ctx) => {
           o.rotation.y = 0.22 * sin(ctx.clock * 1.85 - j * 0.57);
-          o.rotation.x = -0.12 + 0.13 * sin(ctx.clock * 2.02 - j * 0.44);
+          // The low-slung Solar thorn needs less droop at each successive joint.
+          o.rotation.x =
+            (scale ? -0.046 : -0.12) + (scale ? 0.077 : 0.13) * sin(ctx.clock * 2.02 - j * 0.44);
         });
         part.tube(
           [
@@ -695,6 +697,34 @@ function anatomy(info, material) {
 }
 function sqrtRounded(x) {
   return Math.sqrt(max(0, 1 - x * x));
+}
+
+export const alienWorlds = new Map(Object.entries(species).map(([id, [name]]) => [name, id]));
+
+export function singleAlien(label, rand, H) {
+  const info = Object.values(species).find(([name]) => name === label);
+  const [, kind, , , , glow, air, offset, radius] = info;
+  const { coat, breath } = skin(kind, glow);
+  const { animal, animate } = anatomy(info, coat)();
+  animal.userData.collectible = { label, radius, offset };
+  let pace = rand() * TAU;
+  return {
+    root: animal,
+    hoverHeight: air,
+    animate(dt, t, { speed, alert, effort, day }) {
+      breath.value = (0.83 + 0.15 * sin(2.25 * t)) * (1.19 - 0.39 * day + 0.3 * alert);
+      pace += speed * dt * 5.95;
+      // The leg solver works in the unscaled space of the parent here.
+      animate({
+        actor: animal,
+        H,
+        clock: t,
+        effort: max(alert * 0.75, effort),
+        pace,
+        stride: min(1, speed * 1.4),
+      });
+    },
+  };
 }
 
 export function alienLife(env, b, H, rand) {

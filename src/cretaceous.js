@@ -181,11 +181,11 @@ function eyes(b, x, y, z, r) {
   }
 }
 
-function predator(env, H, rand, skin, plain, safe) {
+function predator(env, H, rand, skin, plain, safe, gait) {
   const root = group(env, -0.38, H(-0.38, -6.55), -6.55);
   root.name = 'Yutyrannus huali';
   root.rotation.y = -0.19;
-  const drive = runner(root, H, safe, true, 0);
+  const drive = gait || runner(root, H, safe, true, 0);
   const chest = group(root, 0, 2.18);
   const coat = C(0x986343),
     dark = C(0x403730),
@@ -568,7 +568,7 @@ function predator(env, H, rand, skin, plain, safe) {
   };
 }
 
-function grazers(env, H, skin, safe) {
+function grazers(env, H, skin, safe, gait) {
   const buff = C(0xd4af7c),
     sienna = C(0xa6552d),
     umber = C(0x472d23);
@@ -705,16 +705,18 @@ function grazers(env, H, skin, safe) {
     face = skull.mesh(tmp, skin),
     limb = leg.mesh(tmp, skin);
   const family = [];
-  for (const [x, z, s, yaw] of [
-    [-4.36, 0.05, 1.12, -0.46],
-    [4.52, -0.34, 1.16, 3.54],
-    [5.53, 0.74, 0.75, 3.64],
-    [-6.1, 0.71, 0.82, 0.51],
-    [5.9, 7.3, 1, 2.3],
-    [-8, 8, 1.08, -1.5],
-    [-8.9, 7, 0.83, -1.64],
-    [4.3, 15.4, 0.91, -0.49],
-  ]) {
+  for (const [x, z, s, yaw] of gait
+    ? [[0, 0, 1, 0]]
+    : [
+        [-4.36, 0.05, 1.12, -0.46],
+        [4.52, -0.34, 1.16, 3.54],
+        [5.53, 0.74, 0.75, 3.64],
+        [-6.1, 0.71, 0.82, 0.51],
+        [5.9, 7.3, 1, 2.3],
+        [-8, 8, 1.08, -1.5],
+        [-8.9, 7, 0.83, -1.64],
+        [4.3, 15.4, 0.91, -0.49],
+      ]) {
     const g = group(env, x, H(x, z), z);
     g.scale.setScalar(s);
     g.name = 'Psittacosaurus';
@@ -729,7 +731,7 @@ function grazers(env, H, skin, safe) {
     });
     h.add(face.clone());
     g.add(torso.clone());
-    family.push({ h, g, limbs, s, drive: runner(g, H, safe, false, family.length) });
+    family.push({ h, g, limbs, s, drive: gait || runner(g, H, safe, false, family.length) });
   }
   return (t, dt, state, light) => {
     family.forEach(({ h, g, limbs, s, drive }, i) => {
@@ -763,7 +765,7 @@ function grazers(env, H, skin, safe) {
 
 // Some specimens preserve the long paired ornamental tail feathers. Short-tailed
 // individuals share the same body and wing meshes in this mixed flock.
-function birds(env, H, plain) {
+function birds(env, H, plain, flap) {
   const slate = C(0x203439),
     blue = C(0x376670),
     ochre = C(0xb16d42),
@@ -853,7 +855,7 @@ function birds(env, H, plain) {
     tail = plume.mesh(tmp, plain),
     fan = wing.mesh(tmp, plain),
     flock = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < (flap ? 1 : 9); i++) {
     const o = group(env);
     o.name = 'Confuciusornis';
     o.add(bird.clone());
@@ -864,7 +866,7 @@ function birds(env, H, plain) {
       o.add(w);
       return w;
     });
-    flock.push({ wings, flight: flyer(o, i, H) });
+    flock.push({ wings, flight: flap || flyer(o, i, H) });
   }
   return (t, dt, state, light) => {
     flock.forEach(({ wings, flight }) => {
@@ -873,6 +875,54 @@ function birds(env, H, plain) {
       wings[0].rotation.x = 0.092 + flap;
       wings[1].rotation.x = -0.092 - flap;
     });
+  };
+}
+
+// Reuse the Jehol joint builders and foot solver in an enclosure or on a
+// different planet. The caller owns the route, so only pose the skeleton.
+export function singleJehol(label, rand, H) {
+  const root = new T.Group();
+  const large = label === 'Yutyrannus';
+  const bird = label === 'Confuciusornis';
+  const skin = bird ? null : hideMaterial(rand);
+  const plain =
+    large || bird
+      ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.64, side: T.DoubleSide })
+      : null;
+  const gait = {
+    area: { x: 0, z: 0 },
+    step: () => true,
+    phase: rand(),
+    turn: 0,
+    stagger: 0,
+  };
+  let wing = rand() * tau;
+  const pose = large
+    ? predator(root, H, rand, skin, plain, null, gait)
+    : bird
+      ? birds(root, H, plain, () => 0.69 * sin(wing))
+      : grazers(root, H, skin, null, gait);
+  const body = root.children[0];
+  body.rotation.y = -PI / 2;
+  body.position.set(0, 0, 0);
+  const radius = large ? 3.2 : bird ? 0.44 : 0.9;
+  const offset = large ? 1.95 : bird ? 0 : 0.54;
+  root.userData.collectible = { label, radius, offset };
+  return {
+    root,
+    hoverHeight: bird ? 1.45 : 0,
+    animate(dt, t, { speed, alert, effort }) {
+      gait.speed = speed;
+      gait.phase = (gait.phase + (speed * dt) / (large ? 3.33 : 1.19)) % 1;
+      gait.alert = alert;
+      gait.effort = effort;
+      if (bird) {
+        wing += dt * (13 + 4 * effort + 5 * alert);
+        body.rotation.x = 0.12 * sin(t * 1.7);
+        body.rotation.z = 0.08 * sin(t * 2) + 0.17 * alert;
+      } else body.position.y = large ? 0 : -0.014;
+      pose(t, dt);
+    },
   };
 }
 

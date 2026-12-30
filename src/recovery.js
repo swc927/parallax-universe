@@ -1,6 +1,6 @@
 import { Vector3, MathUtils } from 'three';
 // The beam can track an eligible object. Only an explicit command starts a lift.
-export function recovery(aim, notice) {
+export function recovery(aim, notice, ledger, collected) {
   const panel = document.createElement('div');
   panel.id = 'recovery';
   panel.hidden = true;
@@ -13,13 +13,6 @@ export function recovery(aim, notice) {
     button = panel.querySelector('#absorb');
   const label = panel.querySelector('b'),
     status = panel.querySelector('small');
-  const store = 'parallax-cargo-v1';
-  const inventory = new Map();
-  try {
-    for (const [name, n] of JSON.parse(localStorage.getItem(store) || '[]'))
-      if (typeof name === 'string' && name.length <= 80 && Number.isSafeInteger(n) && n > 0)
-        inventory.set(name, n);
-  } catch {}
   let current = null,
     field = null,
     key = null,
@@ -109,7 +102,9 @@ export function recovery(aim, notice) {
       cam.quaternion.slerp(from, 1 - s);
     },
     log() {
-      if (!inventory.size) return '';
+      const inventory = new Map();
+      for (const r of ledger.aboard) inventory.set(r.label, (inventory.get(r.label) || 0) + 1);
+      if (ledger.stones) inventory.set('Stone', ledger.stones);
       const box = document.createElement('div');
       box.id = 'cargo';
       box.innerHTML = '<small>Cargo aboard</small>';
@@ -118,6 +113,9 @@ export function recovery(aim, notice) {
         line.textContent = name + ' × ' + count;
         box.append(line);
       }
+      if (!inventory.size)
+        box.innerHTML =
+          '<small>Habitat empty</small><span>Fly above wildlife · T → Next → Absorb</span>';
       return box.outerHTML;
     },
     optics(dt) {
@@ -155,14 +153,13 @@ export function recovery(aim, notice) {
       panel.hidden = !beam;
       field.update(dt, site, beam ? { ...beam, key } : null);
       if (!beam) return;
-      const aboard = field.takeCargo();
+      const aboard = field.takePassenger();
       if (aboard) {
         key = null;
-        inventory.set(aboard, (inventory.get(aboard) || 0) + 1);
-        try {
-          localStorage.setItem(store, JSON.stringify([...inventory]));
-        } catch {}
-        notice(aboard + ' aboard · J for cargo');
+        const record = ledger.collect(aboard.label, aboard.id);
+        if (record && aboard.id) site.field.recall(aboard.id);
+        if (record) collected(record.id);
+        notice(aboard.label + ' aboard · ' + (record ? 'Shift + H for habitat' : 'J for cargo'));
       }
       const list = field.targets();
       if (key && !field.busy) {

@@ -6,14 +6,25 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Planetfall · 1.11.0
+## Living habitat · 1.12.0
+
+1. **Bring an animal aboard.** On Mars, press **L** to land and **B** to fly. Turn on **T**, choose a Dune strider with **Next**, then **Absorb**. At Earth, **U → Early Cretaceous** has dinosaurs and prehistoric birds. Gain height with **E** if the animal has moved out of the light cone.
+2. **Walk inside.** Select **Habitat** on the surface, **J → Visit habitat** in any flight view, or **Shift + H**. Fly with any of the six ships. Your flight pauses while you visit the observation deck. Use **W A S D** or the touch stick to move, drag to look and hold **Shift** to run. A and D take you around the viewing ring. **F** follows the selected animal up close. The windows show a simulated orbit.
+3. **Choose an individual.** Use the arrows or **[ ]** to switch. The name, home world and number identify the animal. Small occupants can share the central chamber. Larger animals need more room. **Esc** or **Return** takes you back to your earlier view.
+4. **Visit another world.** Return to flight, select a destination with **M** and land with **L**. Park or hover below 35 m facing a clear area. Open **Habitat** and choose **Release** for the selected animal. A blocked site leaves the animal on board.
+5. **Watch what happens.** Drag to orbit the animal or press **F** to focus. Try a dinosaur in Martian dust or a Dune strider in lunar gravity. A fictional protective field accompanies visitors away from home. Their responses are imaginative animations. Choose **Resume exploring** to regain control.
+6. **Find it again.** Press **J** near its release site and choose **Observe**. Use the beam to bring the same individual back. Release locations persist by world and by era on Earth. Nearby animals resume moving when you return. The game does not simulate animals while they are away from the active area.
+
+Keep the same browser profile and file location to retain local saves. Earlier cargo counts become individual animals automatically. Stones remain in the logbook. When storage is blocked, new records last for the current session.
+
+## Planetfall
 
 1. **Descend from orbit.** Press **L** at any of the 11 landable worlds or fly into its visible disk. Watch the ground approach, the ship slow down and the landing gear extend. The readout shows metres above the landing point and vertical speed. **C** before entry gives a cockpit approach. **Skip** or **Space** completes the descent. A free approach over water or blocked terrain ends in a hover.
 2. **Visit the dinosaurs.** At Earth press **U → Early Cretaceous**. Use **B** to lift off. Approach the shore slowly to see Yutyrannus look up, turn and run. The grazers scatter and the early birds climb away. Give them space and they return.
 3. **Find other life.** Try **M → Mars → L** for Dune striders or **Jupiter** for Tempest rays. Each non-Earth landing has its own fictional species. Toggle **Imagined life** to hide or show them.
 4. **Click to attack.** In local flight with the beam off, click or tap the target. A drag steers the view. Right-click fires at the pointer even while the beam is on. Creatures are startled by impacts. Orbital planet clicks still navigate.
 5. **Bring something aboard.** Fly with **B**, climb with **E** and press **T**. Click a creature or loose stone below you or choose **Next**. The beam reaches 60 m and swivels up to 76° from straight down. Keep a clear line of sight. Wait for **In focus**, then choose **Absorb** or **Shift + T**. The target rises into the craft. Press **T** during the lift to cancel. Drag to leave the tracking camera.
-6. **Check the hold.** Press **J** for the cargo log. Counts persist when local storage is available. Leaving the local scene resets its population. Large scenery, people and structures stay in the world.
+6. **Check the hold.** Press **J** for the cargo log. The log is saved locally where supported. Leaving a scene regenerates its native wildlife. Released individuals have separate saved records. Large scenery, people and structures stay in the world.
 
 ## Pulse impacts
 

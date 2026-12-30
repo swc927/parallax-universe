@@ -1,3 +1,6 @@
+import { lifeLedger } from './life-ledger.js';
+import { fieldLife } from './field-life.js';
+import { habitatView } from './habitat.js';
 import { conditions, cycleWeather } from './atmosphere.js';
 import { arsenal, plasmaSound, silenceImpacts } from './arsenal.js';
 import { planetfall } from './planetfall.js';
@@ -468,6 +471,13 @@ function refresh() {
       button('brake', 'Brake', 'nav', 'primary') + button('travel', 'Jump', 'orbit');
   }
   if (!first) $('#actions').append(beam);
+  if (site && !first)
+    $('#actions').insertAdjacentHTML(
+      'beforeend',
+      '<button class="glass pill" id="habitat-open" data-a="habitat" title="Walk inside the ship (Shift + H)">Habitat <b id="aboard-count">' +
+        ledger.aboard.length +
+        '</b></button>',
+    );
   $('#era-inline')?.remove();
   if (b.i === 0 && !guided)
     $('#telemetry').insertAdjacentHTML(
@@ -593,6 +603,7 @@ function loadRegion(region) {
   site = siteScene(dest, ship, era.id, region);
   Object.assign(site, { phase, auto, weather, snow, torch });
   site.local = localPilot(site);
+  site.field = fieldLife(site, origin, ledger);
   site.local.power = power;
   site.env.environmentIntensity = 0.35;
   choose(model);
@@ -801,6 +812,7 @@ function advance(now) {
       }
       site = siteScene(dest, ship, era.id, region);
       site.local = localPilot(site);
+      site.field = fieldLife(site, origin, ledger);
       choose(model);
       record(dest.id, 2);
       if (j.impact) site.phase = j.impact.phase;
@@ -1157,6 +1169,10 @@ function panel(a) {
     html =
       '<p>Saved in this browser when local storage is available.</p>' +
       capture.log() +
+      '<button data-a="habitat" id="visit">Visit habitat ' +
+      icon('arrow') +
+      '</button>' +
+      fieldLog() +
       list
         .map((b) =>
           row(
@@ -1225,6 +1241,7 @@ function panel(a) {
         ['Brightness / beam size', ', . Shift+, Shift+.'],
         ['Click to fire / target drones', 'Enter 0'],
         ['Absorb focused object', 'Shift+T'],
+        ['Walk inside the habitat', 'Shift+H'],
         ['Skip descent', 'Space'],
         ['Earth eras', 'U'],
         ['Local flight / touch down', 'B'],
@@ -1235,6 +1252,7 @@ function panel(a) {
         .map(([s, k]) => row(s, keys(k)))
         .join('') +
       '<p>Land with L or fly into a planet. Watch your altitude fall as the gear extends. Press Space to skip. At Earth, choose U → Early Cretaceous and fly low to startle the dinosaurs. Other landable worlds have their own fictional species. Switch Imagined life off to hide them.</p>' +
+      '<p>Press Shift + H or open J → Visit habitat. Walk with W A S D, drag to look and press F to follow the selected animal. Switch animals with the arrows or bracket keys. Park on clear ground or hover below 35 m and choose Release. A life-support field protects visitors on foreign worlds. Open J to watch nearby animals again. Capture them with the same tractor beam.</p>' +
       '<p>Lift off with B and press T. Click nearby life or a small stone, or choose Next. Fly above your target within 60 m. Choose Absorb or Shift + T to lift it. Turning off the beam before it reaches you cancels the lift. Open J for cargo. Drag to leave the tracking view.</p>' +
       '<p>Use T for the craft searchlight or your handheld torch on foot. Brightness and Beam size are independent. Adjust them with the sliders or use comma and period for power. Add Shift for size. In exterior flight near the ground, select Look down to see the pool of light. Click the heading to fold the panel. F2 operates the ship light even on foot.</p><p>Click a local target to fire in flight or from the pilot seat. With the tractor beam on, clicks select objects. Right-click still fires. Hold Enter or Fire to shoot ahead, or hold the right mouse button to aim at a point. In local flight, strike a building to bring it down. Repeated shots widen a crater on land. Aim at a lake or ocean for a water plume. Damage resets when you leave the scene. Select Drones or press 0 for three moving targets. Hold a target bracket to focus your fire. The mint brackets show the assisted lock. Three hits destroy a drone. Press 0 again to recall the group. Travel and landing clear the encounter. The searchlight and cannon operate separately.</p><p>The corner compass names the nearest bearing or your first projected encounter. Its angle is measured from travel, or the nose while stationary. The arrow is relative to your view. Click the bearing to follow it to arrival. Scroll out or press Z to see planets, then select one to fly there. Drag the map to pan. Press G in space to plan a course. Press P or Fly to for an assisted trip, or hold W to follow a lock. When a nearby bearing is within 20° of your nose, holding W engages approach guidance. Steer to take over. Press Space to brake. During assisted flight, Shift shortens travel time. Press T on board for the belly searchlight or use Beam. Aim the ship’s beam with the circular pad or hold K and press an arrow key. K + 0 centres it. On foot T toggles your personal torch and F2 switches the ship’s beam. Passing fragments and research probes exaggerate nearby motion. The sky itself is distant.</p><p>At Earth, use Earth eras or U to land in a historical or prehistoric scene. B flies locally on any landing map. Steer, use Q and E for altitude and B for level ground. Press G or hold E through the top of local flight for a globe view, then select a point or steer with WASD. G again descends there. R returns to the original pad. C switches views in the air. L returns to orbit.</p><p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. During local flight it points back to your pad. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. Fly into any landable globe or click its visible surface to approach it. Clear land and giant-planet platforms allow automatic touchdown. Over water the ship hovers. Hold Q over level terrain to settle. The scanner shows relative bearings on a compressed distance scale. Markers start a flight. The atlas offers immediate jumps. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Press Y for surface weather. Earth cycles through clear, rain and snow. Skim land or water at 2–6 m to see the effects of the engines. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. In space, use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
   }
@@ -1297,12 +1315,91 @@ function panel(a) {
     show();
   }
 }
+function fieldLog() {
+  if (!ledger.field.length) return '';
+  const lines = ledger.field.map((r) => {
+    const { world, era: period, lat, lon } = r.place;
+    const title =
+      bodies[world].name +
+      (period ? ' · ' + (eras.find((e) => e.id === period)?.name || 'Earth') : '');
+    const active = site?.released?.get(r.id);
+    const action = active ? '<button data-watch="' + r.id + '">Observe</button>' : '';
+    return (
+      '<div><div>' +
+      r.label +
+      ' № ' +
+      r.id +
+      '<span>' +
+      title +
+      ' · ' +
+      coordinateLabel({ lat, lon }) +
+      '</span></div>' +
+      action +
+      '</div>'
+    );
+  });
+  return '<section id="field-log"><small>Released animals</small>' + lines.join('') + '</section>';
+}
+function leaveHabitat() {
+  if (!tour) return;
+  tour.dispose();
+  tour = null;
+  closePanel();
+  $('#hud').hidden = hide;
+  if (site) ship.visible = !first;
+  last = 0;
+  readAt = -1000;
+  refresh();
+}
+function openHabitat(id) {
+  if (boot || transition || tour || overview.active || globe.active) return;
+  if (site?.tractor.busy) return notice('Finish the lift or switch off the beam first');
+  const stage = id && site?.released?.get(id);
+  const subject = id && ledger.field.find((r) => r.id === id);
+  if (id && (!stage || !subject)) return notice('Move closer to this animal');
+  closePanel();
+  if (site) site.local.stop();
+  capture.reset(site);
+  guns.enable(false);
+  $('#notice').style.opacity = 0;
+  $('#hud').hidden = true;
+  mod = 'habitat';
+  const observe = () => {
+    searchlight = false;
+    shipLights.conceal();
+    shipLights.detach();
+    guns.clear();
+    ship.visible = true;
+    if (site) site.torchSettings = null;
+  };
+  if (stage) observe();
+  tour = habitatView({
+    renderer,
+    model,
+    world: dest,
+    site,
+    ledger,
+    selected: lastPassenger,
+    reduced: reduce,
+    choose(id) {
+      lastPassenger = id;
+    },
+    exit: leaveHabitat,
+    observe,
+    existing: stage ? { stage, subject } : null,
+    atlas() {
+      leaveHabitat();
+      panel('atlas');
+    },
+  });
+}
 function action(a) {
   if (transition || boot) return;
   if (diving && ['manual', 'steer', 'orbit', 'cruise', 'align', 'course'].includes(a)) {
     brake();
     if (a === 'cruise') return;
   }
+  if (a === 'habitat') return openHabitat();
   if (a === 'globe' || (a === 'course' && site)) return togglePlanet();
   if (globe.active) {
     if (a === 'globe-home') return globe.home();
@@ -1501,6 +1598,7 @@ document.addEventListener('click', (e) => {
   if (e.target === $('#modal')) closePanel();
   if (!el || transition) return;
   const { a, go, model: i } = el.dataset;
+  if (el.dataset.watch) return openHabitat(el.dataset.watch);
   if (el.dataset.era) {
     era = eras.find((k) => k.id === el.dataset.era);
     return jump(bodies.earth, 'land');
@@ -1520,6 +1618,19 @@ document.addEventListener('click', (e) => {
   }
 });
 window.addEventListener('keydown', (e) => {
+  if (tour) return tour.key(e, true);
+  if (
+    !e.repeat &&
+    e.code === 'KeyH' &&
+    e.shiftKey &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    (!mod || mod === 'log')
+  ) {
+    e.preventDefault();
+    return openHabitat();
+  }
   if (transition?.descent && e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat) transition.skip = true;
@@ -1648,6 +1759,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && (!site || flying() || globe.active)) brake();
 });
 window.addEventListener('keyup', (e) => {
+  if (tour) return tour.key(e, false);
   held.delete(e.code);
   if (e.code === 'Enter' || e.code === 'NumpadEnter') guns.release('keys');
   if (e.code === 'KeyW') {
@@ -2231,6 +2343,13 @@ function frame(now) {
   let dt =
     last && !document.hidden ? Math.min(site ? 0.08 : 0.25, Math.max(0, (now - last) / 1000)) : 0;
   last = now;
+  if (tour) {
+    dt = Math.min(0.08, dt);
+    if (tour.outside) sim += dt;
+    tour.frame(dt, sim);
+    requestAnimationFrame(frame);
+    return;
+  }
   if (mod || boot || overview.active) dt = 0;
   sim += dt;
   if (amp) {
@@ -2295,7 +2414,18 @@ function frame(now) {
 }
 $$('i[data-icon]').forEach((e) => (e.outerHTML = icon(e.dataset.icon)));
 audioIcon();
-const capture = recovery(aimBeam, notice);
+let tour = null,
+  lastPassenger;
+let storage;
+try {
+  storage = window.localStorage;
+} catch {}
+const ledger = lifeLedger(storage);
+const capture = recovery(aimBeam, notice, ledger, (id) => {
+  lastPassenger = id;
+  const count = $('#aboard-count');
+  if (count) count.textContent = ledger.aboard.length;
+});
 choose(0);
 spawn(dest);
 $('#loading small').textContent = 'Loading Earth orbit';

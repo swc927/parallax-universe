@@ -779,6 +779,15 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   });
   const state = {
     species,
+    registerSubject(root) {
+      subjects.push(root);
+      state.tractor.register(root);
+    },
+    unregisterSubject(root) {
+      const i = subjects.indexOf(root);
+      if (i >= 0) subjects.splice(i, 1);
+      state.tractor.unregister(root);
+    },
     scare: null,
     // Coarse body volumes are used for the sight line only. Shots startle
     // wildlife and stop here without digging up the ground behind it.
@@ -788,7 +797,8 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
         point = V();
       let hit = null;
       for (const actor of subjects) {
-        if (actor.userData.captured || actor.userData.capturing) continue;
+        if (actor.userData.inTransit || actor.userData.captured || actor.userData.capturing)
+          continue;
         let visible = true;
         for (let p = actor; p; p = p.parent)
           if (!p.visible) {
@@ -1027,11 +1037,13 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     air(dt, state, cam, day);
     bank?.update(t, day, stormy, pulse, cam);
     fly(t, dt, day, state);
+    state.field?.step(dt, t, day);
     if (state.scare && (state.scare.age += dt) > 4) state.scare = null;
     response.update(dt, state);
     regions?.collapseStep?.(dt);
   };
   state.dispose = () => {
+    state.field?.dispose();
     state.tractor.dispose();
     env.remove(state.craft);
     experience?.dispose?.();

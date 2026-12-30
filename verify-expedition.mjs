@@ -169,6 +169,10 @@ try {
   const cargo = await read('#cargo');
   console.log('Cargo', cargo);
   assert(cargo.includes(name + ' × 1'));
+  await click('#visit');
+  await frames(4, 80);
+  assert.equal(await read('#bay-title'), name);
+  await shot('living-passenger');
   await press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await frames(3, 80);
@@ -178,7 +182,30 @@ try {
   await shot('phone-target');
   assert(await page.locator('#absorb').isEnabled());
   assert.deepEqual(errors, []);
-  console.log('PASS continuous landing, click shots, skip, target, lift, manifest');
+  await page.setViewportSize({ width: 880, height: 550 });
+  await press('m');
+  await page.locator('[data-go=moon]').evaluate((el) => el.click());
+  await frames(2, 1120);
+  await frames();
+  await press('l');
+  await press('Space');
+  await frames(2, 80);
+  await click('#habitat-open');
+  await frames(2, 80);
+  assert.equal(await read('#bay-title'), name);
+  await click('#bay-release');
+  await frames(42, 80);
+  assert.match(await read('#bay-source'), /life support/i);
+  await shot('moon-release');
+  await click('#bay-exit');
+  await frames();
+  await press('j');
+  assert.match(await read('#field-log'), /Dune strider/);
+  assert.doesNotMatch(await read('#cargo'), /Dune strider/);
+  assert.deepEqual(errors, []);
+  console.log(
+    'PASS continuous landing, click shots, skip, target, lift, habitat, lunar release and manifest',
+  );
 } finally {
   await browser.close();
 }

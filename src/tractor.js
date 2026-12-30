@@ -313,7 +313,7 @@ export function tractorField(env) {
       });
     }
     for (const o of subjects) {
-      if (o.userData.captured || !visibleInScene(o)) continue;
+      if (o.userData.captured || o.userData.inTransit || !visibleInScene(o)) continue;
       if (!o.userData.collectible) {
         o.updateWorldMatrix(true, false);
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
@@ -408,7 +408,7 @@ export function tractorField(env) {
         if (o.isInstancedMesh) o.dispose();
       });
     }
-    if (success) pending.push(q.label);
+    if (success) pending.push({ label: q.label, id: q.root?.userData.travellerId });
     lift = focus = null;
     elapsed = 0;
     fx.root.visible = false;
@@ -460,7 +460,16 @@ export function tractorField(env) {
     update,
     absorb,
     targets: () => candidates,
-    takeCargo: () => pending.shift() ?? null,
+    register(root) {
+      if (!subjects.includes(root)) subjects.push(root);
+    },
+    unregister(root) {
+      const i = subjects.indexOf(root);
+      if (i >= 0) subjects.splice(i, 1);
+      if (focus?.root === root) focus = null;
+    },
+    takePassenger: () => pending.shift() ?? null,
+    takeCargo: () => pending.shift()?.label ?? null,
     get focus() {
       return focus;
     },
