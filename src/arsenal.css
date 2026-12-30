@@ -1,0 +1,207 @@
+#weapons {
+  position: absolute;
+  left: 50%;
+  bottom: calc(5.5vh + 39px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 40px;
+  gap: 3px;
+  background: #05131edd;
+  font-size: 12px;
+  pointer-events: auto;
+  z-index: 1;
+}
+#weapons button {
+  gap: 7px;
+  padding: 0 13px;
+  min-height: 34px;
+  border-radius: 40px;
+  touch-action: none;
+}
+#weapons svg {
+  width: 17px;
+  height: 17px;
+}
+#weapons kbd {
+  margin: 0;
+  min-width: 17px;
+  height: 18px;
+  padding: 1px 4px;
+  font-size: 10px;
+  color: inherit;
+  border-color: currentColor;
+  opacity: 0.7;
+}
+#drones:hover {
+  background: #93ffec15;
+}
+#drones[aria-pressed='true'] {
+  color: #ffca86;
+}
+#fire {
+  color: #a5fff1;
+  background: linear-gradient(180deg, #21514f9c, #17383f99);
+  box-shadow: inset 0 0 0 1px #75ffe543;
+}
+#fire:hover,
+#fire[data-firing] {
+  color: #082229;
+  background: var(--a);
+  box-shadow: 0 0 22px #84f7e453;
+}
+body.seated #weapons {
+  bottom: calc(var(--deck-height, 25vh) + 16px);
+}
+#arsenal {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#arsenal .drone {
+  --signal: #ffd596;
+  position: absolute;
+  color: var(--signal);
+  min-width: 42px;
+  min-height: 37px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 3px #1e0c038a);
+  touch-action: none;
+}
+.drone i {
+  position: absolute;
+  inset: 0;
+  color: inherit;
+}
+.drone i::before,
+.drone i::after {
+  content: '';
+  position: absolute;
+  height: 100%;
+  width: 9px;
+  top: 0;
+  border: 1.5px solid currentColor;
+  box-sizing: border-box;
+}
+.drone i::before {
+  left: 0;
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+}
+.drone i::after {
+  right: 0;
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+.drone span {
+  display: flex;
+  gap: 2px;
+  position: absolute;
+  bottom: -8px;
+}
+.drone b {
+  display: block;
+  height: 3px;
+  width: 11px;
+  background: currentColor;
+  border-radius: 3px;
+  box-shadow: 0 0 2px #0008;
+}
+.drone[data-hp='1'] b:nth-child(n + 2),
+.drone[data-hp='2'] b:last-child {
+  opacity: 0.24;
+}
+#arsenal .drone:hover,
+#arsenal .drone.locked {
+  --signal: var(--a);
+}
+#arsenal .drone.locked i {
+  filter: drop-shadow(0 0 6px #64ebff);
+}
+#gunsight {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 23px;
+  height: 23px;
+  border: 1px solid #defeffa3;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 1px 2px #0009);
+}
+#gunsight i {
+  width: 3px;
+  height: 3px;
+  background: var(--a);
+  border-radius: 50%;
+}
+#gunsight.hit {
+  border-color: var(--a);
+  box-shadow: 0 0 12px #74ffdc7d;
+}
+body:has(#gunsight:not([hidden])) #aim {
+  opacity: 0;
+}
+body:has(.drone) #tag {
+  visibility: hidden;
+}
+@media (max-height: 780px), (max-width: 1080px) {
+  body:has(#arsenal:not([hidden])) #hints {
+    display: none;
+  }
+  #weapons {
+    bottom: 4.7vh;
+  }
+}
+@media (max-width: 760px), (max-height: 520px), (pointer: coarse) {
+  #weapons button {
+    padding: 0 10px;
+    min-height: 33px;
+    gap: 4px;
+  }
+  #weapons {
+    font-size: 11px;
+    bottom: max(13px, 3vh);
+  }
+  #weapons kbd {
+    display: none;
+  }
+  body.seated #weapons {
+    bottom: calc(var(--deck-height, 25vh) + 6px);
+  }
+}
+@media (max-width: 546px) {
+  body:has(#arsenal:not([hidden])) #craft {
+    display: none;
+  }
+  body:not(.landed) #weapons {
+    left: 41%;
+  }
+  #weapons button {
+    min-height: 38px;
+  }
+}
+#hud:has(.drone)
+  :is(#telemetry, #guidance, #world-tools, #surface-nav, #site, #era-inline, #touch) {
+  z-index: 1;
+}
+#hud:has(.drone) #touch {
+  pointer-events: none;
+}
+#hud:has(.drone) #touch > * {
+  pointer-events: auto;
+}
+#hud:has(.drone) #weapons {
+  z-index: 3;
+}
+@media (max-width: 600px) {
+  body:not(.seated) #hud:has(.drone) #readings {
+    display: none;
+  }
+  body:not(.seated) #hud:has(.drone) #actions {
+    margin-top: 8px;
+  }
+}

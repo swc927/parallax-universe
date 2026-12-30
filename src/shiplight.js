@@ -106,6 +106,19 @@ function thrusters(index) {
   };
 }
 
+// Match the physical spot, its visible shaft and the planet-view shader.
+// The level is perceptual. Aperture changes coverage independently of the
+// intensity on axis. The gimbal narrows the spill as it nears the horizon.
+export function beamOptics(aim, distance = 11) {
+  const brightness = MathUtilsClamp(aim?.brightness ?? 0.82, 0.05, 1);
+  const size = MathUtilsClamp(aim?.size ?? 0.55, 0, 1);
+  const cosine = MathUtilsClamp(-(aim?.y ?? -1), 0.22, 1);
+  const gain = brightness ** 2.3;
+  const tilt = 0.34 + 0.66 * Math.sqrt(cosine);
+  const angle = Math.min(1.16, Math.atan(0.078 + 1.61 * size ** 1.45 + 0.13 / distance) * tilt);
+  return { brightness, gain, size, angle };
+}
+
 // Soft-edged scattering shell. The optical axis and the physical spotlight
 // use the same aim. Solid geometry cuts off the shell through the depth buffer.
 function shaft() {
@@ -135,10 +148,10 @@ function shaft() {
  uniform float alpha,air;
  void main(){
   float facing=clamp(dot(normalize(eye),normalize(radial)),0.,1.);
-  float soft=pow(facing,1.7);
-  float nearLight=pow(1.-path,6.);
+  float soft=pow(facing,1.45);
+  float nearLight=pow(max(0.,1.-path),6.);
   float finish=1.-smoothstep(mix(.18,.77,air),.995,path);
-  float scatter=soft*(.46+1.85*nearLight)*finish;
+  float scatter=soft*(.57+1.55*nearLight)*finish;
   vec3 col=mix(vec3(.44,.75,1.),vec3(.94,.99,1.),nearLight);
   gl_FragColor=vec4(col,min(.93,alpha*scatter));
   #include <colorspace_fragment>
@@ -165,7 +178,7 @@ function reach(site, origin, axis) {
   for (let i = 1; i <= 40; i++) {
     let high = i * step;
     if (origin.y - high * cosine <= ground(high)) {
-      for (let j = 0; j < 5; j++) {
+      for (let j = 0; j < 8; j++) {
         const middle = (low + high) / 2;
         if (origin.y - middle * cosine <= ground(middle)) high = middle;
         else low = middle;
@@ -196,8 +209,9 @@ export function lights() {
   lamp.add(cone, core, head);
   flash.position.y = -0.102;
   halo.position.y = -0.054;
-  const spot = new T.SpotLight(0xe4f6ff, 0, 200, 0.365, 0.68, 2);
+  const spot = new T.SpotLight(0xe4f6ff, 0, 200, 0.365, 0.94, 2);
   const bounce = new T.PointLight(0xbbe4ff, 0, 5, 2);
+  const reflected = new T.PointLight(0xd3ebff, 0, 8, 2);
   let last,
     surge = 0;
   const temp = new T.Vector3();
@@ -207,6 +221,7 @@ export function lights() {
     spot.removeFromParent();
     spot.target.removeFromParent();
     bounce.removeFromParent();
+    reflected.removeFromParent();
   }
   function draw({
     scene,
@@ -229,7 +244,7 @@ export function lights() {
       surge = 0;
     }
     if (fx.g.parent !== scene) scene.add(fx.g, lamp);
-    if (local && spot.parent !== scene) scene.add(spot, spot.target, bounce);
+    if (local && spot.parent !== scene) scene.add(spot, spot.target, bounce, reflected);
     surge += (power - surge) * (1 - Math.exp(-dt * 8.5));
     const f = surge * (boost ? 1.22 : 1);
     fx.g.visible = !first && surge > 0.008;
@@ -238,16 +253,17 @@ export function lights() {
     fx.g.scale.copy(ship.scale);
     fx.update(f, reduced ? 0 : time, boost);
     const flicker = reduced ? 1 : 1 + 0.038 * Math.sin(time * 9.5);
+    const level = beam ? MathUtilsClamp(aim.brightness ?? 0.82, 0.05, 1) : 0;
     for (const child of ship.children) {
       if (child.isSprite) {
         const base = (child.userData.rest ??= child.material.opacity);
         child.material.opacity = base * (1 + 1.15 * f * flicker);
       }
       const state = child.material?.userData?.drive;
-      if (state) state.value.set(f, reduced ? 0 : time, beam ? 1 : 0, 1);
+      if (state) state.value.set(f, reduced ? 0 : time, level * 2.6, 1);
     }
     lamp.visible = beam;
-    spot.intensity = bounce.intensity = 0;
+    spot.intensity = bounce.intensity = reflected.intensity = 0;
     if (!lamp.visible) return;
     const scale = ship.scale.x;
     lamp.position
@@ -266,18 +282,18 @@ export function lights() {
     const distance = local ? reach(local, lamp.position, axis) : 11;
     const air = local && local.b.weather !== 'Vacuum';
     const range = local ? Math.min(900, 1.46 * distance + 0.25) : 11;
-    // Focus progressively tighter near the horizon to stop the far edge
-    // from spilling into the sky or overexposing nearby terrain.
-    const cosine = -aim.y;
-    const width = local
-      ? Math.min(0.36 + 1.2 / distance, 0.095 + 0.51 * cosine * cosine + 0.71 * cosine ** 18)
-      : 0.27;
+    const optics = beamOptics(aim, distance);
+    const width = optics.angle;
     const spread = range * Math.tan(width);
+    const glow = level * (0.86 + 0.36 * level);
+    flash.material.opacity = 1.54 * glow;
+    flash.scale.set(2.2 + 2.5 * level, 1.25 + 1.85 * level, 1);
+    halo.material.opacity = 2.24 * glow;
     for (const item of [cone, core]) {
       const values = item.material.uniforms;
       values.range.value = range;
-      values.spread.value = spread * (item === cone ? 1.08 : 0.54);
-      values.alpha.value = (air ? 0.77 : 0.36) * (item === cone ? 0.85 : 0.62);
+      values.spread.value = spread * (item === cone ? 1.015 : 0.48);
+      values.alpha.value = glow * (air ? 1.16 : 0.68) * (item === cone ? 0.89 : 0.78);
       values.air.value = air ? 1 : 0;
     }
     if (local) {
@@ -285,11 +301,22 @@ export function lights() {
       spot.target.position.copy(spot.position).addScaledVector(axis, distance);
       spot.angle = width;
       spot.distance = Math.max(5, range * 1.55);
-      // Roll off the hotspot as the near edge crosses foreground objects.
-      const output = 7.5 + 10.5 * T.MathUtils.smoothstep(cosine, 0.55, 1);
-      spot.intensity = Math.min(1600000, 18 + (distance * distance * output) / Math.sqrt(cosine));
+      // Compensate for inverse-square loss as the ship climbs. Limit
+      // output towards the horizon to keep details on nearer slopes.
+      const gain = optics.gain;
+      const slope = 0.58 + 0.42 * T.MathUtils.smoothstep(-aim.y, 0.22, 0.98);
+      spot.intensity = gain * Math.min(4e7, 14 + distance * distance * 238 * slope);
       bounce.position.copy(lamp.position).addScaledVector(axis, Math.min(distance * 0.27, 0.54));
-      bounce.intensity = distance < 1 ? 2.9 : 1.9;
+      bounce.intensity = 6 * gain;
+
+      // Approximate the return from the pool of light on the hull, dust
+      // and objects just outside the beam. No extra render pass is needed.
+      const radius = Math.min(distance * Math.tan(width), 14);
+      const lift = Math.min(0.36 * distance, 0.3 + radius * 0.38);
+      reflected.position.copy(spot.target.position);
+      reflected.position.y += lift;
+      reflected.distance = 1 + radius * 2.6;
+      reflected.intensity = gain * (2.8 + radius * radius * 1.75);
     }
   }
   function conceal() {

@@ -2,6 +2,7 @@ import * as T from 'three';
 import { V, skyMesh, globe, clamp } from './space.js';
 import { sphericalPilot, radial } from './sphereflight.js';
 import { icon } from './icons.js';
+import { beamOptics } from './shiplight.js';
 export { surfaceFrame, offsetFrame, relativeFrame } from './sphereflight.js';
 
 const radius = 72,
@@ -161,14 +162,15 @@ export function planetView(renderer) {
       const material = copy.disk.material;
       material.uniforms.beamAxis = { value: V() };
       material.uniforms.hull = { value: V() };
+      material.uniforms.lampCone = { value: new T.Vector2() };
       material.fragmentShader =
-        'uniform vec3 beamAxis, hull;\n' +
+        'uniform vec3 beamAxis, hull; uniform vec2 lampCone;\n' +
         material.fragmentShader.replace(
           'gl_FragColor=vec4(col,1.);',
           `vec3 delta=wp-hull;
-        float beamFalloff=smoothstep(.952,1.,dot(normalize(delta),beamAxis))*max(0.,-dot(n,normalize(delta)));
+        float beamFalloff=smoothstep(lampCone.x,1.,dot(normalize(delta),beamAxis))*max(0.,-dot(n,normalize(delta)));
         vec3 chart=(col+.063*raw*(1.-daylight))*(1.-.55*exp(-.0038*dot(wp,wp)));
-        chart+=vec3(.68,.95,1.)*beamFalloff*240./max(72.,dot(delta,delta));
+        chart+=vec3(.68,.95,1.)*beamFalloff*lampCone.y/max(72.,dot(delta,delta));
         gl_FragColor=vec4(chart,1.);`,
         );
       worlds.set(b.id, { shape, data: material.uniforms });
@@ -356,8 +358,11 @@ export function planetView(renderer) {
     );
     uniforms.hull.value.copy(hull.position);
     uniforms.beamAxis.value.setScalar(0);
-    if (beam)
+    if (beam) {
+      const { angle, gain } = beamOptics(aim);
+      uniforms.lampCone.value.set(Math.cos(angle), 590 * gain);
       uniforms.beamAxis.value.copy(aim || { x: 0, y: -1, z: 0 }).applyQuaternion(hull.quaternion);
+    }
     shipLights.draw({
       scene,
       ship: hull,

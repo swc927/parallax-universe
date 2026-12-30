@@ -6,7 +6,17 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Close approaches · 1.7.0
+## Searchlights and pulse cannons · 1.8.0
+
+1. **Light up the ground.** Press **M**, choose Mars and press **L** to visit the landing site. Press **N** for night, **B** to lift off and **T** for the searchlight. Select **Look down** in the light panel to see the beam from above. Click **Look ahead** to return.
+2. **Set the light.** Use **Brightness** for power and **Beam size** for the width of the illuminated area. Drag the aiming dot toward the top of its circle to point ahead. Try 100% brightness and a wide beam to scan a valley. Reduce brightness to inspect nearby surfaces. Click the panel heading to collapse it.
+3. **Use the keyboard.** Comma and period decrease and increase power. Hold **Shift** with the same keys to change size. **K + arrows** steers the beam. **K + 0** points it straight down. On foot **T** toggles the handheld torch, which follows your view. **F2** controls the ship lamp. Both lights use the same slider settings, saved locally when the browser permits.
+4. **Fire a pulse.** In free flight or seated in the craft, hold **Enter** or **Fire**. Hold the right mouse button and move the pointer to shoot at a specific spot. The cabin sound switch also controls the pulse effects. **Space** still brakes.
+5. **Launch targets.** Select **Drones** or press **0** for three moving drones. The mint brackets mark the current assisted target. Tap a bracket to hit a specific drone or hold **Fire** to keep shooting. Each drone takes three hits. Press **0** or **Esc** to end the round. All six spacecraft have cannons.
+
+Shots can break up the target drones. Water, sand, rock and distant planetary hits have visual effects. The scenery stays intact. Assisted travel, surface transitions and the map are separate from local combat. The practice drones do not fire back.
+
+## Close approaches
 
 1. In space, click the surface of the world you are visiting. Or aim at the ground and hold **W**. Hold **Shift** to boost and press **Space** to brake. To try this in daylight, open **M** and select Mars, then click the sunlit side. A click on a distant marker or the map still takes you to an arrival view first.
 2. At zero altitude, the ship enters the region you reached and lowers its gear over clear ground. It hovers over water or unsafe terrain. Gas and ice giants use floating research platforms. **L** still takes you straight to the featured landing site from space.
@@ -20,7 +30,7 @@ The eleven landable worlds use finer relief, cloud and lighting detail as you ap
 1. Click **Nearest bearing** in the upper right. The ship follows the displayed body through space and stops at arrival. Clicking a floating world marker starts the same flight. Press **Space** or steer to cancel. **Course** opens the destination planner. **P** follows a lock or the next suggested stop.
 2. Scroll out over space, pinch inward, click **Zoom out** or press **Z**. In the map, click a planet, its label or a nearby suggestion to fly there. Drag to pan. Use the wheel, pinch or **− / +** to change magnification. **Fit** or **0** recentres. Try **Beyond** to see the other eight destinations. **Z** or **Esc** returns to the previous camera. The map pauses flight and the sky clock. Locations are enlarged and spread out to keep targets selectable. Numerical distances use the simulation.
 3. Land with **L**. Click **Planet view** or press **G**. You can also hold **E** through the top of local flight. Click a point on the globe to fly to it or hold **W** for a complete circuit in about 40 simulated seconds. Try **Shift** for triple speed, **[ / ]** to change speed, **A / D** to slide sideways and drag to turn. Zoom in for a horizon view. **Fly home** or **R** flies to your original pad. Press **G**, **Q**, **B** or **Esc** to descend where you are. The ship enters local flight and restores the previous camera. Use **B** again over level land or a cloud station to touch down. **R** in local flight returns directly to the home pad.
-4. Press **T** aboard to light the ground. Drag the dot on **Aim** or hold **K** and press the arrow keys. Up aims over the nose. Left and right aim across the hull. **K + 0** or **Centre** points straight down. **Option / Alt** can replace **K**. On foot **T** operates the personal torch and **F2** switches the ship’s beam.
+4. Press **T** aboard to light the ground. Drag the dot on **Beam** or hold **K** and press the arrow keys. Up aims over the nose. Left and right aim across the hull. **K + 0** or **Centre** points straight down. **Option / Alt** can replace **K**. On foot **T** operates the personal torch and **F2** switches the ship’s beam.
 
 ## Try a flight
 

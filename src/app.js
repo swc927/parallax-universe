@@ -1,3 +1,4 @@
+import { arsenal, plasmaSound } from './arsenal.js';
 import { contactFrame, beginDescent, intersectsWorld, throughView } from './entry.js';
 import { systemView } from './overview.js';
 import { beamControl } from './beam.js';
@@ -61,7 +62,21 @@ const cam = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 300000);
 cam.rotation.order = 'YXZ';
 $('#loading small').textContent = 'Building the star field';
 const shipLights = lights(),
-  aimBeam = beamControl($('#hud'));
+  aimBeam = beamControl($('#hud'), () => {
+    if (flying() && !first && !globe.active) pitch = pitch < -0.55 ? -0.19 : -0.98;
+  });
+const guns = arsenal(
+  $('#hud'),
+  reduce,
+  (kind) => {
+    if (sound && ctx && !document.hidden) plasmaSound(ctx, kind);
+  },
+  notice,
+  () => {
+    // When looking straight down, raise the local camera for the approaching flight.
+    if (site && pitch < -0.23) pitch = -0.12;
+  },
+);
 const globe = planetView(renderer);
 const overview = systemView(
   renderer,
@@ -248,7 +263,10 @@ let inspection,
   cruise = false,
   burn = false;
 function disengage() {
-  if (diving && course.lock === dest) course.lock = null;
+  if (diving) {
+    if (course.lock === dest) course.lock = null;
+    guns.enable(!transition && !guided && !site);
+  }
   diving = false;
   throughAt = 0;
   cruise = burn = false;
@@ -327,6 +345,7 @@ function heading(v) {
   cam.rotation.set(pitch, yaw, 0, 'YXZ');
 }
 function spawn(b) {
+  guns.clear();
   stopTransfer();
   canAssist = true;
   forwardTime = 0;
@@ -383,7 +402,9 @@ function orbitToggle() {
 }
 function refresh() {
   let b = dest;
-  aimBeam.show(searchlight);
+  const hand = !!(site && !flying() && !first && site.torch);
+  aimBeam.show(searchlight || hand, hand && !searchlight);
+  guns.enable(!guided && !diving && !globe.active && (!site || first || flying()));
   const beam = $('#beam');
   $('#world-tools').prepend(beam);
   beam.setAttribute('aria-pressed', String(searchlight));
@@ -516,6 +537,7 @@ function timeName(v) {
   return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':');
 }
 function resetKeys() {
+  guns.cancel();
   climbTime = settleTime = 0;
   disengage();
   held.clear();
@@ -566,6 +588,8 @@ function loadRegion(region) {
 }
 function togglePlanet() {
   if (!site || transition || mod || boot) return;
+  guns.enable(false);
+  aimBeam.show(searchlight);
   resetKeys();
   shipLights.detach();
   if (!globe.active) {
@@ -636,6 +660,7 @@ function lowToggle() {
   refresh();
 }
 function home() {
+  guns.clear();
   if (!site) return;
   resetKeys();
   if (site.regionName) {
@@ -684,6 +709,7 @@ function enterSurface(b, direction) {
 }
 function jump(b, kind = 'warp') {
   if (transition) return;
+  guns.enable(false);
   stopTransfer();
   closePanel();
   resetKeys();
@@ -1161,6 +1187,8 @@ function panel(a) {
         ['System map / back', 'Z'],
         ['Course in space / Planet view on a world', 'G'],
         ['Aim beam / centre', 'K+Arrows K+0'],
+        ['Brightness / beam size', ', . Shift+, Shift+.'],
+        ['Fire / target drones', 'Enter 0'],
         ['Earth eras', 'U'],
         ['Local flight / touch down', 'B'],
         ['Return to landing pad', 'R'],
@@ -1169,7 +1197,7 @@ function panel(a) {
       ]
         .map(([s, k]) => row(s, keys(k)))
         .join('') +
-      '<p>The corner compass names the nearest bearing or your first projected encounter. Its angle is measured from travel, or the nose while stationary. The arrow is relative to your view. Click the bearing to follow it to arrival. Scroll out or press Z to see planets, then select one to fly there. Drag the map to pan. Press G in space to plan a course. Press P or Fly to for an assisted trip, or hold W to follow a lock. When a nearby bearing is within 20° of your nose, holding W engages approach guidance. Steer to take over. Press Space to brake. During assisted flight, Shift shortens travel time. Press T on board for the belly searchlight or use Beam. Aim the ship’s beam with the circular pad or hold K and press an arrow key. K + 0 centres it. On foot T toggles your personal torch and F2 switches the ship’s beam. Passing fragments and research probes exaggerate nearby motion. The sky itself is distant.</p><p>At Earth, use Earth eras or U to land in a historical or prehistoric scene. B flies locally on any landing map. Steer, use Q and E for altitude and B for level ground. Press G or hold E through the top of local flight for a globe view, then select a point or steer with WASD. G again descends there. R returns to the original pad. C switches views in the air. L returns to orbit.</p><p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. During local flight it points back to your pad. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. Fly into any landable globe or click its visible surface to approach it. Clear land and giant-planet platforms allow automatic touchdown. Over water the ship hovers. Hold Q over level terrain to settle. The scanner shows relative bearings on a compressed distance scale. Markers start a flight. The atlas offers immediate jumps. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. Use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
+      '<p>Use T for the craft searchlight or your handheld torch on foot. Brightness and Beam size are independent. Adjust them with the sliders or use comma and period for power. Add Shift for size. In exterior flight near the ground, select Look down to see the pool of light. Click the heading to fold the panel. F2 operates the ship light even on foot.</p><p>Fire the pulse cannon in flight or from the pilot seat. Hold Enter or Fire to shoot ahead, or hold the right mouse button to aim at a point. Select Drones or press 0 for three moving targets. Hold a target bracket to focus your fire. The mint brackets show the assisted lock. Three hits destroy a drone. Press 0 again to recall the group. Travel and landing clear the encounter. The searchlight and cannon operate separately.</p><p>The corner compass names the nearest bearing or your first projected encounter. Its angle is measured from travel, or the nose while stationary. The arrow is relative to your view. Click the bearing to follow it to arrival. Scroll out or press Z to see planets, then select one to fly there. Drag the map to pan. Press G in space to plan a course. Press P or Fly to for an assisted trip, or hold W to follow a lock. When a nearby bearing is within 20° of your nose, holding W engages approach guidance. Steer to take over. Press Space to brake. During assisted flight, Shift shortens travel time. Press T on board for the belly searchlight or use Beam. Aim the ship’s beam with the circular pad or hold K and press an arrow key. K + 0 centres it. On foot T toggles your personal torch and F2 switches the ship’s beam. Passing fragments and research probes exaggerate nearby motion. The sky itself is distant.</p><p>At Earth, use Earth eras or U to land in a historical or prehistoric scene. B flies locally on any landing map. Steer, use Q and E for altitude and B for level ground. Press G or hold E through the top of local flight for a globe view, then select a point or steer with WASD. G again descends there. R returns to the original pad. C switches views in the air. L returns to orbit.</p><p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. During local flight it points back to your pad. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. Fly into any landable globe or click its visible surface to approach it. Clear land and giant-planet platforms allow automatic touchdown. Over water the ship hovers. Hold Q over level terrain to settle. The scanner shows relative bearings on a compressed distance scale. Markers start a flight. The atlas offers immediate jumps. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. Use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
   }
   const pane = $('.panel');
   pane.innerHTML =
@@ -1445,7 +1473,14 @@ document.addEventListener('click', (e) => {
   }
 });
 window.addEventListener('keydown', (e) => {
-  if (!overview.active && !mod && !transition && !boot && searchlight && aimBeam.key(e, held))
+  if (
+    !overview.active &&
+    !mod &&
+    !transition &&
+    !boot &&
+    !$('#beam-controls').hidden &&
+    aimBeam.key(e, held)
+  )
     return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (overview.active) {
@@ -1458,6 +1493,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Escape') {
+    if (!mod && guns.engaged) return guns.toggle();
     if (!mod && (guided || diving)) brake();
     if (hide) {
       hide = false;
@@ -1468,6 +1504,21 @@ window.addEventListener('keydown', (e) => {
   if (mod === 'hangar' && e.code === 'KeyX') return inspect();
   if (mod || transition || boot) return;
   if (e.code === 'Enter' && e.target.closest?.('#deck button')) return;
+  if (guns.active && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
+    if (
+      e.target.closest?.('button:focus-visible') &&
+      e.target.id !== 'fire' &&
+      e.target.id !== 'drones'
+    )
+      return;
+    e.preventDefault();
+    if (!e.repeat) guns.start('keys');
+    return;
+  }
+  if ((e.code === 'Digit0' || e.code === 'Numpad0') && !held.has('KeyK')) {
+    if (!e.repeat && guns.active) guns.toggle();
+    return;
+  }
   if (e.target.type === 'range' && e.code.startsWith('Arrow')) return;
   if (e.code === 'Space' || e.code === 'F2' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
@@ -1544,6 +1595,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   held.delete(e.code);
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') guns.release('keys');
   if (e.code === 'KeyW') {
     throughAt = 0;
     if (guided?.mode === 'hold') stopTransfer();
@@ -1551,12 +1603,23 @@ window.addEventListener('keyup', (e) => {
 });
 window.addEventListener('blur', resetKeys);
 const canvas = renderer.domElement;
+canvas.oncontextmenu = (e) => {
+  if (guns.active && !mod) e.preventDefault();
+};
+canvas.onlostpointercapture = (e) => guns.release(e.pointerId);
 canvas.onpointerdown = (e) => {
   if (mod === 'inspect') {
     canvas.setPointerCapture(e.pointerId);
     return inspection.down(e);
   }
   if (mod || transition || boot) return;
+  if (e.button === 2 && guns.active) {
+    canvas.setPointerCapture(e.pointerId);
+    guns.start(e.pointerId, e.clientX, e.clientY);
+    e.preventDefault();
+    return;
+  }
+  if (e.button !== 0) return;
   if (e.pointerType === 'touch' && !site && drag && e.pointerId !== drag.id) {
     const gap = Math.hypot(drag.x - e.clientX, drag.y - e.clientY);
     if (gap > 2) {
@@ -1573,6 +1636,7 @@ canvas.onpointerdown = (e) => {
   if (orbit) orbitToggle();
 };
 canvas.onpointermove = (e) => {
+  guns.move(e.pointerId, e.clientX, e.clientY);
   if (mod === 'inspect') return inspection.move(e);
   if (drag?.pinch) {
     const pair = drag.pinch;
@@ -1598,6 +1662,8 @@ canvas.onpointermove = (e) => {
   drag.y = e.clientY;
 };
 canvas.onpointerup = canvas.onpointercancel = (e) => {
+  guns.release(e.pointerId);
+  if (e.button === 2) return;
   if (e.type === 'pointerup' && !drag?.pinch && drag?.id === e.pointerId && drag.length < 5) {
     if (globe.active) globe.click(e.clientX, e.clientY);
     else if (!site && !mod && !transition && !overview.active) {
@@ -1858,7 +1924,9 @@ function flight(dt, u) {
     probeAt = sim;
     ship.visible = false;
     shipLights.conceal();
+    guns.conceal(true);
     probe.update(renderer, scene);
+    guns.conceal(false);
     scene.environment = envMap.texture;
     ship.visible = !first;
   }
@@ -1879,6 +1947,8 @@ function flight(dt, u) {
     reduced: reduce,
   });
   streaks.visible = intensity > 0.01 && (warp || !!guided);
+  if (!transition)
+    guns.step({ scene, ship, cam, site: null, catalog, first, dt, color: ships[model][2] });
   renderer.render(scene, cam);
   if (first && !hide) {
     cabin ??= cockpit(renderer, reduce, action, controls, clickSound);
@@ -2006,9 +2076,13 @@ function walk(dt, u) {
       deploy(1 - T.MathUtils.smoothstep(s, 0.06, 0.32));
     }
   }
+  if (searchlight && !first && flying()) aimBeam.pitch(pitch);
+  site.torchSettings = first || flying() ? null : aimBeam.vector;
   site.update(dt, sim, cam);
   shipLights.conceal();
+  guns.conceal(true);
   site.reflect(renderer, ship);
+  guns.conceal(false);
   shipLights.draw({
     scene: site.env,
     ship,
@@ -2024,6 +2098,8 @@ function walk(dt, u) {
     reduced: reduce,
   });
   ship.visible = !first;
+  if (!transition)
+    guns.step({ scene: site.env, ship, cam, site, catalog, first, dt, color: ships[model][2] });
   renderer.render(site.env, cam);
   if (first && !hide) {
     cabin ??= cockpit(renderer, reduce, action, controls, clickSound);

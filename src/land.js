@@ -1,4 +1,5 @@
 import { downwash } from './downwash.js';
+import { beamOptics } from './shiplight.js';
 import { horizon, landscape, noise } from './horizon.js';
 import { regionInfo, regionTerrain } from './region.js';
 import { countryside } from './countryside.js';
@@ -93,6 +94,27 @@ function skyDome(b) {
       { side: T.BackSide, depthWrite: false },
     ),
   );
+}
+// Roll off only the brightest diffuse highlights on detailed ground and
+// masonry. The polished specular cores stay white under the searchlight.
+function keepSurfaceDetail(scene) {
+  const seen = new Set();
+  scene.traverse(({ material }) => {
+    if (!material?.isMeshStandardMaterial || !material.normalMap || seen.has(material)) return;
+    seen.add(material);
+    const prior = material.onBeforeCompile;
+    const key = material.customProgramCacheKey() + '-highlight';
+    material.customProgramCacheKey = () => key;
+    material.onBeforeCompile = (shader, renderer) => {
+      prior.call(material, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `vec3 glare = max(vec3(0.),reflectedLight.directDiffuse-.4);
+         outgoingLight += glare*(.68/(glare+.92)-1.);
+         #include <opaque_fragment>`,
+      );
+    };
+  });
 }
 function surface(b, H, env, rand, city, remember, region) {
   const earth = b.i === 0;
@@ -712,7 +734,8 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
            getSpotLightInfo(spotLights[i],posView,beam);
            float incidence = max(0., dot(beam.direction,normView));
            float spec = pow(max(0.,dot(reflect(-beam.direction,normView), viewDir)),65.);
-           outgoingLight += beam.color*incidence*(vec3(.011,.036,.052)+.42*spec);
+           vec3 scatter = beam.color*incidence*vec3(.011,.036,.052);
+           outgoingLight += scatter/(1.+1.6*scatter)+beam.color*incidence*.34*spec;
          }
        #endif`,
     );
@@ -750,8 +773,9 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   // A pair of lights illuminates the real landing surface below the emitters.
   const spill = [-1, 1].map(() => new T.PointLight(0xffffff, 2.45, 4.3, 2));
   env.add(...spill);
-  const torch = new T.PointLight(0xffeddc, 0, 21);
-  env.add(torch);
+  const torch = new T.SpotLight(0xfff4e5, 0, 96, 0.34, 0.9, 1.35);
+  const handSpill = new T.PointLight(0xffeddc, 0, 7);
+  env.add(torch, torch.target, handSpill);
   const globe =
     b.i === 1 && (!frame || abs(frame.lon) < 90)
       ? new T.Mesh(
@@ -892,8 +916,18 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     key.intensity = day * (empty ? 3.85 : 2.68) * (1 - 0.48 * stormy);
     key.color.set(0xfff1dc).lerp(new T.Color(0xff9042), sunset * 0.88);
     amb.intensity = (empty ? 0.24 : 1.04) * (0.09 + day) + pulse;
-    torch.position.copy(cam.position);
-    torch.intensity = state.torch ? 48 : 0;
+    // A small lateral offset keeps the handheld light anchored below eye
+    // height. The spot follows the camera and throws a pool onto the path.
+    torch.intensity = handSpill.intensity = 0;
+    if (state.torch && !state.local?.active && state.torchSettings !== null) {
+      const { gain, size } = beamOptics(state.torchSettings);
+      torch.position.set(0.18, -0.25, -0.16).applyQuaternion(cam.quaternion).add(cam.position);
+      torch.target.position.set(0, -0.11, -1).applyQuaternion(cam.quaternion).add(torch.position);
+      torch.angle = 0.078 + size * 0.84;
+      torch.intensity = 1640 * gain;
+      handSpill.position.copy(torch.position);
+      handSpill.intensity = 17 * gain;
+    }
     const high = u.high.value,
       low = u.low.value;
     high
@@ -984,6 +1018,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     geos.forEach((g) => g.dispose());
     water?.material.uniforms.mirrorSampler.value?.renderTarget?.dispose();
   };
+  keepSurfaceDetail(env);
   env.add(ship);
   return state;
 }
