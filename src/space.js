@@ -241,7 +241,7 @@ const ringFrag = `uniform mat4 modelMatrix; uniform sampler2D rings; uniform vec
  float side=dot(cameraPosition-wp,axis)*dot(L,axis)>0.?1.:.27;
  gl_FragColor=vec4(c.rgb*lit*side*1.8,c.a);`;
 const sphere = new T.SphereGeometry(1, 192, 112);
-function globe(b) {
+export function globe(b) {
   const g = new T.Group(),
     m = shader(
       {
@@ -378,7 +378,7 @@ function cluster(b) {
   g.rotation.set(-0.06, -0.421, galaxy ? 0.32 : 0, 'YXZ');
   return g;
 }
-function blackHole() {
+function blackHole(body = bodies.sgr) {
   const g = new T.Group();
   g.add(new T.Mesh(sphere, new T.MeshBasicMaterial({ color: 0x000000 })));
   const d = new T.Mesh(
@@ -395,7 +395,7 @@ function blackHole() {
   );
   d.rotation.x = -1.29;
   g.add(d);
-  bodies.sgr.disk = d;
+  body.disk = d;
   for (let j = 0; j < 8; j++)
     g.add(
       new T.Mesh(
@@ -412,6 +412,7 @@ function blackHole() {
   g.rotation.z = -0.18;
   return g;
 }
+export const distantModel = (b) => (b.id === 'sgr' ? blackHole(b) : cluster(b));
 export function skyMesh() {
   const s = new T.Mesh(
     new T.SphereGeometry(1, 60, 48),

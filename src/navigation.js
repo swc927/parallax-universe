@@ -67,9 +67,10 @@ export function coursePanel() {
     range.textContent =
       systemOf(body) + ' · ' + distLabel(Math.max(0, distance - (body.deep ? 0 : body.r)));
     panel.title =
-      'Course planner (G) · ' +
+      'Fly to ' + body.name + ' · ' +
       (dir.z > 0 ? 'Behind you' : Math.round((bearing * 180) / Math.PI) + '° from nose');
     panel.dataset.target = body.id;
+    panel.setAttribute('aria-label', 'Fly to ' + body.name + ' on this bearing');
   }
   return {
     draw,

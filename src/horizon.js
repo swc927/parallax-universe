@@ -111,7 +111,7 @@ const grids = [
   grid(1, 1, false),
   grid(0, 0, true),
 ];
-function level(env, b, H, mat, k, city) {
+function level(env, b, H, mat, k, city, region) {
   const step = 0.5 * 2 ** k,
     n = width * width,
     span = width;
@@ -132,14 +132,16 @@ function level(env, b, H, mat, k, city) {
   land.frustumCulled = false;
   env.add(land);
   const earth = b.i === 0;
-  const scale = earth ? 16 : 6;
+  const scale = region?.sand ? 12 : earth ? 16 : 6;
   const tint = new T.Color(
-    earth
-      ? 0xb9c697
-      : { 1: 0xb3bdd6, 2: 0xafa89d, 3: 0xffb353, 4: 0xff8b50, 11: 0xd3848d, 14: 0xbadfff }[b.i],
+    region?.tint ??
+      (earth
+        ? 0xb9c697
+        : { 1: 0xb3bdd6, 2: 0xafa89d, 3: 0xffb353, 4: 0xff8b50, 11: 0xd3848d, 14: 0xbadfff }[b.i]),
   );
   const col = new T.Color(),
     basalt = new T.Color(0x92887c),
+    beach = new T.Color(0xf9cf92),
     snow = new T.Color(0xf4faff),
     forest = new T.Color(0x729359);
   const cache = new Float32Array(n * 4);
@@ -171,7 +173,13 @@ function level(env, b, H, mat, k, city) {
           const flicker = hash(floor(worldX * 2), floor(worldZ * 2));
           let f = 0.65 + 0.72 * noise(worldX * 0.12, worldZ * 0.12) + 0.23 * flicker;
           col.copy(tint);
-          if (earth) {
+          if (region) {
+            if (region.trees) {
+              col.lerp(forest, 0.3 + 0.53 * smooth(y, 2, 25)).lerp(basalt, smooth(y, 42, 77));
+            }
+            if (region.ice) col.lerp(snow, flicker * 0.31);
+            if (region.shore && !region.ice) col.lerp(beach, 1 - smooth(y, -1, 2));
+          } else if (earth) {
             const r = hypot(worldX, worldZ);
             col
               .lerp(basalt, smooth(r, 60, 250))
@@ -179,7 +187,7 @@ function level(env, b, H, mat, k, city) {
               .lerp(snow, smooth(y, 61 + flicker * 12, 89));
             if (city && y < 3) col.lerp(basalt, 0.43);
           }
-          col.multiplyScalar((earth ? 1.5 : b.i === 14 ? 4 : 2.3) * f);
+          col.multiplyScalar((region?.gain ?? (earth ? 1.5 : b.i === 14 ? 4 : 2.3)) * f);
           cache[index] = y;
           cache[index + 1] = col.r;
           cache[index + 2] = col.g;
@@ -214,8 +222,8 @@ function level(env, b, H, mat, k, city) {
   const full = new T.BufferAttribute(grids[4], 1);
   return { land, update };
 }
-export function horizon(env, b, H, mat, city) {
-  const levels = Array.from({ length: 8 }, (_, k) => level(env, b, H, mat, k, city));
+export function horizon(env, b, H, mat, city, region) {
+  const levels = Array.from({ length: 8 }, (_, k) => level(env, b, H, mat, k, city, region));
   return (x, z) => {
     for (const l of levels) l.update(x, z);
   };

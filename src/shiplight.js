@@ -137,7 +137,7 @@ function shaft() {
   float facing=clamp(dot(normalize(eye),normalize(radial)),0.,1.);
   float soft=pow(facing,1.7);
   float nearLight=pow(1.-path,6.);
-  float finish=mix(1.-smoothstep(.18,.98,path),1.,air);
+  float finish=1.-smoothstep(mix(.18,.77,air),.995,path);
   float scatter=soft*(.46+1.85*nearLight)*finish;
   vec3 col=mix(vec3(.44,.75,1.),vec3(.94,.99,1.),nearLight);
   gl_FragColor=vec4(col,min(.93,alpha*scatter));
@@ -147,6 +147,34 @@ function shaft() {
   const o = new T.Mesh(g, m);
   o.frustumCulled = false;
   return o;
+}
+// The ground may rise or drop away as the beam swings out. Find its
+// first terrain (or water) intersection for the range and exposure. Objects
+// inside that distance are lit at their actual fragment positions by Three.
+function reach(site, origin, axis) {
+  const earth = site.b.i === 0;
+  const ground = (r) =>
+    site.b.giant
+      ? 0
+      : Math.max(earth ? -1.15 : -Infinity, site.H(origin.x + axis.x * r, origin.z + axis.z * r));
+  const cosine = -axis.y;
+  const height = Math.max(0.18, origin.y - ground(0));
+  if (site.b.giant || cosine > 0.9999) return height / cosine;
+  const step = MathUtilsClamp(height / (12 * cosine), 0.25, 16);
+  let low = 0;
+  for (let i = 1; i <= 40; i++) {
+    let high = i * step;
+    if (origin.y - high * cosine <= ground(high)) {
+      for (let j = 0; j < 5; j++) {
+        const middle = (low + high) / 2;
+        if (origin.y - middle * cosine <= ground(middle)) high = middle;
+        else low = middle;
+      }
+      return Math.max(0.18, high);
+    }
+    low = high;
+  }
+  return low;
 }
 export function lights() {
   const exhausts = [],
@@ -180,7 +208,20 @@ export function lights() {
     spot.target.removeFromParent();
     bounce.removeFromParent();
   }
-  function draw({ scene, ship, index, dt, time, power, beam, local, first, boost, reduced }) {
+  function draw({
+    scene,
+    ship,
+    index,
+    dt,
+    time,
+    power,
+    beam,
+    aim = down,
+    local,
+    first,
+    boost,
+    reduced,
+  }) {
     const fx = (exhausts[index] ??= thrusters(index));
     if (last !== fx) {
       last?.g.removeFromParent();
@@ -205,7 +246,7 @@ export function lights() {
       const state = child.material?.userData?.drive;
       if (state) state.value.set(f, reduced ? 0 : time, beam ? 1 : 0, 1);
     }
-    lamp.visible = beam && (local || !first);
+    lamp.visible = beam;
     spot.intensity = bounce.intensity = 0;
     if (!lamp.visible) return;
     const scale = ship.scale.x;
@@ -216,15 +257,21 @@ export function lights() {
       .add(ship.position);
     lamp.scale.copy(ship.scale);
     head.visible = !first;
-    // A gimbal keeps the footprint below the fuselage through banks.
-    const aim = temp.set(0, -1, local?.local.active ? -0.27 : 0).normalize();
-    if (local) aim.applyAxisAngle(up, ship.rotation.y);
-    else aim.applyQuaternion(ship.quaternion);
-    lamp.quaternion.setFromUnitVectors(down, aim);
-    const height = local ? Math.max(0.26, local.local.height + 0.29) : 11;
+    // The gimbal is stabilised against banks on a world. In free space
+    // the complete attitude of the craft defines its local down and nose.
+    const axis = temp.copy(aim);
+    if (local) axis.applyAxisAngle(up, ship.rotation.y);
+    else axis.applyQuaternion(ship.quaternion);
+    lamp.quaternion.setFromUnitVectors(down, axis);
+    const distance = local ? reach(local, lamp.position, axis) : 11;
     const air = local && local.b.weather !== 'Vacuum';
-    const range = local ? Math.min(210, 1.24 * height + 1) : 11;
-    const width = local ? MathUtilsClamp(0.36 + 1.2 / height, 0.36, 1.32) : 0.27;
+    const range = local ? Math.min(900, 1.46 * distance + 0.25) : 11;
+    // Focus progressively tighter near the horizon to stop the far edge
+    // from spilling into the sky or overexposing nearby terrain.
+    const cosine = -aim.y;
+    const width = local
+      ? Math.min(0.36 + 1.2 / distance, 0.095 + 0.51 * cosine * cosine + 0.71 * cosine ** 18)
+      : 0.27;
     const spread = range * Math.tan(width);
     for (const item of [cone, core]) {
       const values = item.material.uniforms;
@@ -235,12 +282,14 @@ export function lights() {
     }
     if (local) {
       spot.position.copy(lamp.position);
-      spot.target.position.copy(spot.position).add(aim);
+      spot.target.position.copy(spot.position).addScaledVector(axis, distance);
       spot.angle = width;
       spot.distance = Math.max(5, range * 1.55);
-      spot.intensity = Math.min(105000, 19 + height * height * 19);
-      bounce.position.copy(lamp.position).addScaledVector(aim, Math.min(height * 0.27, 0.54));
-      bounce.intensity = height < 1 ? 2.9 : 1.9;
+      // Roll off the hotspot as the near edge crosses foreground objects.
+      const output = 7.5 + 10.5 * T.MathUtils.smoothstep(cosine, 0.55, 1);
+      spot.intensity = Math.min(1600000, 18 + (distance * distance * output) / Math.sqrt(cosine));
+      bounce.position.copy(lamp.position).addScaledVector(axis, Math.min(distance * 0.27, 0.54));
+      bounce.intensity = distance < 1 ? 2.9 : 1.9;
     }
   }
   function conceal() {

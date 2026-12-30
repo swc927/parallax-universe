@@ -1,0 +1,319 @@
+/* A pilot-relative view of a single body with a small set of navigation controls. */
+body.globe #hud > :not(#planet-view, #touch, #beam-controls),
+body.globe #hud #touch .rocker {
+  display: none !important;
+}
+body.globe #hud {
+  background:
+    linear-gradient(120deg, #01051180, transparent 38%),
+    linear-gradient(0deg, #01061470, transparent 24%);
+}
+body.globe #viewport {
+  cursor: crosshair;
+}
+body.globe #viewport:active {
+  cursor: grabbing;
+}
+#planet-view {
+  --inset: max(18px, 4.5vh);
+  text-shadow: 0 1px 10px #01050b;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#planet-view > div {
+  position: absolute;
+}
+.gl-title {
+  left: var(--edge);
+  top: var(--inset);
+}
+.gl-title .eyebrow {
+  font-size: 10px;
+}
+.gl-title h2 {
+  margin: 0.18em 0;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-size: clamp(23px, 3vw, 44px);
+  line-height: 1.2;
+}
+#gl-position,
+#gl-heading,
+#gl-range {
+  font:
+    12px Plex,
+    monospace;
+  color: #d7e3ef;
+  white-space: pre;
+}
+.gl-telemetry {
+  display: flex;
+  gap: 21px;
+  margin-top: 24px;
+}
+.gl-telemetry small {
+  font-size: 10px;
+  margin-bottom: 5px;
+}
+.gl-telemetry strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.gl-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: var(--inset);
+}
+.gl-return {
+  right: var(--edge);
+  top: var(--inset);
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 10px;
+}
+.gl-return .pill {
+  height: 40px;
+  min-width: 0;
+  padding: 0 16px;
+  text-shadow: none;
+}
+#gl-descend kbd {
+  background: #062b301c;
+  border-color: #062b3033;
+  color: inherit;
+  margin: 0;
+}
+#gl-range {
+  font-size: 10px;
+  color: #a9c7d9;
+}
+.gl-gallery {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--inset);
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+.gl-track {
+  padding: 0 20px;
+  height: 40px;
+  border-radius: 24px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #effbff;
+  font-size: 13px;
+  font-weight: 600;
+}
+#gl-stop {
+  color: var(--a);
+  border-left: var(--line);
+  padding-left: 12px;
+  min-height: 30px;
+}
+.gl-hints {
+  display: flex;
+  gap: 20px;
+  color: #c4cedc;
+  font-size: 12px;
+  align-items: center;
+}
+.gl-hints span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.gl-hints kbd {
+  margin: 0;
+}
+.gl-hints kbd:last-child {
+  margin-right: 4px;
+}
+.gl-focal {
+  left: var(--edge);
+  bottom: var(--inset);
+  display: grid;
+  gap: 8px;
+}
+.gl-focal > div {
+  display: flex;
+  align-items: center;
+  border-radius: 23px;
+}
+.gl-focal small {
+  font-size: 10px;
+  text-align: center;
+  width: 42px;
+  letter-spacing: 0.04em;
+}
+.gl-focal button {
+  height: 38px;
+  width: 38px;
+  font-size: 18px;
+}
+#gl-marker,
+#gl-pad {
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--a);
+  border-radius: 50%;
+  background: #0717239c;
+  box-shadow:
+    0 0 0 4px #97f1e13b,
+    0 0 9px 5px #0014294a;
+}
+#gl-pad {
+  color: #ffddae;
+  font:
+    11px Plex,
+    monospace;
+  border-color: #ffcf8c;
+  box-shadow:
+    0 0 0 4px #ffddae39,
+    0 0 9px 5px #0014294a;
+  text-indent: 20px;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 6px #000;
+}
+@media (pointer: coarse), (max-width: 720px) {
+  body.globe #hud #touch {
+    display: flex !important;
+    bottom: var(--inset, 4vh) !important;
+    z-index: 1;
+  }
+  .gl-focal {
+    bottom: calc(var(--inset) + 113px);
+  }
+  .gl-hints {
+    display: none;
+  }
+  .gl-gallery {
+    bottom: calc(var(--inset) + 18px);
+  }
+}
+@media (max-width: 760px), (max-height: 540px) {
+  #planet-view {
+    --inset: max(13px, 3vh);
+  }
+  .gl-title .eyebrow,
+  .gl-telemetry small {
+    font-size: 9px;
+  }
+  .gl-title h2 {
+    font-size: 23px;
+    margin: 0.24em 0;
+  }
+  #gl-position,
+  #gl-heading {
+    font-size: 10px;
+  }
+  .gl-telemetry {
+    gap: 13px;
+    margin-top: 12px;
+  }
+  .gl-telemetry strong {
+    font-size: 12px;
+  }
+  .gl-return {
+    gap: 7px;
+  }
+  .gl-return .pill {
+    font-size: 12px;
+    height: 35px;
+    padding: 0 11px;
+    gap: 6px;
+  }
+  .gl-return i svg {
+    width: 15px;
+    height: 15px;
+  }
+  .gl-return kbd {
+    display: none;
+  }
+  .gl-track {
+    font-size: 11px;
+    height: 35px;
+    padding: 0 11px;
+    gap: 6px;
+  }
+  .gl-focal button {
+    width: 31px;
+    height: 32px;
+    font-size: 15px;
+  }
+  .gl-focal small {
+    font-size: 9px;
+    width: 36px;
+  }
+  .gl-heading svg {
+    width: 30px;
+    height: 30px;
+  }
+  .gl-hints {
+    display: none;
+  }
+}
+@media (max-width: 580px) {
+  .gl-heading {
+    flex-direction: row;
+    gap: 4px;
+    top: calc(var(--inset) + 121px);
+  }
+  #gl-range {
+    display: none;
+  }
+  .gl-gallery {
+    bottom: var(--inset);
+  }
+  body.globe #hud #touch {
+    bottom: calc(4vh + 40px) !important;
+  }
+  .gl-focal {
+    bottom: calc(var(--inset) + 158px);
+  }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  .gl-focal {
+    bottom: calc(var(--inset) + 87px);
+  }
+}
+body.globe #hud #beam-controls {
+  right: var(--edge);
+  bottom: max(18px, 4.5vh);
+}
+@media (max-width: 580px) {
+  body.globe #hud #beam-controls {
+    bottom: calc(4vh + 40px);
+  }
+}
+@media (max-height: 430px) {
+  .gl-gallery {
+    bottom: 7px;
+  }
+  .gl-heading {
+    top: 8px;
+    gap: 2px;
+  }
+  .gl-heading svg {
+    width: 23px;
+    height: 23px;
+  }
+}
+@media (max-width: 580px) and (max-height: 620px) {
+  .gl-heading {
+    top: calc(var(--inset) + 114px);
+  }
+  .gl-focal {
+    bottom: calc(var(--inset) + 128px);
+  }
+}

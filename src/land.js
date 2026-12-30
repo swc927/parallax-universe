@@ -1,10 +1,11 @@
 import { horizon, landscape, noise } from './horizon.js';
+import { regionInfo, regionTerrain } from './region.js';
 import { countryside } from './countryside.js';
 import { china } from './dynasties.js';
 import { cretaceous } from './cretaceous.js';
 import * as T from 'three';
 import { Water } from 'three/addons/objects/Water.js';
-import { V, texture, random, shader, clamp, pi } from './space.js';
+import { V, texture, tex, random, shader, clamp, pi } from './space.js';
 import { flare, ships } from './craft.js';
 
 const { sin, cos, pow, abs, hypot, floor } = Math;
@@ -92,16 +93,18 @@ function skyDome(b) {
     ),
   );
 }
-function surface(b, H, env, rand, city, remember) {
+function surface(b, H, env, rand, city, remember, region) {
   const earth = b.i === 0;
-  const name = earth ? 'meadow' : 'scree';
+  const name = earth && (!region || region.trees) ? 'meadow' : 'scree';
   const mat = new T.MeshStandardMaterial({
     map: texture(name + '_diff'),
     normalMap: texture(name + '_nor_gl', true),
     vertexColors: true,
     roughness: 0.92,
   });
-  mat.normalScale.setScalar(earth ? 0.91 : 1.08);
+  mat.normalScale.setScalar(region?.sand ? 0.24 : region?.ice ? 0.36 : earth ? 0.91 : 1.08);
+  if (region?.sand) mat.defines.DUNES = 1;
+  if (region?.ice) mat.defines.ICE = 1;
   mat.onBeforeCompile = (s) => {
     s.uniforms.gravel = { value: texture('scree_diff') };
     s.fragmentShader =
@@ -118,10 +121,18 @@ function surface(b, H, env, rand, city, remember) {
  tex=mix(tex,wide,smoothstep(22.,115.,distanceM));
  tex=mix(tex,texture2D(gravel,vMapUv*.043).rgb,smoothstep(115.,420.,distanceM));
  tex=mix(tex,vec3(dot(tex,vec3(.333))),.31);
+ #ifdef DUNES
+   vec2 dune = vMapUv*12.;
+   float ripples = sin(dot(dune,vec2(10.,24.))+2.8*sin(dune.x*1.7)+sin(dune.y*.32));
+   tex = mix(tex, vec3(.207 + .017*ripples*(1.-smoothstep(4.,22.,distanceM))),.79);
+ #endif
+ #ifdef ICE
+   tex = mix(tex,vec3(.156,.169,.195),.62);
+ #endif
  diffuseColor.rgb*=tex;`,
       );
   };
-  const move = horizon(env, b, H, mat, city);
+  const move = horizon(env, b, H, mat, city, region);
   // Keep the original seed sequence for the lakeshore plants and rocks.
   for (let i = 0; i < 273 * 273 * (earth ? 2 : 1); i++) rand();
   if (city) return move;
@@ -147,7 +158,10 @@ function surface(b, H, env, rand, city, remember) {
       r = 5 + rand() ** 2 * 104,
       x = cos(a) * r,
       z = sin(a) * r,
-      size = (0.025 + rand() ** 6 * (earth ? 0.9 : 0.64)) * (0.55 + r * 0.047);
+      size =
+        (0.025 + rand() ** 6 * (earth ? 0.9 : 0.64)) *
+        (0.55 + r * 0.047) *
+        (region?.sand ? 0.12 : region?.ice ? 0.32 : 1);
     dummy.position.set(x, H(x, z) - size * 0.14, z);
     dummy.scale.set(size * (0.75 + rand()), size * (0.4 + rand() * 0.53), size);
     if (size > 0.42) remember(x, z, Math.max(size, dummy.scale.x) * 0.9, dummy.scale.y);
@@ -156,9 +170,9 @@ function surface(b, H, env, rand, city, remember) {
     stones.setMatrixAt(i, dummy.matrix);
     stones.setColorAt(
       i,
-      new T.Color(b.i === 4 ? 0xe79770 : b.i === 3 ? 0xc8945c : 0xc0c8d4).multiplyScalar(
-        0.48 + rand() * 1.33,
-      ),
+      new T.Color(
+        region?.tint ?? (b.i === 4 ? 0xe79770 : b.i === 3 ? 0xc8945c : 0xc0c8d4),
+      ).multiplyScalar(0.48 + rand() * 1.33),
     );
   }
   stones.castShadow = stones.receiveShadow = true;
@@ -263,6 +277,10 @@ function plants(env, H, rand, remember, local) {
   trees.count = trunks.count = count;
   trees.castShadow = trees.receiveShadow = trunks.castShadow = true;
   env.add(trees, trunks);
+  groundCover(env, H, rand);
+  return foliage;
+}
+function groundCover(env, H, rand) {
   let blades = [],
     c = [];
   for (let i = 0; i < 36000; i++) {
@@ -337,9 +355,8 @@ function plants(env, H, rand, remember, local) {
   );
   clumps.receiveShadow = true;
   env.add(clumps);
-  return foliage;
 }
-function billows(scene, b, rand) {
+function billows(scene, b, rand, region) {
   const c = document.createElement('canvas');
   c.width = c.height = 384;
   const ctx = c.getContext('2d'),
@@ -388,6 +405,7 @@ function billows(scene, b, rand) {
     layers.push(s);
   }
   let color = new T.Color(b.air).lerp(new T.Color(0xffffff), 0.48);
+  if (region) color.lerp(new T.Color(region.cloud), 0.42);
   return {
     map,
     update(t, day, weather, pulse, cam) {
@@ -583,9 +601,11 @@ function fauna(earth, giant, env, H, rand) {
     },
   };
 }
-export function siteScene(b, ship, era = 'lake') {
-  const city = b.i === 0 && era !== 'lake' && era !== 'jehol';
-  const early = b.i === 0 && era === 'jehol';
+export function siteScene(b, ship, era = 'lake', frame = null) {
+  const region = frame ? regionInfo(b, frame, tex) : null;
+  const openWater = region?.water && !region.shore;
+  const city = !region && b.i === 0 && era !== 'lake' && era !== 'jehol';
+  const early = !region && b.i === 0 && era === 'jehol';
   const bins = new Map();
   function remember(x, z, r, h) {
     for (let i = Math.floor((x - r) / 8); i <= Math.floor((x + r) / 8); i++)
@@ -597,8 +617,8 @@ export function siteScene(b, ship, era = 'lake') {
   }
   const earth = b.i === 0,
     empty = b.weather === 'Vacuum',
-    rand = random(37 + b.i),
-    H = landscape(b, heightMap(b), city);
+    rand = random(region?.seed ?? 37 + b.i),
+    H = region ? regionTerrain(b, region) : landscape(b, heightMap(b), city);
   const env = new T.Scene(),
     sky = skyDome(b),
     amb = new T.HemisphereLight(0xd1dfff, 0x8e776e, 1),
@@ -617,12 +637,17 @@ export function siteScene(b, ship, era = 'lake') {
   });
   key.shadow.normalBias = 0.018;
   key.shadow.bias = -0.00017;
-  const move = b.giant ? stations(env) : surface(b, H, env, rand, city, remember);
+  const move = b.giant
+    ? stations(env)
+    : openWater
+      ? () => {}
+      : surface(b, H, env, rand, city, remember, region);
   move(0, 0);
   let water, normals, foliage;
-  const bank = b.giant ? billows(env, b, rand) : null;
+  const bank = b.giant ? billows(env, b, rand, region) : null;
   if (earth) {
-    foliage = plants(env, H, rand, remember, !city && !early);
+    if (region?.broadleaf) groundCover(env, H, rand);
+    else if (!region || region.trees) foliage = plants(env, H, rand, remember, !city && !early);
     const buf = new Uint8Array(256 * 256 * 4);
     for (let i = 0; i < buf.length; i += 4) {
       const x = (((i / 4) % 256) * pi) / 128,
@@ -638,7 +663,7 @@ export function siteScene(b, ship, era = 'lake') {
     normals.wrapS = normals.wrapT = T.RepeatWrapping;
     normals.minFilter = normals.magFilter = T.LinearFilter;
     normals.needsUpdate = true;
-    water = new Water(new T.PlaneGeometry(2100, 2100), {
+    water = new Water(new T.PlaneGeometry(4200, 4200), {
       textureWidth: 512,
       textureHeight: 512,
       waterNormals: normals,
@@ -647,20 +672,62 @@ export function siteScene(b, ship, era = 'lake') {
       distortionScale: 1.65,
       fog: true,
     });
+    if (openWater || region?.shore) {
+      // Two travelling swell directions break up the repeated normal tile.
+      water.material.fragmentShader = water.material.fragmentShader
+        .replace(
+          'vec4 noise = getNoise( worldPosition.xz * size );',
+          `vec2 sea = worldPosition.xz;
+        vec2 chop = texture2D(normalSampler, sea*.009+time*.003).xy-.5;
+        vec2 flow = sea + 3.*chop + vec2(sin(.38*sea.y), cos(.51*sea.x));
+        vec2 swell = vec2(sin(dot(flow,vec2(.33,.71))-time*1.8),
+                          sin(dot(flow,vec2(-.87,.18))-time*2.3));
+        vec4 noise = getNoise(sea*2.8+swell*.49);
+        noise.xy += swell*.032;`,
+        )
+        .replace('float rf0 = 0.3;', 'float rf0 = .067;')
+        .replace(
+          'vec3 outgoingLight = albedo;',
+          `vec3 outgoingLight = albedo;
+         vec3 depth = waterColor*(.17+.49*theta);
+         outgoingLight = mix(outgoingLight,depth,.48*smoothstep(.03,.35,theta));
+         float foam = smoothstep(2.03,2.55,swell.x+swell.y+noise.r*4.+chop.x*2.);
+         outgoingLight += sunColor*(.26*foam + .11*specularLight);`,
+        );
+    }
+    // Water's stock material responds only to the Sun. Add the moving
+    // searchlight in the same view space as Three's spot-light uniforms.
+    water.material.fragmentShader = water.material.fragmentShader.replace(
+      'vec3 outgoingLight = albedo;',
+      `vec3 outgoingLight = albedo;
+       #if NUM_SPOT_LIGHTS > 0
+         vec3 posView = (viewMatrix * worldPosition).xyz;
+         vec3 normView = mat3(viewMatrix) * surfaceNormal;
+         vec3 viewDir = normalize(-posView);
+         for (int i=0; i<NUM_SPOT_LIGHTS; i++) {
+           IncidentLight beam;
+           getSpotLightInfo(spotLights[i],posView,beam);
+           float incidence = max(0., dot(beam.direction,normView));
+           float spec = pow(max(0.,dot(reflect(-beam.direction,normView), viewDir)),65.);
+           outgoingLight += beam.color*incidence*(vec3(.011,.036,.052)+.42*spec);
+         }
+       #endif`,
+    );
     water.rotation.x = -pi / 2;
     water.position.y = -1.15;
     env.add(water);
   }
-  const regions = b.giant ? null : countryside(env, b, H, era, foliage);
+  const regions = b.giant || openWater ? null : countryside(env, b, H, era, foliage, region);
   regions?.update(0, 0, 1);
   const experience = city
     ? china(env, H, random(975), era)
     : early
       ? cretaceous(env, H, random(830))
       : null;
-  const { wildlife, fly } = early
-    ? { wildlife: new T.Group(), fly: () => {} }
-    : fauna(earth, b.giant, env, H, rand);
+  const { wildlife, fly } =
+    early || region
+      ? { wildlife: new T.Group(), fly: () => {} }
+      : fauna(earth, b.giant, env, H, rand);
   const stormGeo = new T.BufferGeometry(),
     coords = [];
   for (let i = 0; i < 1450; i++) coords.push((rand() - 0.5) * 44, rand() * 19, (rand() - 0.5) * 44);
@@ -682,7 +749,7 @@ export function siteScene(b, ship, era = 'lake') {
   const torch = new T.PointLight(0xffeddc, 0, 21);
   env.add(torch);
   const globe =
-    b.i === 1
+    b.i === 1 && (!frame || abs(frame.lon) < 90)
       ? new T.Mesh(
           new T.SphereGeometry(24, 64, 32),
           new T.MeshBasicMaterial({ map: texture('earth') }),
@@ -703,6 +770,12 @@ export function siteScene(b, ship, era = 'lake') {
   const state = {
     city,
     era,
+    regionName: region?.name,
+    isWater: (x, z) => earth && H(x, z) < -1.15,
+    prepare(x, z) {
+      move(x, z);
+      regions?.update(x, z, 1);
+    },
     clearance(x, z) {
       let high = regions?.clearance(x, z) || 0;
       if (abs(x) > 180 || abs(z) > 180) return high;
@@ -863,7 +936,7 @@ export function siteScene(b, ship, era = 'lake') {
       const m = water.material.uniforms;
       m.time.value = t;
       m.sunDirection.value.copy(sun);
-      m.waterColor.value.set(0x0f7392).multiplyScalar(0.03 + day);
+      m.waterColor.value.set(openWater ? 0x08597e : 0x0f7392).multiplyScalar(0.03 + day);
       m.sunColor.value.copy(key.color).multiplyScalar(day);
     }
     storm.visible = !!stormy && !empty;

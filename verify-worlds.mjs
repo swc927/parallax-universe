@@ -31,7 +31,7 @@ try {
   await p.goto(file.href);
   await p.locator('#loading').waitFor({ state: 'hidden' });
   console.log('Earth orbit');
-  await click('#bearing');
+  await click('#planner');
   await click('[data-track="trappiste"]');
   await wait('#bearing[data-target="trappiste"]');
   assert.match(await read('#bearing span'), /TRAPPIST-1 system/);

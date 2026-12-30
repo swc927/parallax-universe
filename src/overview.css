@@ -1,0 +1,355 @@
+#overview {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  background: linear-gradient(#020812ba, transparent 20%, transparent 76%, #020713d9);
+}
+.chart-head,
+.chart-bottom {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.chart-head {
+  top: clamp(16px, 3.8vh, 42px);
+}
+.chart-bottom {
+  bottom: clamp(16px, 4vh, 46px);
+}
+.chart-head button,
+.chart-bottom button,
+.map-switch,
+.chart-zoom {
+  pointer-events: auto;
+}
+.map-back i {
+  transform: rotate(180deg);
+}
+.chart-head .map-back,
+.chart-near button {
+  padding: 11px 18px;
+  border-radius: 26px;
+}
+.map-switch,
+.chart-zoom {
+  display: flex;
+  padding: 5px;
+  border-radius: 28px;
+  background: #091424d6;
+}
+.map-switch {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.map-switch button,
+.chart-zoom button {
+  padding: 8px 16px;
+  border-radius: 24px;
+}
+.map-switch button[aria-pressed='true'] {
+  background: #a6e6f020;
+  color: var(--a);
+}
+.chart-scale,
+.chart-instruct {
+  color: #b7c6d9;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.chart-instruct {
+  position: absolute;
+  top: calc(clamp(16px, 3.8vh, 42px) + 58px);
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+}
+.chart-near {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.chart-near small {
+  margin-right: 10px;
+  color: var(--a);
+}
+.chart-near button {
+  font-size: 13px;
+  background: #091424dd;
+}
+.chart-near span {
+  color: #c2cfdf;
+  font:
+    11px Plex,
+    monospace;
+}
+.chart-zoom button {
+  font:
+    18px Manrope,
+    sans-serif;
+  padding: 3px 12px;
+}
+.chart-zoom button:nth-child(2) {
+  font-size: 13px;
+  padding: 5px 14px;
+  border: var(--line);
+}
+.chart-zoom button:hover {
+  background: #90dfff1c;
+}
+.chart-targets {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+.chart-targets:active {
+  cursor: grabbing;
+}
+.map-object {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: var(--d);
+  height: var(--d);
+  border-radius: 100%;
+  border: 1px solid transparent;
+}
+.map-object:active {
+  transform: translate(-50%, -50%) scale(0.98);
+}
+.map-label {
+  position: absolute;
+  top: calc(100% + 2px);
+  font-size: clamp(13px, 1.15vw, 20px);
+  font-weight: 750;
+  letter-spacing: 0.015em;
+  text-shadow:
+    0 0 5px #000,
+    0 2px 5px #000,
+    0 2px 8px #000;
+  line-height: 1.35;
+}
+.map-label small {
+  display: block;
+  color: #bccde0;
+  font:
+    11px Plex,
+    monospace;
+  letter-spacing: 0;
+  margin-top: 3px;
+  text-transform: none;
+}
+.map-here {
+  color: var(--a);
+  border: 1px dashed #79ffe7a6;
+  box-shadow: 0 0 21px #4cebd925;
+}
+.map-here small {
+  color: var(--a);
+}
+.map-object:hover,
+.map-object:focus-visible {
+  border-color: var(--a);
+  box-shadow: 0 0 24px #74ffee66;
+  color: var(--a);
+  z-index: 2;
+}
+@media (max-width: 850px), (max-height: 540px) {
+  .chart-head,
+  .chart-bottom {
+    left: 14px;
+    right: 14px;
+  }
+  .chart-near small,
+  .chart-scale,
+  .chart-near button:nth-child(4) {
+    display: none;
+  }
+  .map-label {
+    font-size: 12px;
+  }
+  .map-label small {
+    font-size: 10px;
+  }
+  .chart-near button,
+  .chart-head .map-back {
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 680px) {
+  .map-back span,
+  .chart-near span,
+  .map-object:not(.map-here) small {
+    display: none;
+  }
+  .map-switch button {
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  .chart-zoom button {
+    padding: 4px 10px;
+  }
+  .chart-near {
+    gap: 5px;
+  }
+  .chart-near button {
+    padding: 10px;
+  }
+  .chart-instruct {
+    top: calc(clamp(16px, 3.8vh, 42px) + 49px);
+  }
+}
+@media (max-width: 359px) {
+  .chart-near button:nth-child(3) {
+    display: none;
+  }
+}
+@media (max-height: 510px) {
+  .chart-head {
+    top: 6px;
+  }
+  .chart-bottom {
+    bottom: 6px;
+  }
+  .chart-head .map-back,
+  .map-switch button,
+  .chart-near button {
+    font-size: 12px;
+    padding: 5px 13px;
+  }
+  .chart-instruct,
+  .map-object small {
+    display: none;
+  }
+}
+.map-actions {
+  display: flex;
+  gap: 6px;
+}
+.map-actions button,
+#globe-entry {
+  border-radius: 14px;
+  padding: 8px 11px;
+  background: #081321d9;
+  color: #d8e6f4;
+  font-size: 12px;
+  gap: 6px;
+}
+.map-actions button {
+  flex: 1;
+}
+.map-actions button:hover,
+#globe-entry:hover,
+#bearing:hover {
+  box-shadow: inset 0 0 0 1px var(--a);
+  color: var(--a);
+}
+#guidance #bearing:after {
+  content: '↗';
+  color: var(--a);
+  margin-left: auto;
+  font-size: 15px;
+}
+.guiding #guidance #bearing:after {
+  content: '';
+}
+#surface-nav {
+  display: none;
+  position: absolute;
+  top: 16%;
+  right: var(--edge);
+  align-items: end;
+  gap: 5px;
+  flex-direction: column;
+}
+body.landed:not(.globe) #surface-nav {
+  display: flex;
+}
+#surface-nav #from-pad {
+  position: static;
+}
+body.landed:not(.seated):not(.flying) #surface-nav {
+  top: auto;
+  bottom: 14%;
+  right: var(--edge);
+}
+body.seated #surface-nav {
+  top: 13%;
+  right: 8vw;
+}
+#coordinates {
+  padding: 4px 8px;
+  color: #eaf4fc;
+  background: #081321ad;
+  border-radius: 8px;
+  letter-spacing: 0.035em;
+}
+#globe-entry i svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 850px), (max-height: 595px) {
+  .map-actions button,
+  #globe-entry {
+    font-size: 11px;
+    padding: 7px 8px;
+    gap: 4px;
+  }
+  .map-actions kbd,
+  #globe-entry kbd,
+  #guidance #bearing:after {
+    display: none;
+  }
+  #surface-nav {
+    right: 12px;
+    top: 114px;
+  }
+  #coordinates {
+    font-size: 9px;
+  }
+  #guidance .map-actions {
+    gap: 3px;
+  }
+  .map-actions svg {
+    width: 12px;
+  }
+}
+@media (max-width: 720px) {
+  body.landed:not(.seated):not(.flying) #surface-nav {
+    top: auto;
+    bottom: 21%;
+  }
+  body.seated #surface-nav {
+    top: 21%;
+    right: 6vw;
+  }
+  #surface-nav {
+    max-width: 44%;
+    text-align: right;
+  }
+  #guidance .map-actions button {
+    padding: 7px 5px;
+    font-size: 10px;
+  }
+  #coordinates {
+    white-space: normal;
+  }
+}
+@media (max-height: 520px) {
+  #surface-nav {
+    top: 16%;
+  }
+  #coordinates {
+    display: none;
+  }
+  body.landed:not(.seated):not(.flying) #surface-nav {
+    bottom: 7%;
+    right: 42%;
+  }
+}

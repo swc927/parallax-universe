@@ -41,15 +41,16 @@ function houseRoof() {
 }
 // Dense city blocks and forests are deterministic functions of the tile address.
 // Only the 11×11 patch around the camera and its collision bins remain resident.
-export function countryside(env, b, H, era, pine) {
+export function countryside(env, b, H, era, pine, region) {
   const groups = new Map(),
     tiles = new Map(),
     bins = new Map(),
     dummy = new T.Object3D(),
     c = new T.Color();
   const earth = b.i === 0,
-    city = earth && era !== 'lake' && era !== 'jehol',
-    modern = era === 'modern';
+    city = !region && earth && era !== 'lake' && era !== 'jehol',
+    modern = era === 'modern',
+    broadleaf = region?.broadleaf;
   const stone = new T.IcosahedronGeometry(1, 0);
   const p = stone.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -78,8 +79,8 @@ export function countryside(env, b, H, era, pine) {
     glass,
     daylight,
     materials = {};
-  if (earth) {
-    add('trees', pine.geo, pine.mat, 4600);
+  if (pine || broadleaf) {
+    if (pine) add('trees', pine.geo, pine.mat, 4600);
     add(
       'trunks',
       new T.CylinderGeometry(0.006, 0.018, 0.78, 5).translate(0, 0.29, 0),
@@ -89,14 +90,16 @@ export function countryside(env, b, H, era, pine) {
     const s = new T.DodecahedronGeometry(0.64, 0);
     add('undergrowth', s, new T.MeshLambertMaterial(), 1100);
   }
+  const box = city ? new T.BoxGeometry(1, 1, 1) : null;
   if (city) {
-    const box = new T.BoxGeometry(1, 1, 1);
     daylight = finishes(
       (name, options) => (materials[name] = new T.MeshStandardMaterial(options)),
       modern,
     );
     add('road', box, materials.slab, 2400, false);
     add('bank', box, materials.brick, 1100);
+  }
+  if (city || broadleaf) {
     // Intersecting sprays of leaves give close riverbank trees depth and
     // perforated shadows from both street and aerial viewpoints.
     const sheet = document.createElement('canvas');
@@ -137,6 +140,8 @@ export function countryside(env, b, H, era, pine) {
     crown.computeVertexNormals();
     add('thicket', crown, crownMat, 6800);
     add('canopy', crown, crownMat, 4700);
+  }
+  if (city) {
     add('wall', box, materials.brick, 1300);
     add('timber', box, materials.wood, 13400);
     add('eaves', modern ? box : houseRoof(), modern ? materials.slab : materials.tile, 2400);
@@ -157,7 +162,7 @@ export function countryside(env, b, H, era, pine) {
     }
   }
   function create(ix, iz) {
-    const seed = hash(ix + b.i * 128, iz + 911);
+    const seed = hash(ix + b.i * 128, iz + 911 + (region?.seed || 0));
     const rd = random(floor(seed * 4294967295));
     const x = ix * tile,
       z = iz * tile;
@@ -171,7 +176,7 @@ export function countryside(env, b, H, era, pine) {
     }
     function grove(x, z, h) {
       const y = H(x, z);
-      if (y < -0.21 || y > 15) return;
+      if (y < -0.21 || y > (broadleaf ? 65 : 15)) return;
       const tint = rd() < 0.42 ? 0x487342 : rd() < 0.76 ? 0x6b843c : 0x9b9454;
       place('trunks', 0x897257, x, y, z, h * 1.2, h, h * 1.2);
       place('canopy', tint, x, y + h * 0.68, z, h * 0.8, h * 0.54, h * 0.74, rd() * 6.28);
@@ -406,20 +411,22 @@ export function countryside(env, b, H, era, pine) {
           }
         }
     }
-    const rocky = earth
-      ? 0x9d9d9a
-      : b.i === 4
-        ? 0xb77049
-        : b.i === 3
-          ? 0xc48c58
-          : b.i === 11
-            ? 0xca8983
-            : b.i === 14
-              ? 0xc3eaff
-              : 0xb2b1af;
-    const density = noise(ix * 0.28 + 44, iz * 0.46);
+    const rocky =
+      region?.tint ??
+      (earth
+        ? 0x9d9d9a
+        : b.i === 4
+          ? 0xb77049
+          : b.i === 3
+            ? 0xc48c58
+            : b.i === 11
+              ? 0xca8983
+              : b.i === 14
+                ? 0xc3eaff
+                : 0xb2b1af);
+    const density = noise(ix * 0.28 + 44, iz * 0.46 + ((region?.seed || 0) % 16384));
     if (!suburb) {
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < (region?.sand || region?.ice ? 3 : 18); i++) {
         const px = x + (rd() - 0.5) * tile,
           pz = z + (rd() - 0.5) * tile;
         if (hypot(px, pz) < (city ? 151 : 95)) continue;
@@ -432,12 +439,12 @@ export function countryside(env, b, H, era, pine) {
         if (size > 0.52) keep(px, pz, w * 0.89, size * 0.9, h);
       }
     }
-    if (earth) {
+    if (pine || broadleaf) {
       const count = suburb ? 34 : floor(40 * density + 2);
       for (let i = 0; i < count; i++) {
         const px = x + (rd() - 0.5) * tile,
           pz = z + (rd() - 0.5) * tile;
-        if (city ? max(abs(px), abs(pz)) < 108 : hypot(px, pz) < 126) continue;
+        if (city ? max(abs(px), abs(pz)) < 108 : hypot(px, pz) < (broadleaf ? 14 : 126)) continue;
         if (
           suburb &&
           ((abs(px - x) > 5 && abs(px - x) < 28 && abs(pz - z) > 6 && abs(pz - z) < 28) ||
@@ -447,6 +454,10 @@ export function countryside(env, b, H, era, pine) {
           continue;
         const y = H(px, pz);
         if (y < -0.43 || y > 52 || (!suburb && noise(px * 0.018, pz * 0.018) < 0.34)) continue;
+        if (broadleaf) {
+          grove(px, pz, 6 + rd() * 11);
+          continue;
+        }
         if (city && y < 14 && rd() < 0.7) {
           grove(px, pz, 4 + rd() * 5);
           continue;

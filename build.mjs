@@ -10,7 +10,9 @@ const code = (
   })
 ).outputFiles[0].text;
 const packed = {};
-let css = read('src/ui.css', 'utf8');
+let css = ['ui', 'overview', 'beam', 'globe']
+  .map((name) => read('src/' + name + '.css', 'utf8'))
+  .join('\n');
 for (let file of readdirSync('assets')) {
   const font = file.endsWith('.woff2'),
     name = file.split('.')[0];
@@ -36,7 +38,10 @@ const html = read('src/ui.html', 'utf8')
       JSON.stringify(code.replaceAll('</script>', '<\\/script>')) +
       '],{type:"text/javascript"}));document.body.append(app);',
   )
-  .replace('<!--NOTICES-->', () => '<!--\n' + licenses + '\n' + read('CREDITS.md', 'utf8') + '\n-->');
+  .replace(
+    '<!--NOTICES-->',
+    () => '<!--\n' + licenses + '\n' + read('CREDITS.md', 'utf8') + '\n-->',
+  );
 mkdirSync('dist', { recursive: true });
 write('dist/index.html', html);
 console.log('Standalone build', (html.length / 1e6).toFixed(1), 'MB');
