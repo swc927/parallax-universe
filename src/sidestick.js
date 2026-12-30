@@ -5,7 +5,7 @@ import { armor } from './finish.js';
 
 // The socket stays bolted to the console. The handpiece rotates about the
 // centre of the ball, with the recessed controls in their own inclined plane.
-export function makeStick(accent) {
+export function makeStick(accent, model = 0) {
   const root = new T.Group(),
     joint = new T.Group();
   const pivot = 0.19;
@@ -16,7 +16,12 @@ export function makeStick(accent) {
   const coat = (color, m, r, grain) => armor(color, m, r, grain, 0, tint);
   const steel = coat(0x97a7b8, 0.8, 0.28, 0.39),
     alloy = coat(0x465267, 0.72, 0.34, 0.86),
-    shell = coat(0x222a37, 0.58, 0.395, 0.68),
+    shell = coat(
+      [0x222a37, 0x534431, 0x756e91, 0x234c46, 0x395f8e, 0x80553a][model],
+      0.58,
+      0.395,
+      0.68,
+    ),
     grip = coat(0x20212a, 0.067, 0.61, 1.18),
     seal = coat(0x090d16, 0.09, 0.49, 0.51),
     gold = coat(0xc58d4d, 0.7, 0.31, 0.49),

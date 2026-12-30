@@ -6,13 +6,20 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Try a flight · 1.4.0
+## Try a flight · 1.5.0
 
-1. Start in Earth orbit and press **5** for the Peregrine spaceplane. Hold **W** to fly past fragments and survey craft. Tap **Space** to brake. The upper-right guide shows the system, object, range and angle from your course. A nearest bearing may be off your path. The arrow points relative to your view.
-2. Click that guide or press **G**. Choose a target to face it and keep it on the guide. **Clear lock** restores automatic bearings. Open **G** again and use **Jump** for long distances. **O** starts an orbit. Look for sunlight across the oceans and cloud shadows near the terminator.
+1. Press **P** or select **Fly to Moon** in the top right. Watch the countdown and progress bar. The ship turns, follows the moving target and brakes in orbit. After arrival press **P** again for Mars. **Shift** shortens a guided trip. **Space** or steering takes over. The **Star atlas** still jumps straight to a destination.
+2. Use **G** to choose another destination, then press **P**. Alternatively hold **W** on a locked heading. Releasing it stops the assisted trip. In free flight, holding **W** near a distant target bearing can engage guidance after about a second. Drag to steer freely. The corner arrow points relative to your view. The angle measures your course when moving and the nose when stopped.
 3. At Earth, choose **Earth eras** or **U**. Visit the modern lakeshore or an Early Cretaceous lake with a feathered Yutyrannus, a group of Psittacosaurus and flying Confuciusornis. Compare one imagined waterfront across Eastern Han (東漢), Tang (唐朝), Northern Song (北宋), Ming (明朝), Qing (清朝) and modern China (當代中國). Use **N** at ground level to see the buildings at night.
 4. On any landing map press **B** or select **Fly here** to lift off locally. Drag to steer. **W A S D** move, **Q / E** descend or climb, **Shift** boosts, **[ / ]** adjust thrust, and **Space** brakes. **C** changes camera. Press **B** again over clear ground for an assisted touchdown. **R** returns to the original pad. **L** goes to orbit.
 5. Use **H** for the hangar and **X** to inspect a ship. The fleet includes **1** Vesper disc, **2** Kestrel delta, **3** Halo ring, **4** Aurora tri-rotor, **5** Peregrine spaceplane and **6** Nomad hauler. Each has its own finish, lighting and speed.
+
+## Lighting and landscapes
+
+* Use **Beam** or **T** on board to switch on the underbody searchlight. For the clearest demonstration, press **U** at Earth, pick Northern Song, press **N** for night, **B** to hover and **T** to illuminate the market. In the cockpit, look down to see the illuminated ground. On foot **T** is a personal torch. The **Beam** button still controls the ship.
+* Watch the hull as the sun moves or you turn. The lamp bands, metal reflections, engine glare and exhaust respond to thrust. Switch to **5** for twin engines or **6** for four. The beam in space is a visibility effect.
+* Travel in any horizontal direction. Stay with the river to find new streets. At a giant planet, fly between stations spaced 480 m apart. **R** is a shortcut back to the starting pad. New terrain is generated around you in a rolling area. Distant settlements are simpler than the historic districts.
+* In the China scenes, the doors, roof tiles, glass and paving use adapted photographs and material scans. The skyline and eras are illustrative. See [sources and usage](CREDITS.md).
 
 ## Build from source
 
@@ -23,13 +30,13 @@ npm ci
 npm run build
 ```
 
-Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 39 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discovered locations are stored locally when the browser permits.
+Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 44 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discovered locations are stored locally when the browser permits.
 
 ## Sit in the cockpit
 
-1. Select **Cockpit** beside the sky clock or press **C**. Switch UFOs with **1–6**. The six craft share three canopy designs with model-specific lighting. The instruments read the same flight state as the exterior display.
+1. Select **Cockpit** beside the sky clock or press **C**. Switch UFOs with **1–6**. Each craft has a different window frame, console, instrument layout and lighting. The smaller switches leave a wider view through the canopy. The instruments read the same flight state as the exterior display.
 2. Drag the sky to steer. On wide screens, drag the **left throttle** up or down for forward or reverse thrust. Drag the **right stick** to turn and pitch. Release either grip to centre it. Keyboard and touch steering also work.
-3. Try **Align** to stop and face your current world. Use **−** twice to select ×0.25 for a slow approach. **Cruise** keeps thrust on while you steer. **Boost** toggles sixfold thrust. **Brake** or **Space** stops the ship and cancels automatic orbit and cruise. **Orbit** circles the current world. **Atlas** opens travel destinations.
+3. Try **Align** to stop and face your target. Use **−** twice to select ×0.25 for a slow approach. **Cruise** starts guided flight with a locked destination or keeps thrust on in free flight. **Boost** increases speed in space and local flight. **Brake** or **Space** stops the ship and cancels automatic orbit and cruise. **Orbit** circles the current world. **Atlas** opens travel destinations.
 4. The centre display shows altitude or range, speed, flight mode, multiplier and radar. The amber pointer shows your target bearing or, in local flight, the direction to your starting pad. Heading is relative to the simulation axes. The overhead switches change the vehicle, sky clock, panel brightness and cabin sound, or open Help. **View** or **C** returns to the outside camera. For a clear view from the seat, **V** hides or restores the instruments and canopy.
 5. **Land** runs the assisted descent. If seated, you arrive inside the parked craft. Look around, try **Lamp**, switch day or night, run the time cycle and toggle weather where available. **Exit** lets you walk outside. **Board** or **C** takes you back to the seat. **Lift** takes off. Arriving from the outside camera still starts on foot.
 
@@ -59,8 +66,8 @@ The gunmetal finish uses a generated relief map, variable roughness and reflecte
 
 ## What is measured and what is imagined
 
-The initial solar positions and velocities come from Astronomy Engine at **2 January 2027, 12:00 UTC**. Approximate ellipses advance the planets and the Moon as you fly. Planet sizes and distances are in kilometres. Thirteen additional moons follow circular paths with illustrative phases. Their textures, the spacecraft and the exoplanet orbits are illustrative. Satellite models and ring particles are enlarged for visibility. The sky clock is independent of the landing-site clock and pauses during landing visits. The automatic fly-around and fast travel are game controls. Stars, nebulae and galaxies are represented at selected locations. The atlas covers a curated part of the universe.
+The initial solar positions and velocities come from Astronomy Engine at **2 January 2027, 12:00 UTC**. Approximate ellipses advance the planets and the Moon as you fly. Planet sizes and distances are in kilometres. Thirteen additional moons follow circular paths with illustrative phases. Their textures, the spacecraft and the exoplanet orbits are illustrative. Satellite models and ring particles are enlarged for visibility. The sky clock is independent of the landing-site clock and pauses during landing visits. Automatic orbit and interplanetary travel compress time for play. The suggested itinerary includes stars and deep-sky objects. Player speeds can exceed the speed of light. Stars, nebulae and galaxies are represented at selected locations. The atlas covers a curated part of the universe.
 
-Orbital views use adapted planetary maps. Each landing loads a bounded region with Earth-based scanned materials and generated geometry. Earth has eight selectable scenes. These are representative sites with accelerated lighting and modelled weather. The four giant planets use fictional observation platforms. Earth history scenes interpret architecture, plants and wildlife. They do not reconstruct a particular city through time. Boats, bridges and interiors are scenery. Nearby debris and probes exaggerate speed and have no collision damage. Imagined life elsewhere is opt-in. The two exoplanets have unknown surface conditions. Stars, the nebula, galaxy and black hole can be visited in flight.
+Orbital views use adapted planetary maps. Each landing opens a local world with Earth-based scanned materials, generated terrain and new scenery as you travel. There is no fixed travel boundary. The outskirts are procedural with a finite viewing distance. These maps are separate from the orbital textures and do not wrap around a globe. Earth has eight selectable scenes. These are representative sites with accelerated lighting and modelled weather. The four giant planets use fictional observation platforms. Earth history scenes interpret architecture, plants and wildlife. They do not reconstruct a particular city through time. Boats, bridges and interiors are scenery. Nearby debris and probes exaggerate speed and have no collision damage. Imagined life elsewhere is opt-in. The two exoplanets have unknown surface conditions. Stars, the nebula, galaxy and black hole can be visited in flight.
 
 See [CREDITS.md](CREDITS.md) for asset licences, the seven YouTube references studied, astronomy sources, and the Hubble and GALEX image credits. See [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for verification and maintenance.

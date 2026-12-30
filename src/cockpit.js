@@ -149,8 +149,8 @@ export function cockpit(renderer, reduced, action, input, clickSound) {
     box.parentElement.style.setProperty(
       '--deck-height',
       compact
-        ? Math.min((innerWidth * 390) / 720, innerHeight * 0.43) + 'px'
-        : Math.min((innerWidth / 1600) * 367, innerHeight * 0.44) + 'px',
+        ? Math.min((innerWidth * 375) / 720, innerHeight * 0.418) + 'px'
+        : Math.min((innerWidth / 1600) * 235, innerHeight * 0.3) + 'px',
     );
     stamp = -1;
   }
@@ -176,7 +176,7 @@ export function cockpit(renderer, reduced, action, input, clickSound) {
     scene.environmentRotation.setFromQuaternion(s.attitude.clone().invert());
     eye.position.x = reduced ? 0 : roll * 9;
     eye.position.y = rig.H / 2 + (reduced ? 0 : Math.sin(s.t * 1.57) * 1.9 + accel * 6);
-    eye.position.z = rig.D + (reduced ? 0 : accel * 10);
+    eye.position.z = rig.D + (reduced ? 0 : accel * 5);
     eye.rotation.z = reduced ? 0 : roll * 0.008;
     eye.updateMatrixWorld();
     room.updateMatrixWorld();
@@ -233,7 +233,7 @@ export function cockpit(renderer, reduced, action, input, clickSound) {
       const rect = new T.Box2();
       for (const x of [-1, 1])
         for (const y of [-1, 1]) {
-          const pt = new T.Vector3(x * (d.w / 2 + 5), y * (d.h / 2 + 6), 0)
+          const pt = new T.Vector3(x * (d.w / 2 + 6), y * (d.h / 2 + 7), 0)
             .applyMatrix4(d.mesh.matrixWorld)
             .project(eye);
           rect.expandByPoint(
@@ -259,6 +259,8 @@ export function cockpit(renderer, reduced, action, input, clickSound) {
       s.world,
       s.ground,
       s.local,
+      s.guided,
+      s.beam,
       s.condition,
       s.fast,
       s.cruise,

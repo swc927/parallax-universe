@@ -2,6 +2,7 @@
 // Dates refer to the era represented, not the founding dates of the buildings.
 // See CREDITS.md for the museum models, paintings and architectural references.
 import * as T from 'three';
+import { finishes } from './city-materials.js';
 
 export const dynasties = [
   [
@@ -109,7 +110,7 @@ export function china(env, H, rand, id) {
     wood = 0x74422c,
     bronze = 0x365e5a;
   const lightStone = 0xccc1aa,
-    tiles = era === 0 ? 0xac8866 : 0xb7b5ad;
+    tiles = era === 0 ? 0xba9f7d : modern ? 0xd0d2cd : 0xcebeaa;
   const pick = (a) => a[Math.floor(rand() * a.length)];
   const textures = [],
     materials = {},
@@ -129,138 +130,16 @@ export function china(env, H, rand, id) {
     textures.push(tex);
     return tex;
   }
-  function distress(ctx, amount) {
-    const img = ctx.getImageData(0, 0, 512, 512),
-      d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const v = amount * (rand() - 0.53);
-      for (let k = 0; k < 3; k++) d[i + k] += v;
-    }
-    ctx.putImageData(img, 0, 0);
-  }
-  function masonry(nx, ny) {
-    return map('stone', (c) => {
-      c.fillStyle = '#635e55';
-      c.fillRect(0, 0, 512, 512);
-      const w = 512 / nx,
-        h = 512 / ny;
-      for (let j = 0; j < ny; j++) {
-        for (let i = -1; i < nx; i++) {
-          const x = (i + 0.5 * (j % 2)) * w,
-            y = j * h;
-          const l = 62 + rand() * 19;
-          c.fillStyle = 'hsl(32,8%,' + l + '%)';
-          c.fillRect(x + 1, y + 1, w - 1.5, h - 1.5);
-          c.fillStyle = '#ffffff56';
-          c.fillRect(x + 1, y + 1, w - 2, 1.5);
-          c.fillStyle = '#05091819';
-          c.fillRect(x + 2, y + h - 4, w - 3, 3);
-          for (let k = 0; k < 11; k++) {
-            c.fillStyle = 'rgba(22,20,15,' + rand() * 0.12 + ')';
-            c.fillRect(x + rand() * w, y + rand() * h, w * 0.14, rand() * 3);
-          }
-        }
-      }
-      distress(c, 47);
-    });
-  }
-  const roofTex = map('roof', (c) => {
-    for (let i = 0; i < 32; i++) {
-      const x = i * 16;
-      const g = c.createLinearGradient(x, 0, x + 16, 0);
-      for (const [r, k] of [
-        [0, '#444449'],
-        [0.13, '#bebfc0'],
-        [0.27, '#ffffff'],
-        [0.42, '#949393'],
-        [0.57, '#646464'],
-        [1, '#cacacb'],
-      ])
-        g.addColorStop(r, k);
-      c.fillStyle = g;
-      c.fillRect(x, 0, 16, 512);
-      for (let j = 0; j < 16; j++) {
-        c.fillStyle = '#171c2b77';
-        c.fillRect(x, j * 32, 16, 3);
-        c.fillStyle = '#fafafa60';
-        c.fillRect(x, j * 32 + 30, 16, 2);
-      }
-    }
-    distress(c, 17);
-  });
-  const grain = map('wood', (c) => {
-    c.fillStyle = '#efdcbf';
-    c.fillRect(0, 0, 512, 512);
-    for (let j = 0; j < 820; j++) {
-      const y = rand() * 512;
-      c.beginPath();
-      c.moveTo(0, y);
-      c.bezierCurveTo(185, y + rand() * 25, 292, y - rand() * 10, 512, y);
-      c.strokeStyle = 'rgba(32,18,8,' + rand() * 0.22 + ')';
-      c.lineWidth = rand() * 2;
-      c.stroke();
-    }
-    distress(c, 29);
-  });
-  const roomTex = map('screens', (c) => {
-    c.fillStyle = '#3b2720';
-    c.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 12; i++)
-      for (let j = 0; j < 6; j++) {
-        const x = (i * 512) / 12,
-          y = (j * 512) / 6;
-        const g = c.createLinearGradient(x, y, x, y + 85);
-        g.addColorStop(0, '#9d754b');
-        g.addColorStop(1, '#f3dcaf');
-        c.fillStyle = g;
-        c.fillRect(x + 2, y + 2, 38, 81);
-        c.strokeStyle = '#392622';
-        c.lineWidth = 3;
-        c.strokeRect(x + 8, y + 9, 25, 68);
-      }
-    distress(c, 28);
-  });
   function material(tag, settings = {}) {
     const m = new T.MeshStandardMaterial({ roughness: 0.8, ...settings });
     materials[tag] = m;
     return m;
   }
   material('matte');
-  material('tile', {
-    map: roofTex,
-    bumpMap: roofTex,
-    bumpScale: 0.055,
-    side: T.DoubleSide,
-    roughness: 0.46,
-  });
-  material('wood', { map: grain });
-  material('brick', { map: masonry(10, 10) });
-  material('slab', { map: masonry(8, 16) });
-  material('paper', { map: roomTex, emissiveMap: roomTex, emissive: 0xff8135 });
+  const daylight = finishes(material, modern);
   material('lamp', { emissive: 0xff5622 });
   material('light', { emissive: 0xffd284 });
   material('metal', { metalness: 0.58, roughness: 0.31 });
-  if (modern) {
-    const offices = map('glass', (c) => {
-      c.fillStyle = '#404e5b';
-      c.fillRect(0, 0, 512, 512);
-      for (let j = 0; j < 18; j++)
-        for (let i = 0; i < 10; i++) {
-          c.fillStyle = pick(['#526577', '#8096a0', '#789bad', '#90aebc', '#637a8b']);
-          if (rand() < 0.13) c.fillStyle = '#ffdeb5';
-          c.fillRect(i * 51.2 + 2, j * 28.45 + 1, 48, 24);
-          c.fillStyle = '#e2faff55';
-          c.fillRect(i * 51.2, j * 28.45, 51, 1);
-        }
-    });
-    material('glass', {
-      map: offices,
-      metalness: 0.46,
-      roughness: 0.22,
-      emissiveMap: offices,
-      emissive: 0xb1c8ff,
-    });
-  }
   // Thousands of individual leaves are drawn once on this cutout atlas.
   // Intersecting, nonparallel sprays retain a crown in the aerial view.
   const leafMap = map('canopy', (ctx) => {
@@ -291,6 +170,9 @@ export function china(env, H, rand, id) {
   material('foliage', { map: leafMap, alphaTest: 0.47, side: T.DoubleSide, roughness: 0.9 });
   const curve = [0.12, 0.19, 0.26, 0.28, 0.39, 0.24][era];
   const shapes = {
+    pearl: new T.SphereGeometry(0.5, 36, 22),
+    rim: new T.TorusGeometry(0.5, 0.0075, 5, 40),
+    drum: new T.CylinderGeometry(0.5, 0.5, 1, 32),
     box: new T.BoxGeometry(),
     rod: new T.CylinderGeometry(0.5, 0.5, 1, 10),
     ball: new T.SphereGeometry(0.5, 10, 7),
@@ -351,6 +233,47 @@ export function china(env, H, rand, id) {
     piece(detail ? 'fine' : 'tile', 'tile', c, x, y, z, w, h, d);
     box(c, x, y + h + 0.02, z, w * 0.4, 0.13, 0.16);
     if (!detail) return;
+    // Projecting rafters, rounded ceramic end tiles and corner ridges
+    // are real geometry, readable when flying below the eaves.
+    for (const side of [-1, 1]) {
+      for (let axis = 0; axis < 2; axis++) {
+        const extent = axis ? d : w,
+          count = Math.ceil(extent / 0.235);
+        for (let idx = 0; idx <= count; idx++) {
+          const t = idx / count,
+            v = 2 * t - 1;
+          const xx = x + (axis ? w * side : v * w) * 0.5,
+            zz = z + (axis ? v * d : side * d) * 0.5;
+          const yy = y + h * curve * abs(v) ** (axis ? 3 : 4);
+          const dx = axis ? side : 0,
+            dz = axis ? 0 : side;
+          beam(
+            c,
+            [xx - 0.34 * dx, yy + 0.086, zz - 0.34 * dz],
+            [xx + 0.074 * dx, yy - 0.033, zz + 0.074 * dz],
+            0.105,
+            'matte',
+          );
+          if (idx % 2 === 0) {
+            beam(
+              era >= 3 ? bronze : wood,
+              [xx - 0.94 * dx, yy - 0.06, zz - 0.94 * dz],
+              [xx - 0.036 * dx, yy - 0.164, zz - 0.036 * dz],
+              0.095,
+              'wood',
+              'box',
+            );
+            beam(
+              era >= 3 ? gold : 0x9e7150,
+              [xx - 0.055 * dx, yy - 0.164, zz - 0.055 * dz],
+              [xx - 0.026 * dx, yy - 0.164, zz - 0.026 * dz],
+              0.063,
+              'matte',
+            );
+          }
+        }
+      }
+    }
     for (const a of [-1, 1]) {
       ell(gold, x + a * w * 0.195, y + h + 0.13, z, 0.14, 0.22, 0.14, 'metal');
       for (const b of [-1, 1]) {
@@ -382,6 +305,19 @@ export function china(env, H, rand, id) {
     }
   }
   function lantern(x, y, z, k = 1) {
+    for (let j = -2; j < 3; j++)
+      piece(
+        'rim',
+        'gold',
+        0xc57d35,
+        x,
+        y + j * 0.072 * k,
+        z,
+        0.43 * k * Math.sqrt(1 - (j * 0.27) ** 2),
+        0.43 * k * Math.sqrt(1 - (j * 0.27) ** 2),
+        0.39 * k,
+        [Math.PI / 2, 0, 0],
+      );
     cylinder(ink, x, y + 0.29 * k, z, 0.035, 0.26 * k);
     ell(0xe04023, x, y, z, 0.43 * k, 0.53 * k, 0.43 * k, 'lamp');
     for (const s of [-1, 1])
@@ -418,13 +354,126 @@ export function china(env, H, rand, id) {
         a * 0.83,
         rise * 0.81,
         b * 0.81,
-        era === 0 ? 'brick' : 'matte',
+        era === 0 ? 'brick' : 'plaster',
       );
       box(pole, x, roofY - 0.26, z, a * 0.98, 0.32, b * 0.98, 'wood');
       box(era === 0 ? wood : bronze, x, roofY - 0.08, z, a * 1.04, 0.135, b * 1.04, 'wood');
       for (const s of [-1, 1]) {
-        box(0x927553, x, y + rise * 0.49, z + s * b * 0.41, a * 0.77, rise * 0.37, 0.08, 'paper');
-        box(0x927553, x + s * a * 0.416, y + rise * 0.49, z, 0.08, rise * 0.37, b * 0.74, 'paper');
+        box(0xffeec6, x, y + rise * 0.48, z + s * b * 0.41, a * 0.77, rise * 0.465, 0.08, 'paper');
+        box(0xffeec6, x + s * a * 0.416, y + rise * 0.48, z, 0.08, rise * 0.465, b * 0.74, 'paper');
+      }
+      for (const sign of [-1, 1]) {
+        const pz = z + sign * (b * 0.41 + 0.061),
+          px = x + sign * (a * 0.416 + 0.061);
+        for (const yRel of [0.24, 0.706]) {
+          box(wood, x, y + rise * yRel, pz, a * 0.832, 0.071, 0.083, 'wood');
+          box(wood, px, y + rise * yRel, z, 0.084, 0.071, b * 0.81, 'wood');
+        }
+        // Side screens also have glazing bars and reveals at walking height.
+        if (focus) {
+          box(0xf6e5cc, x, y + rise * 0.735, pz, a * 0.826, 0.22, 0.055, 'transom');
+          box(0xf6e5cc, px, y + rise * 0.735, z, 0.055, 0.22, b * 0.8, 'transom');
+          for (let v = 0; v <= 6; v++) {
+            box(
+              pole,
+              px,
+              y + rise * 0.444,
+              z + b * 0.8 * (v / 6 - 0.5),
+              0.088,
+              rise * 0.73,
+              0.085,
+              'wood',
+            );
+            box(
+              pole,
+              x + a * 0.82 * (v / 6 - 0.5),
+              y + rise * 0.444,
+              pz,
+              0.085,
+              rise * 0.73,
+              0.088,
+              'wood',
+            );
+          }
+          for (let v = 0; v < 3; v++) {
+            const col = v === 1 ? gold : 0x19534d;
+            const cy = roofY - 0.342 + v * 0.085;
+            box(col, x, cy, z + sign * b * 0.498, a * 0.97, 0.041, 0.047);
+            box(col, x + sign * a * 0.499, cy, z, 0.047, 0.04, b * 0.97);
+          }
+          if (!i) {
+            const tint = era === 0 ? 0xbb956c : 0xffe2c4;
+            if (era > 0) {
+              box(
+                tint,
+                x + sign * (a * 0.416 + 0.161),
+                y + rise * 0.43,
+                z,
+                0.081,
+                rise * 0.703,
+                1.55,
+                'door',
+              );
+              for (const s of [-1, 1]) {
+                box(
+                  pole,
+                  x + sign * (a * 0.416 + 0.185),
+                  y + rise * 0.43,
+                  z + 0.81 * s,
+                  0.133,
+                  rise * 0.71,
+                  0.097,
+                  'wood',
+                );
+                ell(
+                  gold,
+                  x + sign * (a * 0.416 + 0.25),
+                  y + rise * 0.38,
+                  z + s * 0.092,
+                  0.055,
+                  0.078,
+                  0.064,
+                  'gold',
+                );
+              }
+              box(0xc2b69b, x + sign * a * 0.51, y + 0.142, z, 0.75, 0.278, 2, 'brick');
+            }
+            box(
+              tint,
+              x,
+              y + rise * 0.43,
+              z + sign * (b * 0.41 + 0.152),
+              1.55,
+              rise * 0.703,
+              0.087,
+              era === 0 ? 'wood' : 'door',
+            );
+            for (const k of [-1, 1]) {
+              box(
+                pole,
+                x + 0.8 * k,
+                y + rise * 0.437,
+                z + sign * (b * 0.41 + 0.176),
+                0.096,
+                rise * 0.71,
+                0.13,
+                'wood',
+              );
+              ell(
+                gold,
+                x + 0.081 * k,
+                y + rise * 0.38,
+                z + sign * (b * 0.41 + 0.239),
+                0.063,
+                0.089,
+                0.055,
+                'gold',
+              );
+            }
+            box(0xafa596, x, y + 0.14, z + sign * b * 0.52, 2.02, 0.274, 0.75, 'brick');
+            box(0xb9b6a5, x, y + 0.07, z + sign * (b * 0.52 + 0.547), 2.21, 0.137, 0.54, 'slab');
+          }
+        }
       }
       if (focus) {
         const cols = Math.ceil(a / 2.4);
@@ -432,7 +481,24 @@ export function china(env, H, rand, id) {
           const px = x + a * 0.91 * (j / cols - 0.5);
           for (const s of [-1, 1]) {
             const pz = z + s * b * 0.453;
-            cylinder(pole, px, y + rise * 0.426, pz, 0.218, rise * 0.79);
+            cylinder(pole, px, y + rise * 0.426, pz, 0.218, rise * 0.79, 'wood');
+            if (era > 0) {
+              for (const u of [-1, 1]) {
+                beam(
+                  bronze,
+                  [px, roofY - 0.77, pz],
+                  [px + 0.48 * u, roofY - 0.45, pz],
+                  0.115,
+                  'wood',
+                  'box',
+                );
+                box(0x326976, px + u * 0.185, roofY - 0.485, pz, 0.116, 0.146, 0.317);
+                box(gold, px + u * 0.185, roofY - 0.456, pz, 0.127, 0.027, 0.33);
+              }
+              cylinder(0x4c6362, px, y + 0.488, pz, 0.235, 0.077, 'metal');
+              cylinder(gold, px, y + 0.536, pz, 0.244, 0.027, 'gold');
+              box(pole, px, roofY - 0.52, pz, 0.18, 0.156, 0.805, 'wood');
+            }
             cylinder(lightStone, px, y + 0.32, pz, 0.34, 0.18);
             for (let k = 0; k < 3; k++)
               box(
@@ -456,11 +522,6 @@ export function china(env, H, rand, id) {
               0.2,
               rise * 0.74,
             );
-        if (!i) {
-          box(pole, x, y + 1.25, z + 0.411 * b + 0.056, 1.65, 2.13, 0.11, 'wood');
-          for (const s of [-1, 1])
-            ell(gold, x + s * 0.179, y + 1.25, z + 0.411 * b + 0.132, 0.094, 0.094, 0.06, 'metal');
-        }
         if (era > 0 && i === 0)
           for (const s of [-1, 1]) lantern(x + s * a * 0.32, roofY - 0.75, z + b * 0.49);
         if (i > 0)
@@ -715,58 +776,332 @@ export function china(env, H, rand, id) {
         hall(-5 + s * (21 + 10 * i), -62, 8, 4.1, 1, { rise: 2.6, plaster: 0x9a4e33 });
   }
   if (modern) {
+    // A contemporary riverfront. Match the narrow podiums, curtain-wall
+    // mullions and breaks in the roofline from the promenade as well as above.
+    const alu = 0xafbdc6,
+      steel = 0x4b606f;
     function tower(x, z, w, h, d, accent) {
-      solid(x, z, w, d, h + 1);
-      box(0xc5d3e2, x, h * 0.5, z, w, h, d, 'glass');
-      for (const s of [-1, 1])
-        for (const r of [-1, 1])
-          box(0xb5c7d6, x + s * w * 0.497, h * 0.5, z + r * d * 0.496, 0.49, h, 0.49, 'metal');
-      box(0x8fa3ac, x, h, z, w + 1, 0.45, d + 0.9, 'metal');
-      box(0x60717d, x, h + 0.61, z, w * 0.61, 1.22, d * 0.74);
-      if (accent) {
-        for (let k = 1; k < h / 3; k++)
-          box(0x7897aa, x, k * 3, z, w + 0.18, 0.11, d + 0.18, 'metal');
-        box(0xaebacb, x, h - 1, z, w + 0.3, 0.25, d + 0.3, 'light');
+      const style = Math.abs(Math.floor(17 * x + 23 * z + h * 0.7)) % 5;
+      const tint = [0xb8d1e5, 0xd8c4a2, 0x76adb7, 0x97a8c6, 0xdae2e8][style];
+      const curved = style === 2 && h > 18;
+      const rim = curved ? 'drum' : 'box';
+      const strips = style === 1 || style === 4;
+      const setback = style === 3 && h > 19;
+      const podium = Math.min(4.3, h * 0.3);
+      const wing = setback ? Math.floor((h * 0.62) / 3.25) * 3.25 : h;
+      solid(x, z, w + 0.9, d + 0.9, h + 2.5);
+      function mass(y0, y1, a, b) {
+        const y = (y0 + y1) / 2,
+          rise = y1 - y0;
+        piece(rim, 'glass', tint, x, y, z, a, rise, b);
+        const n = Math.max(1, Math.round(rise / 3.2));
+        for (let j = 1; j <= n; j++) {
+          const key = j % 6 === 0;
+          if (!accent && !strips && j < n && !key) continue;
+          const edge = (strips ? 0.42 : 0.19) + (key ? 0.36 : 0);
+          piece(
+            rim,
+            'metal',
+            strips ? 0xb7afa0 : alu,
+            x,
+            y0 + (j * rise) / n,
+            z,
+            a + edge,
+            key ? 0.31 : 0.12,
+            b + edge,
+          );
+        }
+        if (curved) {
+          for (let j = 0; j < 17; j++) {
+            const u = (2 * PI * j) / 17;
+            cylinder(alu, x + a * 0.5 * sin(u), y, z + b * 0.5 * cos(u), 0.099, rise, 'metal');
+          }
+        } else {
+          for (const side of [-1, 1]) {
+            for (const s of [-1, 1])
+              box(alu, x + side * a * 0.496, y, z + s * b * 0.496, 0.235, rise, 0.235, 'metal');
+            if (accent || style === 0) {
+              for (let j = 1; j < 8; j++) {
+                box(
+                  alu,
+                  x + a * (j / 8 - 0.5),
+                  y,
+                  z + side * b * 0.5,
+                  0.063,
+                  rise,
+                  style === 0 ? 0.31 : 0.096,
+                  'metal',
+                );
+                box(
+                  alu,
+                  x + side * a * 0.5,
+                  y,
+                  z + b * (j / 8 - 0.5),
+                  style === 0 ? 0.31 : 0.096,
+                  rise,
+                  0.063,
+                  'metal',
+                );
+              }
+            }
+          }
+        }
+        piece(rim, 'metal', alu, x, y1 + 0.13, z, a + 0.42, 0.25, b + 0.42);
+        piece(rim, 'light', tint, x, y1 - 0.24, z, a + 0.32, 0.064, b + 0.32);
+      }
+      // A recessed entrance beneath each cantilevered canopy.
+      piece(rim, 'glass', 0x658797, x, podium * 0.5, z, w * 0.86, podium, d * 0.86);
+      piece(rim, 'metal', steel, x, podium, z, w + 0.58, 0.23, d + 0.58);
+      for (const side of [-1, 1]) {
+        for (let j = -2; j <= 2; j++) {
+          const px = x + j * w * 0.224,
+            pz = z + side * d * 0.456;
+          cylinder(0xd4cfc2, px, podium * 0.5, pz, 0.256, podium, 'metal');
+          box(
+            0x9ab1c2,
+            px,
+            podium * 0.47,
+            z + side * d * 0.432,
+            0.091,
+            podium * 0.93,
+            0.19,
+            'metal',
+          );
+        }
+        box(0x8cbacc, x, podium * 0.83, z + side * d * 0.477, w * 0.48, 0.12, d * 0.184, 'metal');
+        box(0xffe1b2, x, podium * 0.796, z + side * d * 0.535, w * 0.43, 0.064, 0.072, 'light');
+      }
+      mass(podium, wing, w, d);
+      const a = setback ? w * 0.77 : w,
+        b = setback ? d * 0.77 : d;
+      if (setback) mass(wing + 0.14, h, a, b);
+      piece(rim, 'plaster', 0x8a9395, x, h + 0.3, z, a * 0.98, 0.17, b * 0.98);
+      piece(rim, 'metal', steel, x, h + 1.03, z, a * 0.57, 1.35, b * 0.5);
+      for (let i = -1; i <= 1; i++) {
+        const px = x + i * a * 0.183;
+        cylinder(0x788795, px, h + 1.77, z, 1.41, 0.26, 'metal');
+        cylinder(ink, px, h + 1.91, z, 1.09, 0.037);
+        for (let j = -2; j <= 2; j++)
+          box(alu, px, h + 1.95, z + j * 0.166, 0.86, 0.024, 0.039, 'metal');
+      }
+      if (h > 32) {
+        cylinder(alu, x + a * 0.227, h + 2.7, z, 0.09, 3.2, 'metal');
+        ell(0xed351a, x + a * 0.227, h + 4.3, z, 0.117, 0.17, 0.117, 'lamp');
+        solid(x + a * 0.227, z, 0.32, 0.32, h + 4.4);
       }
     }
     for (let i = -6; i <= 6; i++) {
-      const x = i * 16;
-      const h = 12 + rand() * 27;
-      if (i !== 0) tower(x, -68, 9 + 4 * rand(), h, 12, true);
-      if (abs(i) > 1) tower(x + rand() * 3, -87, 14, h + rand() * 28, 12, false);
+      const x = i * 16,
+        h = 14 + rand() * 25;
+      if (i !== 0) tower(x, -69, 9 + 4 * rand(), abs(i) === 1 ? 10 + rand() * 7 : h, 11, true);
+      if (abs(i) > 2) tower(x + rand() * 2, -88, 14, h + rand() * 22, 13, false);
       for (let j = 0; j < 3; j++) {
-        if (abs(i) > 1 || j > 0) tower(x, 22 + j * 22, 11, h * 0.54 + rand() * 12, 13, false);
+        if (abs(i) > 1 || j > 0) tower(x, 22 + j * 22, 11, h * 0.54 + rand() * 13, 13, false);
       }
       if (abs(i) > 1) tower(x, -1, 12, h * 0.46, 14, true);
     }
+    // A twisting glass landmark with distinct stacked floor plates. Alternating
+    // mechanical floors trace the rotation even above the roofline.
+    function spiral(x, z, h) {
+      solid(x, z, 20, 20, h + 1);
+      for (let i = 0; i < 28; i++) {
+        const v = i / 28,
+          dy = h / 28,
+          y = dy * i,
+          angle = v * 1.75,
+          r = 16.3 - 6.4 * v;
+        const rot = [0, angle, 0];
+        box(0x9ec1d4, x, y + dy / 2, z, r, dy + 0.043, r * 0.71, 'glass', rot);
+        box(0xd8e8ee, x, y + dy, z, r + 0.17, 0.097, r * 0.71 + 0.17, 'metal', rot);
+        if (i % 4 === 3)
+          box(0x81c5df, x, y + dy - 0.134, z, r + 0.11, 0.093, r * 0.71 + 0.11, 'ice', rot);
+        for (const q of [-1, 1])
+          for (const b of [-1, 1]) {
+            const point = (k) => {
+              const half = 0.5 * (16.3 - (6.4 * k) / 28),
+                a = (k * 1.75) / 28;
+              return [
+                x + half * (q * cos(a) + 0.71 * b * sin(a)),
+                k * dy,
+                z + half * (0.71 * b * cos(a) - q * sin(a)),
+              ];
+            };
+            beam(alu, point(i), point(i + 1), 0.2, 'metal');
+          }
+      }
+    }
+    spiral(23, -96, 69);
+    // Two stepped piers carry a trapezoidal opening beneath the crown.
+    function crown(x, z) {
+      solid(x, z, 15, 14, 61);
+      for (let i = 0; i < 8; i++) {
+        const w = 14.8 - 0.58 * i,
+          y = i * 6;
+        box(0x56849e, x, y + 3, z, w, 6, 11, 'glass');
+        box(alu, x, y + 6, z, w + 0.06, 0.094, 11.24, 'metal');
+      }
+      for (const s of [-1, 1]) {
+        box(0x769eae, x + s * 4.12, 53.6, z, 1.41, 11.9, 11, 'glass', [0, 0, -s * 0.07]);
+        for (const r of [-1, 1]) {
+          beam(
+            alu,
+            [x + s * 7.4, 0, z + 5.52 * r],
+            [x + s * 5.18, 48, z + 5.52 * r],
+            0.37,
+            'metal',
+          );
+          beam(
+            0xddf8ff,
+            [x + s * 3.06, 48, z + 5.54 * r],
+            [x + s * 3.88, 59, z + 5.54 * r],
+            0.135,
+            'light',
+          );
+        }
+      }
+      box(0xaacada, x, 59.4, z, 10.7, 2.24, 11, 'glass');
+      box(0xc7e8ff, x, 60.58, z, 10.9, 0.11, 11.2, 'ice');
+    }
+    crown(-24, -99);
+    tower(-38, -89, 10, 24, 12, true);
+    tower(39, -87, 10, 28, 12, true);
+    // The Pearl's separated columns, spherical observation decks and
+    // double bands of rose glazing follow the low-angle Shanghai reference.
     const x = -1,
       z = -87;
     for (let j = 0; j < 3; j++) {
-      const a = (j * PI * 2) / 3;
-      cylinder(0xced9e0, x + 2 * sin(a), 16, z + 2 * cos(a), 1.22, 32, 'metal');
-      beam(0xb7c1c6, [x + 6 * sin(a), 0, z + 6 * cos(a)], [x, 14, z], 1.62, 'metal');
-    }
-    for (const [y, d] of [
-      [9, 9],
-      [30, 7],
-      [37, 3.7],
-    ]) {
-      ell(0xb13960, x, y, z, d, d, d, 'metal');
-      for (let j = -2; j <= 2; j++)
-        cylinder(
-          j === 0 ? 0xbcdcee : 0x7d567f,
-          x,
-          y + j * d * 0.095,
-          z,
-          d * (1.02 - j * j * 0.018),
-          j === 0 ? 0.37 : 0.103,
-          j === 0 ? 'light' : 'metal',
+      const a = (j * PI * 2) / 3 + 0.32;
+      const px = x + 1.45 * sin(a),
+        pz = z + 1.45 * cos(a);
+      cylinder(0xe6e0d4, px, 15.5, pz, 1.32, 31, 'ice');
+      beam(0xcac8c0, [x + 7.2 * sin(a), 0, z + 7.2 * cos(a)], [px, 10, pz], 1.4, 'metal');
+      for (const y of [1.2, 4.3])
+        ell(
+          alu,
+          x + (7.2 - 0.58 * y) * sin(a),
+          y,
+          z + (7.2 - 0.58 * y) * cos(a),
+          1.79,
+          1.65,
+          1.79,
+          'metal',
         );
     }
-    cylinder(0xe9dedc, x, 35, z, 0.93, 11, 'metal');
-    cylinder(0xe9dedc, x, 42, z, 0.24, 8, 'metal');
-    ell(0xff4921, x, 46, z, 0.27, 0.27, 0.27, 'lamp');
-    solid(x, z, 11, 11, 46);
+    for (let j = 0; j < 5; j++) {
+      const y = 15.2 + j * 2.79;
+      piece('drum', 'rose', 0x9fadb2, x, y, z, 4.47, 0.46, 4.47);
+      piece('drum', 'light', 0xe995d5, x, y + 0.19, z, 4.6, 0.097, 4.6);
+    }
+    function globe(y, d) {
+      piece('pearl', 'metal', 0xc3bcb7, x, y, z, d, d, d);
+      for (let j = -2; j <= 2; j++) {
+        const radius = d * Math.sqrt(1 - (j * 0.145) ** 2);
+        piece(
+          'drum',
+          j === 0 ? 'ice' : 'rose',
+          j === 0 ? steel : 0xaf355b,
+          x,
+          y + j * d * 0.0725,
+          z,
+          radius * 1.018,
+          d * 0.064,
+          radius * 1.018,
+        );
+        piece(
+          'drum',
+          'light',
+          j === 0 ? 0x91c4ed : 0xe471ae,
+          x,
+          y + (j * 0.0725 + 0.017) * d,
+          z,
+          radius * 1.021,
+          d * 0.009,
+          radius * 1.021,
+        );
+      }
+      for (let j = 0; j < 48; j++) {
+        const a = (PI * 2 * j) / 48;
+        const pt = (dy, off) => {
+          const r = d * Math.sqrt(0.25 - dy * dy) * 1.026;
+          return [x + r * sin(a + off), y + dy * d, z + r * cos(a + off)];
+        };
+        for (const s of [-1, 1]) {
+          beam(0xc7a697, pt(0.022 * s, 0), pt(0.151 * s, 0.065 * s), d * 0.0054, 'metal');
+          beam(0x765667, pt(0.022 * s, 0.131 * s), pt(0.151 * s, 0.065 * s), d * 0.0054, 'metal');
+        }
+      }
+    }
+    globe(10.4, 7.45);
+    globe(30.5, 5.68);
+    globe(37.1, 1.95);
+    cylinder(0xd5d6cc, x, 35, z, 0.91, 10, 'ice');
+    for (let j = 0; j < 6; j++) cylinder(alu, x, 33.7 + 0.47 * j, z, 1.11, 0.09, 'metal');
+    for (let j = 0; j < 8; j++)
+      cylinder(j % 2 ? 0xb64e47 : 0xe0e3e7, x, 38.6 + j, z, 0.33 - j * 0.032, 1, 'metal');
+    ell(0xff4921, x, 46.11, z, 0.26, 0.26, 0.26, 'lamp');
+    solid(x, z, 15, 15, 46.25);
+    // Continuous stone forecourt and stepped park substitute for bare grass
+    // along the opposite bank. The centre remains a clear landing corridor.
+    pavement(0, -74, 25, 24);
+    for (const side of [-1, 1]) {
+      // Faceted glass pavilions at the promenade edges.
+      const pavilionX = side * 18,
+        pavilionZ = 6;
+      solid(pavilionX, pavilionZ, 14, 13, 7.68);
+      piece('drum', 'glass', 0xb1d2d7, pavilionX, 2.07, pavilionZ, 13, 4.13, 12);
+      piece('drum', 'metal', alu, pavilionX, 4.17, pavilionZ, 13.17, 0.24, 12.17);
+      for (let j = 0; j < 4; j++) {
+        const y = 4.33 + j * 0.66,
+          w = 12.71 - j * j * 0.63;
+        piece('drum', 'glass', 0x829db1, pavilionX, y, pavilionZ, w, 0.67, w * 0.925);
+        piece(
+          'drum',
+          'metal',
+          alu,
+          pavilionX,
+          y + 0.353,
+          pavilionZ,
+          w + 0.03,
+          0.047,
+          w * 0.925 + 0.06,
+        );
+      }
+      for (let j = 0; j < 28; j++) {
+        const a = (j * PI) / 14;
+        cylinder(alu, pavilionX + 6.5 * sin(a), 2.09, pavilionZ + 6 * cos(a), 0.093, 4.18, 'metal');
+      }
+      box(alu, pavilionX - side * 6.56, 3.14, pavilionZ, 3, 0.14, 5.5, 'metal');
+      box(0xa4c5d8, pavilionX - side * 7.78, 3.025, pavilionZ, 0.058, 0.09, 5.16, 'ice');
+      // Low planted strips and recessed light channels break up the hardscape.
+      for (let k = 0; k < 6; k++) {
+        const px = side * (11 + k * 2.5);
+        box(0xb4b9b0, px, 0.141, -2.1, 2.49, 0.28, 1.37, 'slab');
+        box(0x69503a, px, 0.294, -2.1, 2.41, 0.054, 1.19, 'wood');
+        for (let j = 0; j < 11; j++) {
+          const rad = 0.29 + 0.08 * sin(k * 3 + j);
+          piece(
+            'leaves',
+            'foliage',
+            j % 2 ? 0x879648 : 0x486b37,
+            px + cos(j * 2.38),
+            0.416 + rad * 0.33,
+            -2.1 + 0.39 * sin(j * 1.27),
+            0.85,
+            rad * 2.1,
+            1,
+            [0.36, j * 0.58, 0],
+          );
+        }
+        box(0xf6c9a3, px, 0.195, -2.79, 2.27, 0.022, 0.019, 'light');
+        solid(px, -2.1, 2.51, 1.38, 0.65);
+      }
+      for (let j = 0; j < 3; j++) {
+        const px = side * (4.65 + j * 1.34);
+        box(0xb6b9b7, px, 0.2 + j * 0.12, -64, 1.2, 0.4 + j * 0.24, 5, 'slab');
+        box(0x5f8a3b, px, 0.47 + j * 0.24, -64, 1.13, 0.17, 4.96);
+        solid(px, -64, 1.2, 5, 0.56 + j * 0.24);
+      }
+    }
     for (const s of [-1, 1]) {
       for (let j = 0; j < 3; j++) {
         const px = s * (14 + 9 * j);
@@ -817,8 +1152,13 @@ export function china(env, H, rand, id) {
     box(wood, x, 0.7, z, 3, 0.85, 1.54, 'wood');
     box(0xbe905a, x, 1.17, z, 3.35, 0.12, 1.84, 'wood');
     for (const s of [-1, 1])
-      box(fabric, x, 2.65, z + s * 0.54, 3.67, 0.07, 1.27, 'matte', [s * 0.39, 0, 0]);
-    box(fabric, x, 2.34, z + 1.09, 3.67, 0.26, 0.061);
+      box(fabric, x, 2.65, z + s * 0.54, 3.67, 0.07, 1.27, 'plaster', [s * 0.39, 0, 0]);
+    box(fabric, x, 2.34, z + 1.09, 3.67, 0.26, 0.061, 'plaster');
+    for (let k = -6; k <= 6; k++) {
+      box(gold, x + k * 0.277, 2.23, z + 1.135, 0.126, 0.015, 0.021);
+      box(fabric, x + k * 0.277, 2.168 + 0.026 * cos(k), z + 1.105, 0.272, 0.093, 0.033, 'plaster');
+      box(wood, x + k * 0.227, 0.692, z + 0.79, 0.21, 0.79, 0.052, 'wood');
+    }
     for (const s of [-1, 1])
       beam(wood, [x + s * 1.38, 2.46, z + 1.15], [x + s * 1.38, 2.94, z], 0.09);
     if (era > 0) {
@@ -1099,7 +1439,11 @@ export function china(env, H, rand, id) {
     materials.lamp.emissiveIntensity = 0.051 + 1.74 * night;
     materials.light.emissiveIntensity = 0.12 + 1.66 * night;
     materials.paper.emissiveIntensity = 0.041 + 0.91 * night;
-    if (materials.glass) materials.glass.emissiveIntensity = 0.05 + 0.52 * night;
+    daylight.value = day;
+    if (modern) {
+      materials.rose.emissiveIntensity = night * (1.34 + 0.21 * sin(t * 0.63));
+      materials.ice.emissiveIntensity = night * (0.69 + 0.13 * cos(t * 0.52));
+    }
   }
   update(0, 0, 1);
   return {

@@ -112,7 +112,7 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
       coords.map(([x, y, z]) => point(x * mirror, y, compact ? Math.min(-70, z - 120) : z)),
       false,
       'catmullrom',
-      model % 3 === 1 ? 0.16 : 0.5,
+      [0.5, 0.1, 0.52, 0.69, 0.16, 0.085][model],
     );
     const frame = (u) => {
       const tangent = guide.getTangentAt(u),
@@ -167,7 +167,7 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
     strip(black, -width * 0.26, 24, 12, 5);
     strip(trim, width * 0.23, 25, 5, 4);
     strip(lamp, -width * 0.26, 27, 4, 3, 0.11, 0.88);
-    const bars = isRoof ? 4 : model % 3 === 2 ? 8 : 5;
+    const bars = isRoof ? 4 : [4, 7, 8, 5, 3, 9][model];
     for (let i = 0; i < bars; i++) {
       const u = (i + 0.5) / bars;
       strip(black, 0, 18, width + 3, 22, u - 0.018, u + 0.018);
@@ -186,94 +186,253 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
       }
     }
   }
+  // Each pressure frame follows its hull rather than a common screen overlay.
+  // Points are aperture fractions with a separate depth along the glazing.
+  const style = [
+    {
+      rail: [
+        [0.65, 1.06, -130],
+        [0.82, 0.984, -66],
+        [0.957, 0.84, 14],
+        [0.989, 0.61, 75],
+        [0.986, 0.26, 165],
+        [1.06, -0.1, 215],
+      ],
+      width: 34,
+      radius: 27,
+      lift: 9,
+      offset: 391,
+      sweep: 0.06,
+    },
+    {
+      rail: [
+        [0.44, 1.07, -180],
+        [0.67, 0.988, -130],
+        [0.958, 0.815, -22],
+        [0.987, 0.764, 15],
+        [0.968, 0.27, 105],
+        [1.03, -0.1, 155],
+      ],
+      width: 46,
+      radius: 6,
+      lift: 22,
+      offset: 421,
+      sweep: 0.092,
+    },
+    {
+      rail: [
+        [0.5, 1.09, -110],
+        [0.762, 0.963, -40],
+        [0.941, 0.815, 1],
+        [1, 0.546, 82],
+        [0.97, 0.271, 109],
+        [0.83, -0.1, 142],
+      ],
+      width: 29,
+      radius: 36,
+      lift: 15,
+      offset: 410,
+      sweep: -0.04,
+    },
+    {
+      rail: [
+        [0.68, 1.09, -202],
+        [0.91, 0.98, -116],
+        [0.988, 0.824, -11],
+        [0.972, 0.56, 73],
+        [1.01, 0.223, 109],
+        [1.07, -0.1, 152],
+      ],
+      width: 33,
+      radius: 19,
+      lift: 8,
+      offset: 401,
+      sweep: -0.025,
+    },
+    {
+      rail: [
+        [0.27, 1.12, -180],
+        [0.637, 0.966, -105],
+        [0.9, 0.913, -45],
+        [0.996, 0.777, 63],
+        [1.014, 0.54, 137],
+        [0.962, -0.1, 142],
+      ],
+      width: 31,
+      radius: 10,
+      lift: 18,
+      offset: 411,
+      sweep: 0.112,
+    },
+    {
+      rail: [
+        [0.73, 1.07, -120],
+        [0.801, 0.962, -50],
+        [0.942, 0.89, -12],
+        [0.98, 0.824, 55],
+        [0.98, 0.28, 180],
+        [0.98, -0.1, 220],
+      ],
+      width: 50,
+      radius: 8,
+      lift: 20,
+      offset: 393,
+      sweep: 0,
+    },
+  ][model];
   const w = W / 2;
-  const bottom = compact ? Math.min(390, H * 0.43) : 300;
+  const bottom = compact ? Math.min(310, H * 0.345) : 190;
+  function round(m, p, x, y, z, r, d, n = 44) {
+    add(m, new T.CylinderGeometry(r, r, d, n).rotateX(Math.PI / 2).translate(x, y, z), p);
+  }
+  function halo(m, p, x, y, z, r, d, span = Math.PI * 2) {
+    add(m, new T.TorusGeometry(r, d, 6, 64, span).translate(x, y, z), p);
+  }
+  // Crown, pressure seals and an optional outer hoop below the outer skin.
   for (const side of [-1, 1]) {
-    const slope = [0.6, 0.45, 0.73, 0.51, 0.53, 0.69][model];
-    const width = compact ? 28 : model % 3 === 1 ? 70 : 56;
-    const coords = [
-      [w * slope, H * 1.1, -120],
-      [w * (slope + 0.095), H * 0.94, -58],
-      [w * (model % 3 === 1 ? 0.72 : 0.84), H * (model % 3 === 1 ? 0.72 : 0.8), 20],
-      [w * 0.91, H * 0.61, 70],
-      [w * 0.94, bottom * 0.83, 188],
-      [w * 1.03, -60, 220],
-    ];
-    if (compact) {
-      coords[2][0] = w * 0.955;
-      coords[3][0] = w * 0.98;
-      coords[4] = [w * 1.04, bottom, -49];
-      coords[5] = [w * 1.19, 10, -110];
-    }
-    rib(coords, width, side, false);
+    const rail = style.rail.map(([x, y, z], i) => [
+      w * (compact ? (i === 0 ? 0.73 : i === 1 ? 0.91 : Math.max(x, 0.996)) : x),
+      H * y,
+      z,
+    ]);
+    rib(rail, compact ? 18 : style.width, side, false);
+    const ledge = [0.962, 0.977, 0.96, 0.976, 0.975, 0.956][model];
     rib(
       [
-        [-20, H + 1, -40],
-        [w * 0.41, H + 6, -32],
-        [w * 0.65, H * 0.974, -15],
-        [w * 0.85, H * 0.897, 45],
-        [w * 1.12, H * 0.65, 125],
+        [-8, H + 5, -70],
+        [w * 0.46, H + 4, -65],
+        [w * 0.74, H * ledge + 18, -45],
+        [w * 0.91, H * (ledge - 0.036), -15],
+        [w * 1.07, H * (model === 5 ? 0.83 : 0.73), 50],
       ],
-      compact ? 54 : 84,
+      compact ? 28 : [39, 28, 38, 30, 26, 52][model],
       side,
       true,
     );
-    if (model % 3 === 2 && !compact)
+    if (!compact && (model === 2 || model === 4)) {
+      const hoop = rail.map(([x, y, z]) => [x - (model === 2 ? 55 : 26), y, z - 116]);
+      rib(hoop, 18, side, true);
+    }
+    if (!compact && model === 1) {
+      // Reinforced Kestrel shoulder struts sweep back to the dash.
       rib(
         [
-          [w * 0.56, H * 1.1, -170],
-          [w * 0.74, H * 0.93, -148],
-          [w * 0.94, H * 0.8, -100],
-          [w * 1.1, H * 0.48, -40],
+          [w * 1.06, H * 0.79, -123],
+          [w * 0.963, H * 0.63, -86],
+          [w * 0.907, H * 0.42, -31],
+          [w * 0.835, H * 0.215, 24],
+          [w * 0.78, 42, 65],
         ],
-        24,
+        25,
         side,
-        true,
+        false,
       );
+    }
+    if (!compact && model === 3) {
+      const a = group(...point(side * w * 0.974, H * 0.566, 145).toArray(), 0, -side * 0.25);
+      for (const [r, m, z] of [
+        [35, black, 0],
+        [32, trim, 6],
+        [29, body, 10],
+        [18, black, 15],
+        [11, edge, 19],
+        [9, black, 23],
+        [5, ice, 26],
+      ])
+        round(m, a, 0, 0, z, r, 6);
+      halo(lamp, a, 0, 0, 15, 24, 1.5);
+      for (let i = 0; i < 6; i++)
+        buttonhead(a, Math.sin((i * Math.PI) / 3) * 21, Math.cos((i * Math.PI) / 3) * 21, 17, 2.4);
+    }
+    if (!compact && model === 4) {
+      // Thin double wing roots run along the edges of the spaceplane glass.
+      rib(
+        [
+          [w * 0.402, H * 1.033, -160],
+          [w * 0.718, H * 0.953, -102],
+          [w * 0.86, H * 0.846, -46],
+          [w * 1.063, H * 0.576, -19],
+        ],
+        21,
+        side,
+        false,
+      );
+    }
+    if (!compact && model === 5) {
+      const lock = group(...point(side * w * 0.965, H * 0.52, 240).toArray(), 0, -side * 0.25);
+      block(black, 0, 0, 0, 52, 214, 37, 8, lock);
+      for (const k of [-1, 1]) {
+        block(trim, 0, 84 * k, 14, 54, 25, 32, 4, lock);
+        buttonhead(lock, -13, 84 * k, 30, 5);
+        buttonhead(lock, 13, 84 * k, 30, 5);
+        for (let i = 0; i < 4; i++)
+          block(i === 0 ? lamp : brass, 0, k * (55 - i * 10), 19, 27, 5, 4, 0, lock);
+      }
+      block(iron, 0, 0, 28, 16, 158, 14, 6, lock);
+    }
   }
-  const shade = group(0, 0, 0);
+  // Recess the dash behind three independent display plinths. Leave the
+  // optical centre, zenith and steep-banking views open.
   const base = new T.Shape();
-  base.moveTo(-W, -300);
-  base.lineTo(-W, H * 0.52);
-  for (let i = -18; i <= 18; i++) {
-    const x = i / 17;
-    base.lineTo(x * w, (compact ? bottom * 0.81 : 263) + Math.pow(Math.abs(x), 5) * H * 0.211);
+  base.moveTo(-W, -180);
+  base.lineTo(-W, H * 0.25);
+  for (let i = -20; i <= 20; i++) {
+    const x = i / 19;
+    base.lineTo(
+      x * w,
+      (compact ? bottom * 0.62 : [119, 87, 78, 100, 82, 163][model]) +
+        Math.pow(Math.abs(x), 7) * H * (compact ? 0.06 : 0.117),
+    );
   }
-  base.lineTo(W, H * 0.52);
-  base.lineTo(W, -300);
+  base.lineTo(W, H * 0.25);
+  base.lineTo(W, -180);
   base.closePath();
   add(
     black,
     new T.ExtrudeGeometry(base, {
-      depth: 93,
+      depth: 49,
       bevelEnabled: true,
-      bevelThickness: 15,
-      bevelSize: 17,
-      bevelSegments: 3,
-    }).translate(0, 0, -146),
-    shade,
+      bevelThickness: 8,
+      bevelSize: 9,
+      bevelSegments: 2,
+    }).translate(0, 0, -97),
   );
-
-  // Pull the upper switch panel into the roof, above the flight path.
-  const ceiling = group(0, H - (compact ? 60 : 46), 0, 0.22);
-  const cw = compact ? 612 : 620;
-  block(black, 0, 25, -32, cw + 80, 159, 95, 30, ceiling);
-  block(iron, 0, 19, -15, cw + 51, 138, 71, 22, ceiling);
-  block(body, 0, 19, 10, cw + 41, 129, 31, 14, ceiling);
-  for (const side of [-1, 1]) {
-    buttonhead(ceiling, (cw / 2 + 5) * side, -22, 26, 7);
-    if (!compact) {
-      const panel = group(side * 438, H - 8, 13, 0.22, side * -0.25, side * -0.12);
-      block(black, 0, 10, -18, 199, 99, 51, 15, panel);
-      block(iron, 0, 10, 3, 192, 82, 23, 10, panel);
-      block(black, 0, 1, 14, 166, 38, 13, 6, panel);
-      for (let i = 0; i < 17; i++)
-        block(i === 1 ? pilot : i === 2 ? ice : body, i * 9 - 72, 1, 23, 5, 27, 8, 0, panel);
-    }
+  // Overhead keys have short travel. Their projection tracks head motion.
+  const roof = compact ? 123 : 92;
+  const lift = compact ? Math.max(48, H * 0.017 + 33) : 38 + Math.max(0, (H - 1000) * 0.01);
+  const split = !compact && [1, 3, 4].includes(model);
+  const keyOrder = ['hangar', 'skyrate', 'dim', 'audio', 'help'];
+  for (const keys of split ? [keyOrder.slice(0, 3), keyOrder.slice(3)] : [keyOrder]) {
+    const mid = split ? (keys.length === 3 ? -1 : 1) * (model === 3 ? 337 : 296) : 0;
+    const ceiling = group(mid, H - lift, 0, 0.14, 0, split ? Math.sign(mid) * -0.042 : 0);
+    const span = roof * keys.length;
+    const radius = Math.min(style.radius, 17);
+    block(black, 0, 16, -22, span + 49, lift + 53, 59, radius, ceiling);
+    block(trim, 0, 16, -8, span + 38, lift + 47, 42, radius, ceiling);
+    block(body, 0, 16, 6, span + 32, lift + 41, 22, radius, ceiling);
+    for (const side of [-1, 1]) buttonhead(ceiling, (span / 2 + 6) * side, 0, 19, 5);
+    keys.forEach((name, i) =>
+      switchKey(
+        ceiling,
+        (i - (keys.length - 1) * 0.5) * roof,
+        -2,
+        16,
+        roof - 8,
+        compact ? 58 : 38,
+        name,
+      ),
+    );
+    block(lamp, 0, compact ? -34 : -27, 17, span * 0.48, 1.7, 2, 0, ceiling);
+    if (!compact && !split)
+      for (const side of [-1, 1]) {
+        const a = group(side * (span / 2 + 90), H - 13, 0, 0.19, side * -0.19, side * -0.024);
+        block(black, 0, 0, 0, 144, 49, 31, 8, a);
+        block(iron, 0, 0, 10, 138, 40, 18, 6, a);
+        block(black, 0, 0, 19, 117, 28, 6, 3, a);
+        for (let k = 0; k < 15; k++)
+          block(k === 1 ? pilot : k === 2 ? ice : body, (k - 7) * 7, 0, 23, 4, 17, 4, 0, a);
+      }
   }
-  for (const [i, name] of ['hangar', 'skyrate', 'dim', 'audio', 'help'].entries())
-    switchKey(ceiling, (i - 2) * 117, -8, 27, 109, 54, name);
-
   function switchKey(p, x, y, z, w, h, name) {
     block(black, x, y, z, w + 5, h + 6, 12, 5, p);
     const cap = new T.Group();
@@ -287,14 +446,14 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
   }
 
   function mfd(p, kind, x, y, w, h) {
-    block(black, x, y, 0, w + 32, h + 32, 38, 11, p);
-    block(iron, x, y, 15, w + 22, h + 22, 17, 7, p);
-    block(black, x, y, 23, w + 14, h + 14, 12, 6, p);
+    block(black, x, y, 0, w + 25, h + 18, 38, 8, p);
+    block(iron, x, y, 15, w + 17, h + 14, 17, 6, p);
+    block(black, x, y, 23, w + 10, h + 8, 12, 4, p);
     const d = display(w, h);
     d.mesh.position.set(x, y, 30);
     p.add(d.mesh);
     monitor(kind, d);
-    if (!compact) {
+    if (!compact && y > 0) {
       const copy = new T.Mesh(
         new T.PlaneGeometry(w * 0.95, h * 0.41),
         new T.ShaderMaterial({
@@ -308,12 +467,12 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
           void main(){
             vec2 uv=vec2(st.x+.02*st.y*st.y,1.-st.y);
             vec3 a=texture2D(screenMap,uv,2.4).rgb;
-            gl_FragColor=vec4(a,.122*brightness*(1.-smoothstep(.06,.98,st.y)));
+            gl_FragColor=vec4(a,.068*brightness*(1.-smoothstep(.06,.98,st.y)));
             #include <colorspace_fragment>
           }`,
         }),
       );
-      copy.position.set(x, y + 151, -29);
+      copy.position.set(x, y + 100, -29);
       copy.rotation.x = -0.32;
       p.add(copy);
       reflected.push(copy.material);
@@ -325,78 +484,166 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
   const reflected = [];
   let control, lever;
   if (!compact) {
+    const r = style.radius;
+    function chassis(p, half, h) {
+      block(black, 0, 0, -41, half * 2 + 29, h + 40, 79, r, p);
+      block(trim, 0, 0, -19, half * 2 + 18, h + 32, 52, r * 0.93, p);
+      block(body, 0, 0, -9, half * 2 + 12, h + 27, 37, r * 0.86, p);
+      for (const side of [-1, 1]) {
+        buttonhead(p, side * (half - 3), h / 2 - 2, 11, 4.4);
+        buttonhead(p, side * (half - 3), -h / 2 + 4, 11, 4.4);
+        for (let i = 0; i < 5; i++)
+          block(i < 2 ? lamp : black, side * (half - 21 - i * 7), h / 2 + 5, 10, 4.6, 2, 3, 0, p);
+      }
+      block(black, 0, h / 2 + 5, 10, 95, 5, 3, 1, p);
+      block(ice, 0, h / 2 + 5, 12, 69, 1.7, 1, 0, p);
+    }
+    // Aircraft have swept side bolsters. The survey vessels use segmented
+    // cradles, and the hauler has broad, flush metal panels with hand rails.
     for (const side of [-1, 1]) {
-      const turret = group(378 * side, 174, 4, -0.205, -side * 0.225);
-      block(black, 0, -28, -73, 336, 382, 146, 28, turret);
-      block(trim, 0, -26, -29, 324, 368, 55, 17, turret);
-      block(body, 0, -26, -19, 318, 364, 57, 15, turret);
-      mfd(turret, side < 0 ? 'drive' : 'navigation', 0, 44, 266, 166);
+      const tilt = side * style.sweep;
+      const p = group(
+        side * style.offset,
+        100 + style.lift,
+        -8,
+        -0.135,
+        side * [-0.16, -0.33, -0.215, -0.11, -0.29, -0.08][model],
+        tilt,
+      );
+      chassis(p, 143, 157);
+      const highSideKeys = model === 1 || model === 4;
+      mfd(p, side < 0 ? 'engine' : 'bearing', 0, highSideKeys ? -26 : 28, 244, 92);
       const names = side < 0 ? ['boost', 'align', 'orbit'] : ['atlas', 'land', 'camera'];
-      names.forEach((name, i) => switchKey(turret, (i - 1) * 97, -85, 13, 90, 63, name));
+      names.forEach((name, i) =>
+        switchKey(p, (i - 1) * 83, highSideKeys ? 53 : -53, 13, 76, 42, name),
+      );
       for (const k of [-1, 1]) {
-        buttonhead(turret, k * 142, 139, 11, 5);
-        buttonhead(turret, k * 142, -137, 11, 5);
-        for (let i = 0; i < 6; i++)
-          block(i < 2 ? lamp : black, k * (22 + i * 10), 140, 12, 7, 4, 3, 0, turret);
+        const f = group(side * style.offset + k * 152, 89 + style.lift, -99, -0.18, 0, tilt);
+        block(iron, 0, -23, -12, 39, 172, 34, 9, f);
+        block(black, 0, -16, 4, 33, 157, 8, 5, f);
+        for (let i = 0; i < 15; i++)
+          block(i < 11 ? body : i === 12 ? pilot : trim, 0, i * 9 - 81, 8, 32, 4, 6, 0, f);
       }
-      block(black, 0, -136, 12, 242, 9, 5, 1, turret);
-      for (let j = -11; j <= 11; j++) block(iron, 10 * j, -136, 15, 3, 9, 3, 0, turret);
-      // Lateral consoles continue into the peripheral windows.
-      const out = group((550 + (w - 550) / 2) * side, 166, 4, -0.19, -side * 0.32);
-      block(black, 0, -12, -52, w - 478, 379, 106, 30, out);
-      block(body, 0, -9, -12, w - 496, 352, 41, 18, out);
-      block(iron, 0, 145, 7, w - 543, 33, 18, 9, out);
-      block(black, 0, 145, 14, w - 552, 25, 13, 6, out);
-      for (let j = 0; j < 15; j++)
-        block(
-          j % 7 === 0 ? pilot : j % 7 === 1 ? lamp : iron,
-          (j - 7) * 14,
-          144,
-          23,
-          9,
-          15,
-          6,
-          0,
-          out,
-        );
+      if (model === 1 || model === 5)
+        for (const k of [-1, 1]) {
+          block(black, k * 132, -16, 12, 10, 72, 8, 3, p);
+          for (let i = -4; i <= 4; i++)
+            block(i % 2 === 0 ? brass : iron, k * 132, -16 + i * 7.4, 17, 7, 5, 3, 0, p);
+        }
+      if (model === 2 || model === 3)
+        for (const k of [-1, 1]) {
+          const x = 134 * k;
+          round(black, p, x, 0, 12, 11, 8);
+          round(trim, p, x, 0, 17, 8, 3);
+          round(lamp, p, x, 0, 19, 4, 3);
+        }
+      const out = group((w + 538) * 0.5 * side, 85 + style.lift, -52, -0.12, -side * 0.25);
+      block(black, 0, 0, -47, w - 492, 272, 112, r, out);
+      block(body, 0, 0, -23, w - 504, 244, 71, r * 0.9, out);
+      block(trim, 0, 106, 8, w - 552, 23, 11, 6, out);
+      block(black, 0, 106, 14, w - 560, 18, 6, 4, out);
+      for (let i = 0; i < 17; i++)
+        block(i === 2 ? lamp : i === 3 ? pilot : iron, (i - 8) * 12, 106, 19, 8, 11, 6, 1, out);
       for (const k of [-1, 1]) {
-        block(black, k * 95, -6, 9, 29, 224, 15, 5, out);
-        for (let i = 0; i < 17; i++)
-          block(i === 14 ? lamp : iron, k * 95, i * 12 - 104, 18, 20, 4, 5, 0, out);
+        block(black, k * 92, -4, 10, 25, 182, 14, 6, out);
+        for (let i = 0; i < 15; i++)
+          block(i === 11 ? lamp : iron, k * 92, i * 11 - 80, 19, 17, 4, 4, 0, out);
       }
-      for (let i = 0; i < 2; i++) buttonhead(out, (i ? 1 : -1) * 109, 144, 19, 6);
     }
-    const p = group(0, 186, 8, -0.18);
-    block(black, 0, -23, -66, 447, 437, 124, 37, p);
-    block(iron, 0, -21, -20, 420, 420, 68, 26, p);
-    block(body, 0, -21, 0, 409, 412, 39, 19, p);
-    for (const k of [-1, 1]) {
-      buttonhead(p, 185 * k, 150, 21, 6);
-      buttonhead(p, 185 * k, -132, 21, 6);
-      for (let j = 0; j < 5; j++)
-        block(j < 2 ? lamp : black, k * (108 + j * 10), 157, 22, 6, 6, 4, 0, p);
+    // Load-bearing lower sill. A separate extrusion and rubber gasket tie
+    // the screens to the side consoles without boxing in the lower glass.
+    for (const side of [-1, 1]) {
+      const box = group((side * (w + 386)) / 2, 62, -33, -0.14, -side * 0.08);
+      const span = w - 324;
+      block(black, 0, -10, -18, span, 186, 62, 14, box);
+      block(iron, 0, 8, -6, span - 10, 135, 47, 11, box);
+      block(body, 0, 6, 4, span - 13, 126, 37, 10, box);
+      block(trim, 0, 68, 19, span - 30, 9, 8, 4, box);
+      block(black, 0, 51, 24, span - 38, 10, 7, 3, box);
+      for (let i = -7; i <= 7; i++)
+        block(i === 2 || i === -2 ? ice : lamp, i * 18, 51, 28, 14, 2.4, 2, 0, box);
+      for (const x of [189, 210, 231, 252]) {
+        const spine = group(side * x, 65, -22);
+        block(black, 0, 2, -8, 14, 138, 17, 4, spine);
+        for (let k = 0; k < 10; k++)
+          block(k === 5 ? trim : iron, 0, k * 12 - 52, 2, 10, 5, 4, 1, spine);
+      }
+      const sidecar = group(side * 589, 79, -10, -0.22, -side * 0.12);
+      block(iron, 0, 3, -15, 53, 179, 42, 9, sidecar);
+      block(black, 0, 0, 7, 44, 145, 19, 6, sidecar);
+      for (let i = -1; i <= 1; i++) {
+        round(body, sidecar, 0, i * 45, 17, 17, 9);
+        round(edge, sidecar, 0, i * 45, 22, 14, 9, 24);
+        round(black, sidecar, 0, i * 45, 26, 11, 6);
+        round(i === 1 ? lamp : i === 0 ? iron : pilot, sidecar, 0, i * 45, 30, 6, 3);
+      }
     }
-    block(black, 0, 157, 21, 172, 13, 8, 4, p);
-    block(lamp, 0, 157, 25, 156, 3, 3, 0, p);
-    mfd(p, 'pilot', 0, 38, 352, 178);
-    const bank = [
-      [-153, 60, 'minus'],
-      [-61, 110, 'cruise'],
-      [61, 110, 'brake'],
-      [153, 60, 'plus'],
-    ];
-    for (const [x, width, name] of bank) switchKey(p, x, -107, 20, width, 69, name);
-    for (let j = -6; j <= 6; j++) block(iron, 22 * j, -165, 20, 14, 7, 5, 0, p);
+    const center = group(0, [109, 109, 125, 118, 112, 115][model], -9, -0.145);
+    chassis(center, 200, 173);
+    const highPilotKeys = model === 2 || model === 4;
+    mfd(center, 'flight', 0, highPilotKeys ? -29 : 29, 358, 104);
+    for (const [x, width, name] of [
+      [-143, 44, 'minus'],
+      [-56, 101, 'cruise'],
+      [56, 101, 'brake'],
+      [143, 44, 'plus'],
+    ]) {
+      switchKey(center, x, highPilotKeys ? 58 : -58, 16, width, 43, name);
+    }
+    // Violet ring drive and tri-rotor retain matching recessed indicators.
+    if (model === 2)
+      for (const side of [-1, 1]) {
+        const g = group(side * 226, 97, -13, 0, 0.1 * side);
+        for (const [radius, m, z] of [
+          [40, black, 0],
+          [37, trim, 5],
+          [32, body, 12],
+          [27, black, 18],
+        ])
+          round(m, g, 0, 0, z, radius, 9);
+        for (const [radius, m] of [
+          [24, edge],
+          [21, lamp],
+          [15, trim],
+          [10, black],
+        ])
+          halo(m, g, 0, 0, 24, radius, 1.5);
+        round(ice, g, 0, 0, 25, 5, 2);
+      }
+    if (model === 3)
+      for (let i = -1; i <= 1; i++) {
+        const g = group(i * 62, 229, -36);
+        for (const [radius, m, z] of [
+          [27, black, 0],
+          [24, edge, 4],
+          [21, body, 10],
+        ])
+          round(m, g, 0, 0, z, radius, 8);
+        halo(lamp, g, 0, 0, 15, 15, 2);
+        buttonhead(g, 0, 0, 15, 7);
+      }
+    if (model === 5)
+      for (const side of [-1, 1]) {
+        const g = group(side * 219, 109, 17);
+        block(black, 0, 0, -16, 34, 186, 61, 8, g);
+        for (const k of [-1, 1]) {
+          block(iron, 0, 66 * k, 21, 32, 37, 42, 6, g);
+          buttonhead(g, 0, 66 * k, 42, 6);
+        }
+        block(brass, 0, 0, 30, 16, 110, 23, 7, g);
+        for (let j = -3; j <= 3; j++) block(black, 0, j * 14, 41, 17, 7, 6, 2, g);
+      }
     // Inertia of the sidestick and power lever is driven by the same
     // normalised commands used by the flight integrator.
-    const offset = 674 + (w - 800) * 0.45;
-    control = makeStick(accent);
+    const offset = 677 + (w - 800) * 0.48;
+    control = makeStick(accent, model);
     room.add(control.root);
-    control.root.position.copy(point(offset, 13, 190));
+    control.root.position.copy(point(offset, 14, 174));
     control.root.rotation.y = -0.34;
-    control.root.scale.setScalar(242);
-    grip('steer', offset, 165, 154, 265, W, H);
-    const plinth = group(...point(-offset, 157, 147).toArray(), -0.14, 0.36);
+    control.root.scale.setScalar([167, 180, 161, 153, 177, 184][model]);
+    grip('steer', offset, 112, 125, 183, W, H);
+    const plinth = group(...point(-offset, 112, 137).toArray(), -0.14, 0.36);
+    plinth.scale.setScalar(0.69);
     block(black, 0, 0, -12, 150, 268, 38, 18, plinth);
     block(iron, 0, 0, 6, 131, 253, 15, 7, plinth);
     for (let i = -9; i <= 9; i++) {
@@ -416,14 +663,16 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
       block(lamp, side * 54, 0, 104, 5, 44, 4, 1, lever);
       buttonhead(lever, side * 36, 0, 102, 6);
     }
-    grip('throttle', -offset, 155, 182, 275, W, H);
+    grip('throttle', -offset, 110, 134, 192, W, H);
   } else {
     const s = bottom / 390,
       p = group(0, 24, 0, -0.055);
     p.scale.y = s;
-    block(black, 0, 157, -36, 736, 460, 78, 32, p);
-    block(iron, 0, 144, -16, 706, 461, 45, 21, p);
-    block(body, 0, 142, -1, 693, 454, 31, 12, p);
+    p.position.y = 28;
+    p.position.z = -16;
+    block(black, 0, 157, -36, 736, 460, 78, style.radius, p);
+    block(iron, 0, 144, -16, 706, 461, 45, style.radius * 0.8, p);
+    block(body, 0, 142, -1, 693, 454, 31, style.radius * 0.72, p);
     mfd(p, 'compact', 0, 261, 640, 171);
     const rows = [
       ['boost', 'align', 'orbit', 'atlas', 'land'],

@@ -87,172 +87,250 @@ function field(d, hue) {
   line(0, 1, w, 1, hue + '95', 2);
 }
 
-export function paint(d, kind, s) {
-  const { c, w, h, text, line, rect } = d,
+// Matching the drive topology gives each instrument cluster a recognizable
+// shape. The needles and bar graphs take the same input as the two grips.
+function power(d, s) {
+  const { w, h, c, text, rect, line } = d,
     a = s.color;
-  const mode =
-    s.local && !s.cruise
-      ? 'LOCAL'
-      : s.ground
-        ? 'PARKED'
-        : s.orbit
-          ? 'ORBIT'
-          : s.cruise
-            ? 'CRUISE'
-            : s.fast
-              ? 'BOOST'
-              : 'MANUAL';
-  field(d, a);
-  if (kind === 'pilot' || kind === 'compact') {
-    const small = kind === 'compact';
-    const x = small ? 220 : 16;
-    const l = small ? 201 : 181;
-    const top = small ? 43 : 17;
-    if (small) {
-      text(s.world, 16, 26, 30, white, 181, 'left', 800);
-      text(ships[s.model][0].toUpperCase(), 16, 70, 24, a);
-      text(mode, 16, 105, 22, s.orbit || s.cruise ? amber : white);
-      text(s.ground ? 'PAD' : '×' + s.gain, 16, 144, 26, a, 90);
-      text(heading(s.yaw), 200, 144, 22, white, 93, 'right');
-      text((s.ground || s.local ? 'LCL  ' : 'SIM  ') + s.time + '   ' + s.rate, x, 20, 20, a, 230);
-    }
-    text(
-      s.ground ? 'SITE' : s.local ? 'CLEARANCE' : s.deep ? 'RANGE' : 'ALTITUDE',
-      x,
-      top,
-      small ? 19 : 16,
-      a,
-    );
-    text(s.ground ? s.site : s.alt, x, top + 32, small ? 31 : 29, white, l, 'left', 700);
-    line(x, top + 54, x + l, top + 54, a + '45');
-    text(s.ground ? 'CONDITIONS' : 'SPEED', x, top + 74, small ? 19 : 16, a);
-    text(s.ground ? s.condition : s.speed, x, top + 106, small ? 31 : 29, white, l, 'left', 700);
-    const size = small ? 166 : 150;
-    const dx = w - size - 4,
-      dy = (h - size) / 2;
-    if (s.ground) {
-      c.save();
-      c.translate(dx + size / 2, h / 2);
-      c.strokeStyle = a + '65';
+  const hue = s.fast ? amber : a;
+  const fraction = s.ground ? 0 : T.MathUtils.clamp(s.drive, 0, 1);
+  text(ships[s.model][0].toUpperCase(), 8, 16, 20, white, 117, 'left', 800);
+  const im = outline(s.model);
+  if (im.complete && im.naturalWidth) c.drawImage(im, 7, 29, 106, 50);
+  text(s.ground ? 'GEAR' : s.fast ? 'BOOST' : 'THR', w - 60, 16, 14, a, 51, 'right');
+  text(s.ground ? 'DOWN' : Math.round(fraction * 100) + '%', w - 7, 16, 17, white, 48, 'right');
+  const gauge = (x, y, r, spread = 1.55) => {
+    const start = Math.PI * (1.5 - spread / 2);
+    const arc = spread * Math.PI;
+    for (const [ink, n] of [
+      [a + '40', 1],
+      [hue, fraction],
+    ]) {
+      c.strokeStyle = ink;
+      c.lineWidth = 3.5;
       c.beginPath();
-      c.arc(0, 0, 65, 0, Math.PI * 2);
+      c.arc(x, y, r, start, start + n * arc);
       c.stroke();
-      for (let j = 0; j < 24; j++) {
-        c.rotate(Math.PI / 12);
-        rect(-1, -63, 2, j % 6 === 0 ? 10 : 5, a);
-      }
-      line(-65, 0, 65, 0, a + '74');
-      const angle = 2 * Math.PI * s.phase;
-      c.fillStyle = s.daylight ? amber : a;
-      c.beginPath();
-      c.arc(-Math.sin(angle) * 56, Math.cos(angle) * 56, 7, 0, 2 * Math.PI);
-      c.fill();
-      text(s.time, 0, -17, 24, white, 90, 'center');
-      text(s.daylight ? 'DAY' : 'NIGHT', 0, 20, 17, amber, 86, 'center');
-      c.restore();
-    } else if (s.local) {
-      c.save();
-      c.translate(dx + size / 2, h / 2);
-      c.strokeStyle = a + '60';
-      for (const r of [29, 49, 66]) {
-        c.beginPath();
-        c.arc(0, 0, r, 0, Math.PI * 2);
-        c.stroke();
-      }
-      c.save();
-      c.rotate(s.target);
-      c.fillStyle = amber;
-      c.beginPath();
-      c.moveTo(0, -66);
-      c.lineTo(-9, -46);
-      c.lineTo(9, -46);
-      c.fill();
-      c.restore();
-      text('PAD', 0, -10, 14, muted, 78, 'center');
-      text(s.range, 0, 11, 19, white, 85, 'center');
-      c.restore();
-    } else c.drawImage(s.radar, dx, dy, size, size);
-    if (!small) {
-      rect(x, 155, 8, 8, s.cruise || s.orbit ? amber : '#68efcf');
-      text(mode, x + 16, 159, 15, white, 83);
-      text(
-        s.ground || s.local ? 'LCL' : '×' + s.gain,
-        x + l,
-        159,
-        17,
-        s.fast ? amber : a,
-        80,
-        'right',
-      );
     }
-  } else if (kind === 'drive') {
-    text(ships[s.model][0].toUpperCase(), 14, 21, 23, white, 125, 'left', 800);
-    text(
-      '0' + (s.model + 1) + '  /  ' + ships[s.model][1].toUpperCase(),
-      w - 12,
-      21,
-      14,
-      a,
-      116,
-      'right',
-    );
-    line(12, 39, w - 12, 39, a + '55');
-    for (let i = 0; i < 12; i++) line(14 + i * 12, 48, 14 + i * 12, 117, a + '17');
-    for (let j = 0; j < 6; j++) line(12, 49 + j * 13, 148, 49 + j * 13, a + '17');
-    const im = outline(s.model);
-    if (im.complete && im.naturalWidth) c.drawImage(im, 13, 51, 134, 64);
-    text(s.ground ? 'GEAR' : 'THRUST', w - 14, 59, 15, muted, 90, 'right');
-    text(
-      s.ground ? 'DOWN' : Math.round(s.drive * 100) + '%',
-      w - 14,
-      94,
-      33,
-      s.fast ? amber : white,
-      98,
-      'right',
-    );
-    const n = 31;
-    for (let i = 0; i < n; i++)
-      rect(
-        14 + (i * (w - 26)) / n,
-        h - 28,
-        (w - 26) / n - 2,
-        14,
-        i < s.drive * n ? (s.fast ? amber : a) : a + '32',
-      );
-  } else {
-    text(s.world, 14, 26, 27, white, w - 28, 'left', 800);
-    line(12, 48, w - 12, 48, a + '55');
-    text('HDG', 14, 69, 16, muted);
-    text(heading(s.yaw), 14, 99, 25, a);
-    text('PITCH', w - 15, 69, 16, muted, 90, 'right');
-    text(
-      (s.pitch > 0 ? '+' : '') + Math.round(degrees(s.pitch)) + '°',
-      w - 15,
-      99,
-      25,
-      a,
-      85,
-      'right',
-    );
-    c.save();
-    c.translate(w / 2, 88);
+    const theta = start + fraction * arc;
+    line(x, y, x + Math.cos(theta) * r * 0.76, y + Math.sin(theta) * r * 0.76, white, 2.1);
+    c.fillStyle = a;
     c.beginPath();
-    c.arc(0, 0, 30, 0, 2 * Math.PI);
-    c.strokeStyle = a + '80';
-    c.stroke();
+    c.arc(x, y, 2.25, 0, Math.PI * 2);
+    c.fill();
+  };
+  switch (s.model) {
+    case 0:
+      for (let i = 0; i < 16; i++) {
+        const k = i / 15;
+        rect(124 + 6.9 * i, 71 - 39 * k, 5, 7 + 39 * k, k < fraction ? hue : a + '45');
+      }
+      break;
+    case 1:
+      for (let i = 0; i < 3; i++) gauge(137 + 39 * i, 57, 16);
+      break;
+    case 2:
+      for (let i = 0; i < 2; i++) gauge(151 + 50 * i, 57, 21, 1.93);
+      break;
+    case 3:
+      gauge(174, 43, 13);
+      gauge(149, 65, 13);
+      gauge(199, 65, 13);
+      break;
+    case 4:
+    case 5: {
+      const rows = s.model === 4 ? 2 : 4;
+      for (let i = 0; i < rows; i++)
+        for (let j = 0; j < 18; j++)
+          rect(
+            124 + 6.15 * j,
+            31 + (48 * i) / rows,
+            4.8,
+            48 / rows - 3,
+            j / 18 < fraction ? hue : a + '47',
+          );
+      break;
+    }
+  }
+  rect(8, h - 6, w - 16, 3, a + '22');
+  rect(8, h - 6, (w - 16) * fraction, 3, hue);
+}
+
+function direction(d, s) {
+  const { w, h, c, text, line, rect } = d,
+    a = s.color;
+  text(s.world, 8, 16, 21, white, s.beam ? 137 : 153, 'left', 800);
+  text(s.time, w - 8, 16, 16, a, 70, 'right');
+  line(8, 32, w - 8, 32, a + '44');
+  text('HDG', 8, 47, 14, muted);
+  text(heading(s.yaw), 8, 71, 23, white, 88);
+  text('PITCH', w - 8, 47, 14, muted, 84, 'right');
+  text(
+    (s.pitch > 0 ? '+' : '') + Math.round(degrees(s.pitch)) + '°',
+    w - 8,
+    71,
+    23,
+    white,
+    85,
+    'right',
+  );
+  c.save();
+  c.translate(w / 2, 61);
+  for (let i = 0; i < 24; i++) {
+    rect(-0.9, -25, 1.8, i % 6 ? 2.5 : 5, i % 6 ? a + '90' : a);
+    c.rotate(Math.PI / 12);
+  }
+  c.rotate(s.target);
+  c.fillStyle = amber;
+  c.beginPath();
+  c.moveTo(0, -19);
+  c.lineTo(8, 13);
+  c.lineTo(0, 8);
+  c.lineTo(-8, 13);
+  c.fill();
+  c.restore();
+}
+
+// Navigation scope switches between radar, direction home and local solar time.
+function scope(d, s, x, y, r) {
+  const { c, text, line, rect } = d,
+    a = s.color;
+  if (!s.local && !s.ground) {
+    c.drawImage(s.radar, x - r, y - r, r * 2, r * 2);
+    return;
+  }
+  c.save();
+  c.translate(x, y);
+  c.strokeStyle = a + '65';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(0, 0, r - 2, 0, Math.PI * 2);
+  c.stroke();
+  if (s.ground) {
+    for (let j = 0; j < 24; j++) {
+      c.rotate(Math.PI / 12);
+      rect(-1, -r + 4, 2, j % 6 === 0 ? 7 : 3, a);
+    }
+    const angle = 2 * Math.PI * s.phase;
+    c.fillStyle = s.daylight ? amber : a;
+    c.beginPath();
+    c.arc(-Math.sin(angle) * (r - 7), Math.cos(angle) * (r - 7), 5, 0, Math.PI * 2);
+    c.fill();
+    text(s.time, 0, -10, r * 0.36, white, r * 1.31, 'center');
+    text(s.daylight ? 'DAY' : 'NIGHT', 0, 12, r * 0.29, amber, r * 1.23, 'center');
+  } else {
+    c.save();
     c.rotate(s.target);
     c.fillStyle = amber;
     c.beginPath();
-    c.moveTo(0, -25);
-    c.lineTo(10, 14);
-    c.lineTo(0, 8);
-    c.lineTo(-10, 14);
+    c.moveTo(0, -r + 1);
+    c.lineTo(-8, -r + 15);
+    c.lineTo(8, -r + 15);
     c.fill();
     c.restore();
-    line(12, h - 40, w - 12, h - 40, a + '55');
-    text((s.ground || s.local ? 'LCL ' : 'UTC ') + s.time, 14, h - 19, 17, white);
-    text(s.rate, w - 14, h - 19, 16, a, 110, 'right');
+    text('PAD', 0, -10, r * 0.28, muted, r * 1.2, 'center');
+    text(s.range, 0, 10, r * 0.36, white, r * 1.3, 'center');
+  }
+  c.restore();
+}
+
+export function paint(d, kind, s) {
+  const { w, h, c, text, line, rect } = d,
+    a = s.color;
+  const mode = s.guided
+    ? 'GUIDED'
+    : s.ground
+      ? 'PARKED'
+      : s.orbit
+        ? 'ORBIT'
+        : s.cruise
+          ? 'CRUISE'
+          : s.fast
+            ? 'BOOST'
+            : s.local
+              ? 'LOCAL'
+              : 'MANUAL';
+  const level = s.guided
+    ? 'DISTANCE'
+    : s.ground
+      ? 'SITE'
+      : s.local
+        ? 'CLEARANCE'
+        : s.deep
+          ? 'RANGE'
+          : 'ALTITUDE';
+  const speed = s.ground ? 'CONDITIONS' : 'SPEED';
+  const alt = s.ground ? s.site : s.alt;
+  const speedValue = s.ground ? s.condition : s.speed;
+  field(d, a);
+  switch (kind) {
+    case 'engine':
+      power(d, s);
+      break;
+    case 'bearing':
+      direction(d, s);
+      break;
+    case 'flight': {
+      const limit = w * 0.5 - 56;
+      text(level, 9, 17, 15, a, limit);
+      text(alt, 9, 46, 23, white, limit, 'left', 800);
+      text(speed, w - 9, 17, 15, a, limit, 'right');
+      text(speedValue, w - 9, 46, 23, white, limit, 'right', 800);
+      line(9, 66, limit + 4, 66, a + '55');
+      line(w - limit - 4, 66, w - 9, 66, a + '55');
+      rect(9, 81, 8, 8, s.orbit || s.cruise ? amber : a);
+      text(!s.ground && !s.guided ? mode + ' ×' + s.gain : mode, 24, 85, 15, white, limit - 18);
+      const rate = s.guided
+        ? 'ETA ' + Math.ceil(s.remaining) + ' s'
+        : s.ground || s.local
+          ? s.rate
+          : 'SIM ' + s.rate;
+      text(rate, w - 9, 85, 15, s.fast ? amber : a, limit, 'right');
+      scope(d, s, w / 2, h / 2, 49);
+      break;
+    }
+    case 'compact': {
+      const x = 211;
+      text(s.world, 11, 24, 29, white, 184, 'left', 800);
+      text(ships[s.model][0].toUpperCase(), 11, 68, 25, a, 181);
+      text(mode, 11, 108, 23, s.orbit || s.cruise ? amber : white);
+      text(s.ground ? 'PAD' : '×' + s.gain, 11, 146, 25, a, 90);
+      text(heading(s.yaw), 189, 146, 22, white, 93, 'right');
+      text(
+        s.guided
+          ? 'ETA ' + Math.ceil(s.remaining) + ' s'
+          : (s.ground || s.local ? 'LCL ' : 'SIM ') + s.time + ' ' + s.rate,
+        x,
+        19,
+        21,
+        a,
+        s.beam ? 230 : 248,
+      );
+      for (const [i, label, val] of [
+        [0, level, alt],
+        [1, speed, speedValue],
+      ]) {
+        text(label, x, 50 + i * 65, 20, muted, 240);
+        text(val, x, 78 + i * 65, 31, white, 244, 'left', 800);
+      }
+      scope(d, s, w - 86, h / 2, 78);
+      break;
+    }
+  }
+  if (s.beam && (kind === 'bearing' || kind === 'compact')) {
+    const x = kind === 'bearing' ? w - 85 : w - 178,
+      y = kind === 'bearing' ? 18 : 20;
+    c.save();
+    c.translate(x, y);
+    c.scale(kind === 'bearing' ? 1 : 1.7, kind === 'bearing' ? 1 : 1.7);
+    c.strokeStyle = '#b2f7ff';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(0, 0, 5, Math.PI, Math.PI * 2);
+    c.closePath();
+    c.stroke();
+    for (let j = -1; j <= 1; j++) line(j * 3, 3, j * 5, 7, '#b2f7ff', 1.5);
+    c.restore();
   }
   const glint = c.createLinearGradient(0, 0, 39, h * 0.74);
   glint.addColorStop(0, '#a7dfff19');
@@ -273,7 +351,7 @@ export function labelKey(d, legend, accent, on, hover, down) {
   const plus = legend === '−' || legend === '+';
   c.shadowColor = on || hover ? color : '#e7faff55';
   c.shadowBlur = on ? 12 : 4;
-  const size = plus ? h * 0.59 : Math.min(h * 0.44, w / (legend.length * 0.71 + 1.1));
+  const size = plus ? h * 0.59 : Math.min(h * 0.52, w / (legend.length * 0.69 + 0.72));
   text(
     legend,
     w / 2,
@@ -285,8 +363,8 @@ export function labelKey(d, legend, accent, on, hover, down) {
     800,
   );
   c.shadowColor = color;
-  c.shadowBlur = on || hover ? 14 : 0;
-  rect(w * 0.32, h * 0.8, w * 0.36, 3.5, on || hover || down ? color : color + '69');
+  c.shadowBlur = on || hover ? 9 : 0;
+  rect(w * 0.32, h * 0.82, w * 0.36, 2.35, on || hover || down ? color : color + '69');
   c.shadowBlur = 0;
   d.refresh();
 }

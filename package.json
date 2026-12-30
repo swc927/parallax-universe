@@ -1,12 +1,12 @@
 {
   "name": "parallax-universe",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node check.mjs && node verify-drive.mjs && node verify-orbits.mjs && node verify-local.mjs",
-    "test": "npm run check && npm run build && node verify.mjs && node verify-craft.mjs && node verify-motion.mjs && node verify-cockpit.mjs && node verify-worlds.mjs"
+    "check": "node check.mjs && node verify-drive.mjs && node verify-orbits.mjs && node verify-local.mjs && node verify-transfers.mjs",
+    "test": "npm run check && npm run build && node verify.mjs && node verify-craft.mjs && node verify-motion.mjs && node verify-cockpit.mjs && node verify-worlds.mjs && node verify-journey.mjs"
   },
   "dependencies": {
     "three": "0.181.2"

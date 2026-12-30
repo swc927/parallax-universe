@@ -12,7 +12,10 @@ export function localPilot(site) {
   const anchor = new Vector3(0, 0.61, 0),
     velocity = new Vector3(),
     command = new Vector3();
-  const range = site.city ? 108 : site.b.giant ? 180 : 265;
+  const padDistance = (x, z) =>
+    site.b.giant
+      ? Math.hypot(x - 480 * Math.round(x / 480), z - 480 * Math.round(z / 480))
+      : Math.hypot(x, z);
   const floor = (x, z) =>
     site.b.giant ? 0 : Math.max(site.b.i === 0 ? -1.15 : -Infinity, site.H(x, z));
   const roof = (x, z) => floor(x, z) + site.clearance(x, z);
@@ -27,12 +30,12 @@ export function localPilot(site) {
     altitude: 0,
     hdg: 0.15,
     power: 1,
-    bounded: false,
+    padDistance,
     settling: false,
     start() {
       airborne.active = true;
       airborne.altitude = Math.max(airborne.altitude, 6);
-      airborne.bounded = airborne.settling = false;
+      airborne.settling = false;
       velocity.setScalar(0);
     },
     stop() {
@@ -44,12 +47,12 @@ export function localPilot(site) {
       anchor.set(0, 0.61, 0);
       airborne.height = airborne.altitude = 0;
       airborne.hdg = 0.15;
-      airborne.active = airborne.bounded = airborne.settling = false;
+      airborne.active = airborne.settling = false;
       airborne.stop();
     },
     canStand(x, z) {
       return (
-        Math.hypot(x, z) < (site.b.giant ? 26.4 : site.city ? 110 : 315) &&
+        (!site.b.giant || padDistance(x, z) < 26.4) &&
         !(site.b.i === 0 && site.H(x, z) < -1.3) &&
         site.clearance(x, z) < 0.62
       );
@@ -74,8 +77,8 @@ export function localPilot(site) {
     },
     descend() {
       const { x, z } = anchor;
-      if (site.b.giant && Math.hypot(x, z) > 24.1)
-        return 'Return above the platform · R for the pad';
+      if (site.b.giant && padDistance(x, z) > 24.1)
+        return 'Nearest platform · ' + Math.ceil(padDistance(x, z)) + ' m · R for home';
       for (const [a, b] of [[0, 0], ...compass]) {
         const q = x + a * 2.1,
           r = z + b * 2.1;
@@ -112,12 +115,6 @@ export function localPilot(site) {
       velocity.lerp(target, 1 - Math.exp(-dt * 6));
       if (velocity.lengthSq() < 0.0001) velocity.setScalar(0);
       const proposed = anchor.clone().addScaledVector(velocity, dt);
-      let radius = Math.hypot(proposed.x, proposed.z);
-      airborne.bounded = radius >= range;
-      if (airborne.bounded) {
-        proposed.x *= range / radius;
-        proposed.z *= range / radius;
-      }
       // Look ahead across the hull footprint. Climb over canopies, masonry
       // and ridges without snapping the camera onto a roof.
       let height = floor(proposed.x, proposed.z);
@@ -131,7 +128,8 @@ export function localPilot(site) {
           proposed.x = x;
           proposed.z = z;
         } else height = Math.max(height, safe);
-        if (site.b.giant && Math.hypot(proposed.x, proposed.z) > 23) height = Math.max(height, 1.6);
+        if (site.b.giant && padDistance(proposed.x, proposed.z) > 23)
+          height = Math.max(height, 1.6);
       } else airborne.altitude = 0;
       const targetY = 0.61 + height + airborne.altitude;
       const delta = targetY - anchor.y;

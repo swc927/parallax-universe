@@ -17,6 +17,7 @@ uniform sampler2D relief;
 uniform float grain;
 uniform vec3 lamp;
 uniform float modelKind;
+uniform vec4 flightPower;
 varying vec3 shellPoint, shellNormal;
 float reliefAt(vec3 p,vec3 w){
  return dot(w,vec3(texture2D(relief,p.yz).r,texture2D(relief,p.xz).r,texture2D(relief,p.xy).r));
@@ -76,7 +77,22 @@ const glint = `
  outgoingLight+=vec3(.54,.76,1.)*area*paint*occluded*(.26+metalnessFactor);
  // Area response of the recessed emitter bands on their adjacent lips.
  float spill=(.38*exp(-distanceLED*31.)+.021*exp(-distanceLED*7.3))*(.62+rimTerm)*paint;
- outgoingLight+=lamp*spill*.67;
+ float azimuth=atan(shellPoint.x,shellPoint.z);
+ float surge=flightPower.x*(.83+.17*cos(azimuth*5.-flightPower.y*2.7));
+ float hotEdge=exp(-distanceLED*12.)*(.16+.44*rimTerm);
+ float inner=exp(-distanceLED*4.3)*(.018+.056*metalnessFactor);
+ outgoingLight+=lamp*(spill*(.67+surge*2.)+surge*(hotEdge+inner)*paint);
+ float lensFalloff=1./(1.+8.*dot(shellPoint.xz,shellPoint.xz));
+ outgoingLight+=vec3(.62,.82,1.)*flightPower.z*lensFalloff*max(0.,-localN.y+.14)*.66;
+ // Fresnel pickup from the directional sources follows the actual view and
+ // the changing planet light, including the glancing edge of the canopy.
+ #if NUM_DIR_LIGHTS > 0
+ for(int lightIndex=0;lightIndex<NUM_DIR_LIGHTS;lightIndex++){
+   vec3 incoming=directionalLights[lightIndex].direction;
+   float cone=pow(max(0.,dot(incoming,dirR)),mix(174.,14.,roughnessFactor));
+   outgoingLight+=directionalLights[lightIndex].color*cone*paint*(.032+.075*rimTerm)*flightPower.w;
+ }
+ #endif
 `;
 export function armor(color, metalness, roughness, grain, kind, tint) {
   const m = new T.MeshStandardMaterial({
@@ -86,7 +102,9 @@ export function armor(color, metalness, roughness, grain, kind, tint) {
     side: T.DoubleSide,
     envMapIntensity: 1.36,
   });
+  m.userData.drive = { value: new T.Vector4() };
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.flightPower = m.userData.drive;
     shader.uniforms.relief = { value: wearTexture() };
     shader.uniforms.lamp = { value: tint };
     shader.uniforms.grain = { value: grain };
@@ -120,19 +138,19 @@ export function armor(color, metalness, roughness, grain, kind, tint) {
         )
         .replace('#include <opaque_fragment>', glint + '\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'parallax-coating-3';
+  m.customProgramCacheKey = () => 'parallax-coating-4';
   return m;
 }
 
 // UVs on each curved or flat instrument panel are measured in diode pitches.
 // Band-limit the grid at flight distance to avoid sparkling and moiré.
 export function diodeMatrix(tint) {
-  return new T.ShaderMaterial({
-    uniforms: { lamp: { value: tint } },
+  const matrix = new T.ShaderMaterial({
+    uniforms: { lamp: { value: tint }, flightPower: { value: new T.Vector4() } },
     side: T.DoubleSide,
     vertexShader: `varying vec2 cell;
  void main(){ cell=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `varying vec2 cell; uniform vec3 lamp;
+    fragmentShader: `varying vec2 cell; uniform vec3 lamp; uniform vec4 flightPower;
  void main(){
  vec2 q=abs(fract(cell)-.5);
  float d=max(q.x,q.y);
@@ -145,8 +163,12 @@ export function diodeMatrix(tint) {
  float luma=mix(.8+.2*v,.91,smoothstep(.29,.6,blur));
  vec3 field=lamp*(.16+mask*luma*1.57);
  field+=mix(lamp,vec3(1.),.47)*max(0.,.365-d)*1.85;
+ float sweep=pow(.5+.5*cos(cell.x*.22-flightPower.y*4.4),6.);
+ field+=flightPower.x*(lamp*.45+vec3(.94,.99,1.)*.37*sweep)*mask;
  gl_FragColor=vec4(field,1.);
  #include <colorspace_fragment>
  }`,
   });
+  matrix.userData.drive = matrix.uniforms.flightPower;
+  return matrix;
 }

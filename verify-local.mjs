@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Vector3, Scene, MeshStandardMaterial } from 'three';
+import { landscape, horizon } from './src/horizon.js';
 import { localPilot } from './src/lowflight.js';
 import { closestCourse, systemOf } from './src/navigation.js';
 import { bodies, V } from './src/space.js';
@@ -45,10 +46,17 @@ for (const b of Object.values(bodies).filter((b) => b.site)) {
   sim.home();
   sim.start();
   drive(26, 1);
-  assert(sim.bounded);
-  assert.equal(sim.speed, 0, 'speed at a boundary with continued thrust');
-  assert(Math.hypot(sim.anchor.x, sim.anchor.z) <= 266);
+  assert(sim.anchor.x > 300, 'past the old flight limit');
+  assert(sim.speed > 11.9);
   if (b.giant) assert.match(sim.descend(), /platform/);
+  sim.power = 2;
+  for (let i = 0; i < 620; i++) sim.step(0.08, 0, V(1, 0, 0), true, 1.62);
+  assert(sim.anchor.x > 5350, 'continue under boost past five kilometres');
+  sim.stop();
+  sim.anchor.x = 5760;
+  assert(sim.canStand(5760, 0));
+  assert.equal(sim.descend(), '');
+  if (b.giant) assert.equal(sim.padDistance(5760, 0), 0);
   sim.home();
   assert.equal(sim.anchor.distanceTo(V(0, 0.61, 0)), 0);
 }
@@ -73,6 +81,32 @@ for (let i = 0; i < 32; i++) {
   if (ridge.sim.anchor.z < -25.6 && ridge.sim.anchor.z > -30) assert(ridge.sim.anchor.y > 25);
 }
 assert(ridge.sim.anchor.z < -30, 'cleared narrow ridge at full boost');
+
+// Each adjacent pair of terrain rings must agree on its perimeter. Test a
+// moving camera on negative and positive coordinates, then repeat the origin.
+const scene = new Scene(),
+  material = new MeshStandardMaterial();
+const H = landscape(bodies.mars, () => 0, false);
+const stream = horizon(scene, bodies.mars, H, material, false);
+stream(0, 0);
+const reference = scene.children.map((l) => l.geometry.attributes.position.array.slice());
+for (const x of [-0.7, -13.5, -57, 43, 129, 451, -2500.8, 35000, -160000, 140000, 0]) {
+  stream(x, -x * 0.74);
+  assert.equal(scene.children.length, 8);
+  for (const [k, l] of scene.children.entries()) {
+    const { position } = l.geometry.attributes;
+    const w = Math.sqrt(position.count);
+    for (let a = 0; a < position.count; a++) {
+      const i = a % w,
+        j = Math.floor(a / w);
+      let y = H(position.getX(a), position.getZ(a));
+      const d = (i === 0 || i === w - 1) && j % 2 ? w : (j === 0 || j === w - 1) && i % 2 ? 1 : 0;
+      if (d) y = (position.getY(a - d) + position.getY(a + d)) / 2;
+      assert(Math.abs(position.getY(a) - y) < 0.00002);
+    }
+    if (x === 0) assert.deepEqual(position.array, reference[k]);
+  }
+}
 console.log(
-  'PASS | Navigation, six ships, eight eras, eleven surface flights, return, water, platform and obstacle checks',
+  'PASS | Navigation, fleet, eight eras, 11 long flights, deterministic terrain through ±140 km, water, remote platforms, obstacle and return checks',
 );

@@ -1,4 +1,6 @@
-import { china, cityHeight } from './dynasties.js';
+import { horizon, landscape, noise } from './horizon.js';
+import { countryside } from './countryside.js';
+import { china } from './dynasties.js';
 import { cretaceous } from './cretaceous.js';
 import * as T from 'three';
 import { Water } from 'three/addons/objects/Water.js';
@@ -7,21 +9,6 @@ import { flare, ships } from './craft.js';
 
 const { sin, cos, pow, abs, hypot, floor } = Math;
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
-function noise(x, z) {
-  const hash = (a, b) => {
-    let n = Math.imul(a, 1597334677) ^ Math.imul(b, 3812015801);
-    n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-  };
-  let i = floor(x),
-    j = floor(z),
-    u = smooth(x - i, 0, 1),
-    v = smooth(z - j, 0, 1);
-  return (
-    (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) +
-    (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v
-  );
-}
 function heightMap(b) {
   const earth = b.i === 0,
     offset = 317 * b.i + 8;
@@ -106,36 +93,7 @@ function skyDome(b) {
   );
 }
 function surface(b, H, env, rand, city, remember) {
-  const earth = b.i === 0,
-    n = 272,
-    geo = new T.PlaneGeometry(1, 1, n, n),
-    p = geo.attributes.position,
-    uv = geo.attributes.uv;
-  const shape = (t) => t * 43 + Math.pow(t, 5) * 920;
-  const color = new T.Color(),
-    cs = [];
-  for (let i = 0; i < p.count; i++) {
-    const x = shape(p.getX(i) * 2),
-      z = shape(-p.getY(i) * 2),
-      y = H(x, z),
-      r = hypot(x, z);
-    p.setXYZ(i, x, y, z);
-    uv.setXY(i, x / (earth ? 16 : 6), z / (earth ? 16 : 6));
-    const f = 0.65 + 0.72 * noise(x * 0.12, z * 0.12) + 0.23 * rand();
-    color.set(
-      earth
-        ? 0xb9c697
-        : { 1: 0xb3bdd6, 2: 0xafa89d, 3: 0xffb353, 4: 0xff8b50, 11: 0xd3848d, 14: 0xbadfff }[b.i],
-    );
-    if (earth)
-      color
-        .lerp(new T.Color(0x92887c), smooth(r, 60, 250))
-        .lerp(new T.Color(0xf4faff), smooth(y, 61 + rand() * 12, 89));
-    color.multiplyScalar((earth ? 1.5 : b.i === 14 ? 4 : 2.3) * f);
-    cs.push(...color.toArray());
-  }
-  geo.setAttribute('color', new T.Float32BufferAttribute(cs, 3));
-  geo.computeVertexNormals();
+  const earth = b.i === 0;
   const name = earth ? 'meadow' : 'scree';
   const mat = new T.MeshStandardMaterial({
     map: texture(name + '_diff'),
@@ -163,10 +121,10 @@ function surface(b, H, env, rand, city, remember) {
  diffuseColor.rgb*=tex;`,
       );
   };
-  let land = new T.Mesh(geo, mat);
-  land.receiveShadow = true;
-  env.add(land);
-  if (city) return;
+  const move = horizon(env, b, H, mat, city);
+  // Keep the original seed sequence for the lakeshore plants and rocks.
+  for (let i = 0; i < 273 * 273 * (earth ? 2 : 1); i++) rand();
+  if (city) return move;
   const rocks = new T.IcosahedronGeometry(1, 2),
     rp = rocks.attributes.position;
   for (let i = 0; i < rp.count; i++) {
@@ -205,8 +163,9 @@ function surface(b, H, env, rand, city, remember) {
   }
   stones.castShadow = stones.receiveShadow = true;
   env.add(stones);
+  return move;
 }
-function plants(env, H, rand, remember) {
+function plants(env, H, rand, remember, local) {
   // Four intersecting foliage fans per spruce share one procedural needle texture.
   const sheet = document.createElement('canvas');
   sheet.width = 384;
@@ -254,15 +213,30 @@ function plants(env, H, rand, remember) {
     v.push(-x, 0, -z, x, 0, z, x, 1, z, -x, 0, -z, x, 1, z, -x, 1, -z);
     uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
   }
+  // Drooping bough whorls keep crowns full when viewed from a steep dive.
+  for (let j = 0; j < 4; j++) {
+    const h = 0.19 + j * 0.192,
+      r = 0.186 - j * 0.035;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * pi) / 3 + j * 1.2,
+        b = a + pi / 3;
+      v.push(0, h + 0.24, 0, r * cos(b), h, r * sin(b), r * cos(a), h + 0.03, r * sin(a));
+      uv.push(0.49, 0.68, 0.03, 0.22, 0.94, 0.22);
+    }
+  }
   const pine = new T.BufferGeometry();
   pine.setAttribute('position', new T.Float32BufferAttribute(v, 3));
   pine.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   pine.computeVertexNormals();
-  const trees = new T.InstancedMesh(
-    pine,
-    new T.MeshLambertMaterial({ map: pineTex, alphaTest: 0.34, side: T.DoubleSide }),
-    470,
-  );
+  const mat = new T.MeshLambertMaterial({
+    map: pineTex,
+    alphaTest: 0.37,
+    side: T.DoubleSide,
+    color: new T.Color(1.63, 1.62, 1.38),
+  });
+  const foliage = { geo: pine, mat, pineTex };
+  if (!local) return foliage;
+  const trees = new T.InstancedMesh(pine, mat, 470);
   const trunks = new T.InstancedMesh(
     new T.CylinderGeometry(0.006, 0.022, 0.85, 6).translate(0, 0.36, 0),
     new T.MeshLambertMaterial({ color: 0x412718 }),
@@ -363,7 +337,7 @@ function plants(env, H, rand, remember) {
   );
   clumps.receiveShadow = true;
   env.add(clumps);
-  return pineTex;
+  return foliage;
 }
 function billows(scene, b, rand) {
   const c = document.createElement('canvas');
@@ -416,14 +390,19 @@ function billows(scene, b, rand) {
   let color = new T.Color(b.air).lerp(new T.Color(0xffffff), 0.48);
   return {
     map,
-    update(t, day, weather, pulse) {
+    update(t, day, weather, pulse, cam) {
       layers.forEach((s, i) => {
         const a = i * 2.3999;
 
         s.material.color
           .copy(color)
           .multiplyScalar((0.12 + day * 0.99) * (1 + sin(a) * 0.17 - weather * 0.22) + pulse * 1.6);
-        s.material.opacity = 0.68 + 0.19 * weather;
+        // Recycle distant billows in world space behind the haze.
+        const dx = T.MathUtils.euclideanModulo(s.position.x - cam.position.x + 330, 660) - 330;
+        const dz = T.MathUtils.euclideanModulo(s.position.z - cam.position.z + 330, 660) - 330;
+        s.position.x = cam.position.x + dx;
+        s.position.z = cam.position.z + dz;
+        s.material.opacity = (0.68 + 0.19 * weather) * (1 - smooth(hypot(dx, dz), 240, 320));
         s.position.y = -16 + sin(t * 0.036 + i * 4.27) * 28 + cos(a * 3) * 13;
         s.material.rotation = 0.16 * sin(i + t * 0.064);
       });
@@ -469,6 +448,49 @@ function platform(env) {
   rail.position.y = 1.11;
   rail.rotation.x = pi / 2;
   env.add(rail);
+}
+function stations(env) {
+  const base = new T.Group();
+  env.add(base);
+  platform(base);
+  // The local station retains its railings, lamps and pad markings.
+  // The surrounding stations are instanced out to the horizon.
+  const deck = new T.InstancedMesh(
+    new T.CylinderGeometry(28, 22, 3, 48),
+    new T.MeshStandardMaterial({ color: 0x48586b, metalness: 0.5, roughness: 0.37 }),
+    8,
+  );
+  const markers = new T.InstancedMesh(
+    new T.TorusGeometry(27, 0.43, 5, 48),
+    new T.MeshBasicMaterial({ color: 0x9beaff }),
+    8,
+  );
+  env.add(deck, markers);
+  let cx, cz;
+  const transform = new T.Object3D();
+  return (x, z) => {
+    const i = Math.round(x / 480),
+      j = Math.round(z / 480);
+    if (i === cx && j === cz) return;
+    cx = i;
+    cz = j;
+    base.position.set(480 * i, 0, 480 * j);
+    let n = 0;
+    for (let a = i - 1; a <= i + 1; a++)
+      for (let d = j - 1; d <= j + 1; d++) {
+        if (a === i && d === j) continue;
+        transform.position.set(a * 480, -1.5, d * 480);
+        transform.rotation.x = 0;
+        transform.updateMatrix();
+        deck.setMatrixAt(n, transform.matrix);
+        transform.position.y = 0.4;
+        transform.rotation.x = Math.PI / 2;
+        transform.updateMatrix();
+        markers.setMatrixAt(n++, transform.matrix);
+      }
+    deck.instanceMatrix.needsUpdate = markers.instanceMatrix.needsUpdate = true;
+    deck.boundingSphere = markers.boundingSphere = null;
+  };
 }
 function fauna(earth, giant, env, H, rand) {
   const wildlife = new T.Group();
@@ -576,7 +598,7 @@ export function siteScene(b, ship, era = 'lake') {
   const earth = b.i === 0,
     empty = b.weather === 'Vacuum',
     rand = random(37 + b.i),
-    H = city ? cityHeight(heightMap(b)) : heightMap(b);
+    H = landscape(b, heightMap(b), city);
   const env = new T.Scene(),
     sky = skyDome(b),
     amb = new T.HemisphereLight(0xd1dfff, 0x8e776e, 1),
@@ -591,16 +613,16 @@ export function siteScene(b, ship, era = 'lake') {
     top: 32,
     bottom: -32,
     near: 2,
-    far: 240,
+    far: 720,
   });
   key.shadow.normalBias = 0.018;
   key.shadow.bias = -0.00017;
-  if (b.giant) platform(env);
-  else surface(b, H, env, rand, city, remember);
+  const move = b.giant ? stations(env) : surface(b, H, env, rand, city, remember);
+  move(0, 0);
   let water, normals, foliage;
   const bank = b.giant ? billows(env, b, rand) : null;
   if (earth) {
-    if (!city && !early) foliage = plants(env, H, rand, remember);
+    foliage = plants(env, H, rand, remember, !city && !early);
     const buf = new Uint8Array(256 * 256 * 4);
     for (let i = 0; i < buf.length; i += 4) {
       const x = (((i / 4) % 256) * pi) / 128,
@@ -629,6 +651,8 @@ export function siteScene(b, ship, era = 'lake') {
     water.position.y = -1.15;
     env.add(water);
   }
+  const regions = b.giant ? null : countryside(env, b, H, era, foliage);
+  regions?.update(0, 0, 1);
   const experience = city
     ? china(env, H, random(975), era)
     : early
@@ -671,13 +695,18 @@ export function siteScene(b, ship, era = 'lake') {
   const localMap = new T.WebGLCubeRenderTarget(96, { type: T.HalfFloatType });
   const eyeProbe = new T.CubeCamera(0.09, 2300, localMap);
   const lake = new T.MeshBasicMaterial({ color: 0x21435c });
+  const rotation = new T.Quaternion();
+  let probeTime = -Infinity,
+    elapsed = 0;
   let previous = -1,
     weatherAt = null;
   const state = {
     city,
     era,
     clearance(x, z) {
-      let high = experience?.clearance(x, z) || 0;
+      let high = regions?.clearance(x, z) || 0;
+      if (abs(x) > 180 || abs(z) > 180) return high;
+      high = Math.max(high, experience?.clearance(x, z) || 0);
       const near = bins.get(Math.floor(x / 8) * 1024 + Math.floor(z / 8));
       if (near)
         for (const [a, c, r, h] of near)
@@ -694,8 +723,22 @@ export function siteScene(b, ship, era = 'lake') {
       previous = -1;
     },
     reflect(renderer, current) {
-      if (Math.abs(state.phase - previous) < 0.042 && state.weather === weatherAt) return;
-      if (state.local?.active && previous >= 0) return;
+      // Glossy hulls turn in the last captured surroundings every frame.
+      // Refresh that illumination when the craft moves into a different view.
+      const age = elapsed - probeTime;
+      const distance = eyeProbe.position.distanceTo(current.position);
+      const relocated =
+        distance > 140 ||
+        (age > 0.45 && (distance > 4 || rotation.angleTo(current.quaternion) > 0.44)) ||
+        (age > 1.1 && distance > 0.65);
+      if (
+        previous >= 0 &&
+        !relocated &&
+        Math.abs(state.phase - previous) < 0.012 &&
+        state.weather === weatherAt
+      )
+        return;
+      const visible = current.visible;
       const auto = renderer.shadowMap.autoUpdate;
       const material = water?.material,
         drawWater = water?.onBeforeRender;
@@ -711,9 +754,11 @@ export function siteScene(b, ship, era = 'lake') {
         eyeProbe.position.copy(current.position);
         eyeProbe.update(renderer, env);
         previous = state.phase;
+        probeTime = elapsed;
+        rotation.copy(current.quaternion);
         weatherAt = state.weather;
       } finally {
-        current.visible = true;
+        current.visible = visible;
         env.environment = localMap.texture;
         if (water) {
           water.material = material;
@@ -735,6 +780,7 @@ export function siteScene(b, ship, era = 'lake') {
   const tone = new T.Color(b.air),
     u = sky.material.uniforms;
   state.update = (dt, t, cam) => {
+    elapsed += dt;
     if (state.auto) state.phase = (state.phase + dt / 330) % 1;
     const a = (state.phase - 0.25) * 2 * pi,
       sun = V(-cos(a), sin(a), -0.73).normalize(),
@@ -742,8 +788,26 @@ export function siteScene(b, ship, era = 'lake') {
       stormy = state.weather ? 1 : 0;
     const sunset = 1 - smooth(abs(sun.y), 0, 0.35),
       pulse = b.giant && stormy ? Math.pow(Math.max(0, cos(t * 0.71)), 150) * 0.48 : 0;
-    key.position.copy(cam.position).addScaledVector(sun, 100);
-    key.target.position.copy(cam.position);
+    // Widen the shadow frustum with altitude. Aim it at the ground below
+    // the pilot; aiming at the airborne camera loses all surface shadows.
+    const below = b.giant
+      ? 0
+      : Math.max(earth ? -1.15 : -Infinity, H(cam.position.x, cam.position.z));
+    const altitude = Math.max(0, cam.position.y - below);
+    const extent = altitude > 70 ? 157 : altitude > 32 ? 106 : altitude > 9 ? 68 : 32;
+    if (key.shadow.camera.right !== extent) {
+      Object.assign(key.shadow.camera, {
+        left: -extent,
+        right: extent,
+        top: extent,
+        bottom: -extent,
+        far: 720,
+      });
+      key.shadow.camera.updateProjectionMatrix();
+      key.shadow.normalBias = extent * 0.00065;
+    }
+    key.target.position.set(cam.position.x, below, cam.position.z);
+    key.position.copy(key.target.position).addScaledVector(sun, extent > 32 ? 315 : 100);
     key.intensity = day * (empty ? 3.85 : 2.68) * (1 - 0.48 * stormy);
     key.color.set(0xfff1dc).lerp(new T.Color(0xff9042), sunset * 0.88);
     amb.intensity = (empty ? 0.24 : 1.04) * (0.09 + day) + pulse;
@@ -789,8 +853,13 @@ export function siteScene(b, ship, era = 'lake') {
         f.position.z + cos(a) * z - sin(a) * x,
       );
     }
+    move(cam.position.x, cam.position.z);
+    regions?.update(cam.position.x, cam.position.z, day);
+    if (globe) globe.position.copy(cam.position).add(V(130, 127, -470));
     experience?.update(dt, t, day);
     if (water) {
+      water.position.x = cam.position.x;
+      water.position.z = cam.position.z;
       const m = water.material.uniforms;
       m.time.value = t;
       m.sunDirection.value.copy(sun);
@@ -808,7 +877,7 @@ export function siteScene(b, ship, era = 'lake') {
       }
       buf.needsUpdate = true;
     }
-    bank?.update(t, day, stormy, pulse);
+    bank?.update(t, day, stormy, pulse, cam);
     fly(t);
   };
   state.dispose = () => {
@@ -818,7 +887,8 @@ export function siteScene(b, ship, era = 'lake') {
     localMap.dispose();
     lake.dispose();
     normals?.dispose();
-    foliage?.dispose();
+    regions?.dispose();
+    foliage?.pineTex.dispose();
     bank?.map.dispose();
     const mats = new Set(),
       geos = new Set();
