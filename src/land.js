@@ -1,3 +1,4 @@
+import { shallows } from './shallows.js';
 import { expeditionCrew } from './explorers.js';
 import { scatterObjects } from './scattered.js';
 import { alienLife } from './aliens.js';
@@ -745,6 +746,8 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
       : birds(env);
   const air = atmosphere(env, b, region, water);
   const splashes = water ? waterImpacts(env, water) : null;
+  const shelf =
+    water && (openWater || region?.shore) && abs(frame.lat) <= 30 ? shallows(env, water, H) : null;
   const blasts = blastField(env, b);
   // A pair of lights illuminates the real landing surface below the emitters.
   const spill = [-1, 1].map(() => new T.PointLight(0xffffff, 2.45, 4.3, 2));
@@ -1028,6 +1031,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
       water.position.x = cam.position.x;
       water.position.z = cam.position.z;
       const m = water.material.uniforms;
+      shelf?.update(dt, t, cam, day);
       m.time.value = t;
       m.sunDirection.value.copy(sun);
       m.waterColor.value.set(openWater ? 0x08597e : 0x0f7392).multiplyScalar(0.03 + day);
@@ -1051,6 +1055,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     wash?.dispose();
     tracks?.dispose();
     craters?.dispose();
+    shelf?.dispose();
     splashes?.dispose();
     blasts.dispose();
     response.dispose();
@@ -1086,6 +1091,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   env.traverse((o) => {
     if (o.userData.collectible && !o.userData.collectible.item) subjects.push(o);
   });
+  state.subjects = subjects;
   state.tractor = tractorField(env);
   env.add(ship);
   return state;

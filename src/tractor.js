@@ -469,7 +469,12 @@ export function tractorField(env) {
           if (o.isInstancedMesh) o.dispose();
         });
       }
-      if (success) pending.push({ label: q.label, id: q.root?.userData.travellerId });
+      if (success) {
+        const entry = { label: q.label, id: q.root?.userData.travellerId };
+        const look = q.root?.userData.collectible?.look;
+        if (Number.isSafeInteger(look)) entry.look = look;
+        pending.push(entry);
+      }
     }
     lift = focus = null;
     elapsed = 0;

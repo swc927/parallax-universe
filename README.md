@@ -6,12 +6,21 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Absorb all · 1.13.0
+## Passenger deck and reef dive · 1.14.0
+
+1. **Visit the reef.** On Earth or in Earth orbit, click **Reef dive** or press **Shift + U**. The Earth eras panel also has a dive button. The ship waits while you explore a simulated Indo-Pacific reef. Press **Esc** to return to your original location. On a tropical open-water descent, fly low and look down to see shallow reefs through the moving water.
+2. **Swim and inspect.** Drag to look. Use **W A S D** to swim and **Q / E** to descend or rise. Touch users can hold **Swim**, **↑** or **↓**. Tap a featured fish or coral, or use **Fish** and **Corals**. Change subjects with the arrows or **[ ]**, drag to orbit and scroll to zoom. **F** switches between tracking and free swimming.
+3. **Meet the passengers.** After a sweep, press **Shift + H → People**. Walk among explorers, lakeshore visitors and historical residents. **F** gives a close view. The cabin draws up to twelve people at a time. Use the arrows to bring any individual forward. **Wildlife** opens the animal chamber. **Cargo** lets you rotate and inspect examples of collected items.
+4. **Release a group.** Go to another world, land with **L**, open **Habitat** and select **Release all**. Everyone with room to land comes down in a staggered group. The number covers people and animals across both decks. Equipment and stones stay in the hold. If terrain blocks part of the group, move to a clearing and release the rest. Use **F** for a close view, **[ ]** to follow someone else or **J → Observe** to revisit them later.
+
+Fish, corals, people and equipment are animated 3D models. The reef is a short dive site with five fish species, four featured corals and a tube sponge. It is available from any Earth era as a separate present-day excursion. Fish and corals are for observation. See [photo references](CREDITS.md#photo-references-for-earth-reef--114).
+
+## Absorb all
 
 1. **Try Mars.** Open the atlas with **M**, choose Mars, land with **L** and lift off with **B**. Press **T**. The number beside **Absorb all** counts people, animals, small stones and loose objects in clear reach within 60 m of the ship's lens in any direction. Hills and buildings can block a pickup. Climb with **E** to see over cover.
 2. **Collect everything in reach.** Press **Absorb all** or **Shift + T** once. Each subject rises toward the moving craft. The group is fixed at the moment you press the button. Switch off the beam with **T** before arrival to put the whole group back.
 3. **Select just one.** Click a subject below the ship or choose **Next**. Wait for **In focus** and press **One**. You can still use **Absorb all** while tracking.
-4. **Check the result.** Press **J**. The log separates animals in the habitat, people travelling as passengers and cargo such as survey probes, crystal clusters, jars or floating buoys. Passengers and objects are stored as counts. Animals retain their own IDs and can be visited and released.
+4. **Check the result.** Press **J**. The log separates animals in the habitat, people travelling as passengers and cargo such as survey probes, crystal clusters, jars or floating buoys. People and animals each have their own ID. Objects stack by type.
 
 Each of the ten non-Earth landings has 18 fictional animals of its local species and a team of 12 explorers. **Imagined life** hides or shows both. Earth has hikers at the lake, larger crowds across six China scenes and 21 dinosaurs with 18 prehistoric birds in the Early Cretaceous. The prehistoric scene has no human visitors. Look for more groups and equipment as you travel. Open water has floating objects. The 14 types of new loose objects vary by terrain and era.
 
@@ -20,11 +29,11 @@ Each of the ten non-Earth landings has 18 fictional animals of its local species
 1. **Bring an animal aboard.** On Mars, press **L** to land and **B** to fly. Turn on **T**, choose a Dune strider with **Next**, then **One**. At Earth, **U → Early Cretaceous** has dinosaurs and prehistoric birds. Gain height with **E** if the animal has moved out of the light cone.
 2. **Walk inside.** Select **Habitat** on the surface, **J → Visit habitat** in any flight view, or **Shift + H**. Fly with any of the six ships. Your flight pauses while you visit the observation deck. Use **W A S D** or the touch stick to move, drag to look and hold **Shift** to run. A and D take you around the viewing ring. **F** follows the selected animal up close. The windows show a simulated orbit.
 3. **Choose an individual.** Use the arrows or **[ ]** to switch. The name, home world and number identify the animal. Small occupants can share the central chamber. Larger animals need more room. **Esc** or **Return** takes you back to your earlier view.
-4. **Visit another world.** Return to flight, select a destination with **M** and land with **L**. Park or hover below 35 m facing a clear area. Open **Habitat** and choose **Release** for the selected animal. A blocked site leaves the animal on board.
+4. **Visit another world.** Return to flight, select a destination with **M** and land with **L**. Park or hover below 35 m facing a clear area. Open **Habitat** and choose **Release one** for the selected animal. A blocked site leaves the animal on board.
 5. **Watch what happens.** Drag to orbit the animal or press **F** to focus. Try a dinosaur in Martian dust or a Dune strider in lunar gravity. A fictional protective field accompanies visitors away from home. Their responses are imaginative animations. Choose **Resume exploring** to regain control.
 6. **Find it again.** Press **J** near its release site and choose **Observe**. Use the beam to bring the same individual back. Release locations persist by world and by era on Earth. Nearby animals resume moving when you return. The game does not simulate animals while they are away from the active area.
 
-Keep the same browser profile and file location to retain local saves. Earlier cargo counts become individual animals automatically. Stones remain in the logbook. When storage is blocked, new records last for the current session.
+Keep the same browser profile and file location to retain local saves. Earlier passenger and wildlife totals are converted into individual records automatically. Old human totals have no saved appearance, so the game supplies one. Stones remain in the logbook. When storage is blocked, new records last for the current session.
 
 ## Planetfall
 

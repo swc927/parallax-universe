@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { offsetFrame, relativeFrame } from './sphereflight.js';
-import { reintroduction, releaseSite } from './reintroduction.js';
+import { reintroduction, releaseSite, releaseGroup } from './reintroduction.js';
 
 // Store the release location in spherical coordinates, not a streamed tile index.
 export function fieldLife(site, origin, ledger) {
@@ -41,22 +41,46 @@ export function fieldLife(site, origin, ledger) {
       }
     }
   }
-  return {
-    launch(record) {
-      if (!record || record.place) return { error: 'Select an animal aboard.' };
-      if (site.local.settling || site.tractor.busy)
-        return { error: 'Wait for landing or transport to finish.' };
-      const { point, error } = releaseSite(site, record);
-      if (error || !point) return { error: error || 'Find a clear area.' };
-      const { lat, lon } = offsetFrame(site.b, origin, point.x, point.z);
-      const stage = reintroduction(site, record, point, true);
-      if (!ledger.move(record.id, { world: site.b.id, era, lat, lon })) {
-        stage.dispose();
-        return { error: 'Animal is already outside.' };
+  function launchAll(records) {
+    if (!records.length || records.some((r) => !r || r.place))
+      return { error: 'Select someone aboard.' };
+    if (site.local.settling || site.tractor.busy)
+      return { error: 'Wait for landing or transport to finish.' };
+    const single = records.length === 1 ? releaseSite(site, records[0]) : null;
+    const { placements, error } = single
+      ? {
+          placements: single.point ? [{ record: records[0], point: single.point }] : [],
+          error: single.error,
+        }
+      : releaseGroup(site, records);
+    if (error || !placements.length) return { error: error || 'Find a clear area.' };
+    // Commit one save only after every stage has been prepared. A failed
+    // allocation leaves the previous manifest and all field actors intact.
+    const group = [];
+    try {
+      for (const [i, { record, point }] of placements.entries()) {
+        const { lat, lon } = offsetFrame(site.b, origin, point.x, point.z);
+        const delay = i * Math.min(0.18, 1.55 / Math.max(1, placements.length - 1));
+        const stage = reintroduction(site, record, point, true, delay);
+        group.push({ record, point, stage, place: { world: site.b.id, era, lat, lon } });
       }
+      if (!ledger.moveMany(group)) throw new Error('Manifest changed');
+    } catch (error) {
+      for (const member of group) member.stage.dispose();
+      console.warn('Release cancelled', error);
+      return { error: 'Release cancelled. Check the manifest and try again.' };
+    }
+    for (const { record, point, stage } of group) {
       register(record, stage);
       locations.set(record.id, { r: record, x: point.x, z: point.z });
-      return { stage, point };
+    }
+    return { group, remaining: records.length - group.length };
+  }
+  return {
+    launchAll,
+    launch(record) {
+      const result = launchAll([record]);
+      return result.error ? result : result.group[0];
     },
     recall(id) {
       locations.delete(id);

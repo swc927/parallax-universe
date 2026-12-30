@@ -172,17 +172,13 @@ export function recovery(aim, notice, ledger, collected) {
       const aboard = field.takeGroup();
       if (aboard.length) {
         key = null;
-        const { animals, total } = ledger.collectMany(aboard);
+        const { animals, passengers, total } = ledger.collectMany(aboard, site.b.id, site.era);
+        const living = [...passengers, ...animals];
         const recovered = new Set(aboard.map((r) => r.id).filter(Boolean));
-        for (const record of animals) if (recovered.has(record.id)) site.field.recall(record.id);
-        if (animals.length) collected(animals[0].id);
+        for (const record of living) if (recovered.has(record.id)) site.field.recall(record.id);
+        if (living.length) collected(living[0].id);
         const result = total === 1 ? aboard[0].label : total + ' collected';
-        notice(
-          result +
-            (total === 1 ? ' aboard' : '') +
-            ' · J for log' +
-            (animals.length ? ' · Shift + H for habitat' : ''),
-        );
+        notice(result + (total === 1 ? ' aboard' : '') + ' · J for log · Shift + H for deck');
       }
       const list = field.targets();
       if (key && !field.busy) {

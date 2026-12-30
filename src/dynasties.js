@@ -1387,6 +1387,7 @@ export function china(env, H, rand, id) {
         ? [0x8cabb8, 0x343d4c, 0xcbb6a5, 0x7d8f98]
         : [0x635448, 0x92827b, 0x815343, 0x304d58, 0x58665d, 0x8a6139, 0xb49372],
     );
+    walker.userData.collectible.look = fabric * 64 + (i % 64);
     const skin = [0xcb9872, 0xc08b63, 0xac7956, 0xcd9f7c][i % 4];
     let stride, hip;
     const torso = moving((o) => {

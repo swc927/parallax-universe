@@ -278,3 +278,96 @@
     width: auto;
   }
 }
+#bay-tabs {
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  white-space: nowrap;
+  padding: 4px;
+  border-radius: 28px;
+  background: #03111de6;
+  border: 1px solid #d8fff52b;
+}
+#bay-tabs button {
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+#bay-tabs button[aria-pressed='true'],
+#habitat #bay-release-all {
+  background: var(--mint);
+  color: #052429;
+}
+#habitat #bay-release-all:hover {
+  background: #dcfff5;
+}
+#habitat #bay-release:has(+ #bay-release-all:not([hidden])) {
+  background: #152634;
+  color: #f0f9ff;
+  border: 1px solid #ffffff30;
+  margin-left: 4px;
+}
+#habitat .bay-options button {
+  white-space: nowrap;
+}
+@media (max-width: 825px) and (min-height: 511px) {
+  #bay-tabs {
+    top: calc(5% + 66px);
+  }
+  .bay-console {
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+  }
+  #bay-help {
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-width: 520px) {
+  #bay-tabs button {
+    font-size: 12px;
+    padding: 0 11px;
+  }
+  #habitat .bay-options button,
+  #habitat #bay-release {
+    padding: 0 7px;
+  }
+  #habitat .bay-options {
+    gap: 4px;
+  }
+  #habitat #bay-release:has(+ #bay-release-all:not([hidden])) {
+    margin-left: auto;
+  }
+  #habitat #bay-release-all {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 375px) {
+  .bay-console {
+    padding: 12px 9px;
+  }
+  #habitat .bay-options button,
+  #habitat #bay-release,
+  #habitat #bay-release-all {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+}
+@media (max-height: 510px) {
+  #bay-tabs {
+    top: 10px;
+    left: 54%;
+  }
+  #bay-tabs button,
+  #habitat .bay-options button,
+  #habitat #bay-release {
+    min-height: 33px;
+    font-size: 11px;
+    padding: 0 8px;
+  }
+  #habitat .bay-console {
+    margin-left: 64px;
+  }
+}

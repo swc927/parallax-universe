@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { passenger } from './passenger.js';
+import { personRig } from './explorers.js';
 
 const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
 const { clamp, damp, smoothstep } = T.MathUtils;
@@ -24,48 +25,149 @@ function foothold(site, x, z, r) {
   return true;
 }
 
-// Horizontal clearance around the feet. A tail can extend beyond this circle.
+// Approximate the feet and body separately from long tails and wings.
 function walkingRadius(label) {
-  return label === 'Yutyrannus'
-    ? 1.65
-    : label === 'Lake bird' || label === 'Confuciusornis'
-      ? 0.48
-      : 0.88;
+  if (label === 'Yutyrannus') return 1.65;
+  if (label === 'Explorer' || label === 'Visitor' || label === 'Resident') return 0.58;
+  if (label === 'Lake bird' || label === 'Confuciusornis') return 0.48;
+  return 0.88;
 }
+
 function occupied(site, x, z, r, ignore) {
-  // If another mobile object enters this footprint, allow steps away from it.
-  const blocked = (p, d) => {
-    const gap = hypot(p.x - x, p.z - z);
-    return gap < d && (!ignore || gap <= hypot(p.x - ignore.position.x, p.z - ignore.position.z));
-  };
+  // A moving neighbour may enter this footprint. Let each actor step away
+  // instead of trapping both when their separation becomes small.
+  function blocked(p, d) {
+    const dx = p.x - x,
+      dz = p.z - z;
+    if (abs(dx) >= d || abs(dz) >= d) return false;
+    const gap = dx * dx + dz * dz;
+    return (
+      gap < d * d &&
+      (!ignore || gap <= (p.x - ignore.position.x) ** 2 + (p.z - ignore.position.z) ** 2)
+    );
+  }
   if (
     ignore &&
     site.local.anchor.y < ignore.position.y + 4.3 &&
     blocked(site.local.anchor, r + 2.1)
   )
     return true;
-  if (site.wildlife?.visible && site.b.id !== 'earth') {
-    for (const o of site.wildlife.children) {
-      if (!o.visible || o.userData.captured || !o.userData.collectible) continue;
-      const d = r + min(1.15, o.userData.collectible.radius * 0.54);
-      if (blocked(o.position, d)) return true;
+  // Residents and expedition crews can be inside separate groups. Their
+  // articulated roots live in world coordinates even in instanced crowds.
+  const subjects = site.subjects ?? site.wildlife?.children;
+  if (subjects)
+    for (const actor of subjects) {
+      const body = actor.userData.collectible;
+      if (!body || !actor.visible || actor.userData.captured || actor.userData.releaseCentre)
+        continue;
+      if (
+        !actor.parent?.visible ||
+        (!site.wildlife?.visible && actor.parent?.parent === site.wildlife)
+      )
+        continue;
+      if (blocked(actor.position, r + min(1.15, body.radius * 0.54))) return true;
     }
-  }
   for (const o of site.env.children) {
-    if (o === ignore || !o.visible || o.userData.captured) continue;
+    if (o === ignore || o.userData.captured) continue;
     const slot = o.userData.releaseCentre;
-    if (!slot) continue;
+    if (!slot || (!o.visible && !o.userData.inTransit)) continue;
     const d = r + slot.radius;
-    if (blocked(o.position, d) || (!ignore && hypot(x - slot.x, z - slot.z) < d + 0.9)) return true;
+    if (o.userData.inTransit) {
+      if (blocked(slot, d)) return true;
+    } else if (blocked(o.position, d) || (!ignore && hypot(x - slot.x, z - slot.z) < d + 0.38))
+      return true;
   }
   return false;
 }
 
+function releaseError(site) {
+  if (!site.local || site.local.settling) return 'Wait for touchdown to release';
+  if (site.tractor?.busy) return 'Wait for the lift to finish';
+  if (site.local.active && (site.local.height ?? site.local.altitude) > 35)
+    return 'Descend below 35 m to release';
+}
+
+// Follow the same curved path as the transport ribbon. Check roofs and
+// terrain along the way, including small hills that do not have a collider.
+function clearArc(site, origin, point) {
+  const dx = point.x - origin.x,
+    dz = point.z - origin.z;
+  const steps = Math.ceil(hypot(dx, dz) / 0.72);
+  const ray = new T.Vector3(dx, point.y + 0.65 - origin.y, dz);
+  if (site.buildingHit?.(origin, ray.clone().normalize(), ray.length())) return false;
+  if (site.b.giant) return true;
+  for (let i = 1; i < steps; i++) {
+    const f = i / steps,
+      x = origin.x + dx * f,
+      z = origin.z + dz * f;
+    const y = origin.y + ray.y * f + 1.15 * sin(PI * f);
+    const base = site.H(x, z);
+    if (y < base || (y < base + 8 && site.clearance(x, z) > max(1, y - base))) return false;
+  }
+  return true;
+}
+
+// Find the whole formation before anyone leaves the ship. A sunflower
+// spiral fills the view ahead first. Each footprint class keeps a cursor,
+// so an obstruction is tested at most once per class as the group grows.
+export function releaseGroup(site, records) {
+  const placements = [];
+  const error = releaseError(site);
+  if (error) return { placements, error };
+  const { anchor, hdg = 0 } = site.local;
+  const origin = anchor.clone();
+  origin.y -= 0.18;
+  const used = new Set(),
+    reserved = [],
+    cursors = new Map();
+  const spread = 2.399963229728653;
+  // Reserve some walking space between passengers. A denser second pass
+  // finds room on platforms or small islands without overlapping bodies.
+  function find(r, extra) {
+    const key = r + extra * 10;
+    let i = cursors.get(key) ?? 0;
+    for (; i < 1240; i++) {
+      const a = hdg + i * spread;
+      const s = Math.sqrt(i) * 1.18;
+      const x = anchor.x - 10.6 * sin(hdg) + s * sin(a),
+        z = anchor.z - 10.6 * cos(hdg) + s * cos(a);
+      const distance = hypot(x - anchor.x, z - anchor.z);
+      if (distance < 4.8 + r || distance > 31) continue;
+      if (
+        reserved.some((slot) => (x - slot.x) ** 2 + (z - slot.z) ** 2 < (r + slot.r + extra) ** 2)
+      )
+        continue;
+      if (!foothold(site, x, z, r) || occupied(site, x, z, r)) continue;
+      const point = new T.Vector3(x, ground(site, x, z), z);
+      if (!clearArc(site, origin, point)) continue;
+      // A valid landing needs at least one safe first step.
+      if (!ring.some(([dx, dz]) => foothold(site, x + dx * 0.73, z + dz * 0.73, r))) continue;
+      cursors.set(key, i + 1);
+      reserved.push({ x, z, r });
+      return point;
+    }
+    cursors.set(key, i);
+  }
+  for (const record of records) {
+    if (!record || record.place || used.has(record.id)) continue;
+    used.add(record.id);
+    const r = walkingRadius(record.label);
+    const point = find(r, 1.72) ?? find(r, 0.31);
+    if (point) placements.push({ record, point });
+  }
+  if (placements.length) return { placements };
+  return {
+    placements,
+    error: site.b.giant
+      ? 'Move towards the centre of a platform'
+      : 'Move over clear, level ground to release',
+  };
+}
+
 export function releaseSite(site, record) {
   const local = site.local;
-  if (!local || local.settling) return { error: 'Wait for touchdown to release' };
-  if (local.active && (local.height ?? local.altitude) > 35)
-    return { error: 'Descend below 35 m to release' };
+  const error = releaseError(site);
+  if (error) return { error };
   const { x, z } = local.anchor;
   const r = walkingRadius(record.label);
   // Search in view first, then to the sides. Avoid transporting through walls.
@@ -154,74 +256,157 @@ function response(site, native, airborne, day) {
   return c;
 }
 
-function removeMesh(mesh) {
-  if (!mesh) return;
-  mesh.removeFromParent();
-  mesh.geometry.dispose();
-  mesh.material.dispose();
+// Each world changes both the gesture and the underlying gait. People use
+// oxygen on every foreign body, including explorers who were found there.
+const gestures = {
+  earth: ['scan', 'Looking for familiar landmarks'],
+  moon: ['balance', 'Balancing through low-gravity bounds'],
+  mercury: ['shield', 'Shielding eyes from the Sun'],
+  venus: ['inspect', 'Checking the heat gauge'],
+  mars: ['inspect', 'Examining the red dust'],
+  jupiter: ['brace', 'Taking heavy steps against gravity'],
+  saturn: ['balance', 'Balancing on the swaying platform'],
+  uranus: ['shiver', 'Shivering in the cold haze'],
+  neptune: ['brace', 'Leaning against the crosswind'],
+  proximab: ['scan', 'Watching the red horizon'],
+  trappiste: ['balance', 'Testing the ice underfoot'],
+};
+function personResponse(site, day) {
+  const id = site.b.id;
+  const c = response(site, false, false, day);
+  let [gesture, action] = gestures[id] ?? gestures.earth;
+  if (id === 'earth' && site.weather) {
+    gesture = site.snow ? 'shiver' : 'shield';
+    action = site.snow ? 'Huddling against the snow' : 'Shielding eyes from the rain';
+  } else if (id === 'earth' && day < 0.28) action = 'Finding a path in the dark';
+  else if (id === 'mercury' && day < 0.25) {
+    gesture = 'shiver';
+    action = 'Shivering on the night side';
+  } else if (id === 'mars' && site.weather) {
+    gesture = 'shield';
+    action = 'Shielding eyes from blowing dust';
+  } else if (id === 'jupiter' && site.weather) {
+    gesture = 'brace';
+    action = 'Bracing for thunder';
+  }
+  return { ...c, gesture, action };
 }
 
-// A field with a thin grazing rim. It is independent of the rig to keep the
-// tractor's lifted proxy free of transient atmosphere and transport effects.
-function lifeSupport(site, animal) {
-  const material = new T.ShaderMaterial({
-    depthWrite: false,
-    transparent: true,
-    blending: T.AdditiveBlending,
-    uniforms: { clock: { value: 0 }, strength: { value: 0 } },
+// Every group of up to 64 travellers shares one draw for the transport
+// ribbons and one for the atmosphere rims. The effects live outside the
+// captured rig so the tractor never clones them.
+const pools = new WeakMap();
+function effect(scene, name, make) {
+  if (!pools.has(scene)) pools.set(scene, new Set());
+  const pool = pools.get(scene);
+  let batch;
+  for (const b of pool)
+    if (b.mesh.name === name && b.free.length) {
+      batch = b;
+      break;
+    }
+  if (!batch) {
+    const { shape, vertexShader, fragmentShader } = make();
+    const geometry = new T.InstancedBufferGeometry().copy(shape);
+    shape.dispose();
+    const attr = () =>
+      new T.InstancedBufferAttribute(new Float32Array(64 * 4), 4).setUsage(T.DynamicDrawUsage);
+    const start = attr(),
+      end = attr();
+    geometry.setAttribute('startData', start);
+    geometry.setAttribute('endData', end);
+    geometry.instanceCount = 0;
+    const material = new T.ShaderMaterial({
+      depthWrite: false,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      side: name === 'Return transport' ? T.DoubleSide : T.FrontSide,
+      forceSinglePass: true,
+      uniforms: { clock: { value: 0 } },
+      vertexShader: 'attribute vec4 startData,endData;\n' + vertexShader,
+      fragmentShader,
+    });
+    const mesh = new T.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = name === 'Return transport' ? 4 : 3;
+    scene.add(mesh);
+    batch = { mesh, start, end, free: Array.from({ length: 64 }, (_, i) => 63 - i) };
+    pool.add(batch);
+  }
+  const { mesh, start, end, free } = batch;
+  const slot = free.pop();
+  mesh.geometry.instanceCount = max(mesh.geometry.instanceCount, slot + 1);
+  function hide() {
+    end.setW(slot, 0);
+    end.needsUpdate = true;
+  }
+  return {
+    hide,
+    set(t, x, y, z, w, a, b, c, d) {
+      mesh.material.uniforms.clock.value = t;
+      start.setXYZW(slot, x, y, z, w);
+      end.setXYZW(slot, a, b, c, d);
+      start.needsUpdate = end.needsUpdate = true;
+    },
+    dispose() {
+      hide();
+      free.push(slot);
+      if (free.length === 64) {
+        pool.delete(batch);
+        mesh.removeFromParent();
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    },
+  };
+}
+
+function atmosphereShape() {
+  return {
+    shape: new T.SphereGeometry(1, 28, 18),
     vertexShader: `
       varying vec3 vNormalView, vPosition;
-      varying float level;
+      varying float level, strength;
       void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        vNormalView=normalMatrix*normal;
+        strength=endData.w;
+        if(strength<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        float a=startData.w;
+        mat3 rotation=mat3(cos(a),0.,-sin(a),0.,1.,0.,sin(a),0.,cos(a));
+        vec3 xyz=startData.xyz+rotation*(position*endData.xyz);
+        vec4 p=viewMatrix*vec4(xyz,1.);
+        vNormalView=mat3(viewMatrix)*rotation*(normal/endData.xyz);
         vPosition=-p.xyz;
         level=position.y;
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader: `
       varying vec3 vNormalView,vPosition;
-      varying float level;
-      uniform float clock,strength;
+      varying float level,strength;
+      uniform float clock;
       void main(){
         float f=1.-max(0.,dot(normalize(vNormalView),normalize(vPosition)));
         float fringe=pow(f,3.3);
         float pulse=.5+.5*cos(5.*level-1.8*clock);
         vec3 hue=mix(vec3(.12,.73,.94),vec3(.6,1.,.81),pulse);
-        float alpha=.008+(.37+.2*pulse)*fringe+.025*pow(pulse,24.);
+        float alpha=.004+(.33+.2*pulse)*fringe+.018*pow(pulse,24.);
         gl_FragColor=vec4(hue,alpha*strength);
       }`,
-  });
-  const shell = new T.Mesh(new T.SphereGeometry(1, 44, 30), material);
-  const { height, radius, airborne } = animal;
-  const h = height * 0.61 + 0.18;
-  shell.name = 'Portable atmosphere';
-  shell.scale.set(max(radius * (airborne ? 1.18 : 0.77), h * 0.82), h, radius * 1.12 + 0.22);
-  shell.renderOrder = 3;
-  site.env.add(shell);
-  return shell;
+  };
 }
 
-// The flare follows a curved ribbon from the actual ship to the landing site.
-function transit(site, point, radius) {
-  const geo = new T.CylinderGeometry(1, 1, 1, 44, 28, true);
-  const material = new T.ShaderMaterial({
-    depthWrite: false,
-    transparent: true,
-    blending: T.AdditiveBlending,
-    side: T.DoubleSide,
-    forceSinglePass: true,
-    uniforms: {
-      source: { value: new T.Vector3() },
-      target: { value: point },
-      radius: { value: radius },
-      progress: { value: 0 },
-    },
+// The flare follows a curved ribbon from the actual ship to each landing site.
+function transportShape() {
+  return {
+    shape: new T.CylinderGeometry(1, 1, 1, 26, 16, true),
     vertexShader: `
-      uniform vec3 source,target;
-      uniform float radius;
       varying vec2 q;
+      varying float progress;
       void main(){
+        progress=endData.w;
+        if(progress<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        vec3 source=startData.xyz,target=endData.xyz;
+        float radius=startData.w;
         float k=1.-uv.y;
         vec3 axis=normalize(target-source);
         vec3 side=normalize(cross(axis,vec3(0.,1.,.0001)));
@@ -229,37 +414,35 @@ function transit(site, point, radius) {
         vec3 p=mix(source,target,k);
         p.y+=1.15*sin(3.14159265*k);
         vec3 ring=side*position.x+crossAxis*position.z;
-        p+=ring*mix(.06,radius,k);
+        p+=ring*mix(.045,radius,k);
         q=vec2(uv.x,k);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
       varying vec2 q;
-      uniform float progress;
+      varying float progress;
       void main(){
         float beat=pow(.5+.5*cos(27.*q.y-39.*progress),17.);
         float rays=pow(.5+.5*cos(6.2831853*(13.*q.x+q.y-progress)),16.);
         float flash=smoothstep(0.,.11,progress)*(1.-smoothstep(.61,1.,progress));
-        float alpha=(.036+.16*beat+.16*rays+.15*beat*rays)*flash;
+        float alpha=(.021+.14*beat+.14*rays+.13*beat*rays)*flash*smoothstep(.01,.24,q.y);
         gl_FragColor=vec4(.35+.55*beat,.96,1.,alpha);
       }`,
-  });
-  const beam = new T.Mesh(geo, material);
-  beam.name = 'Return transport';
-  beam.frustumCulled = false;
-  beam.renderOrder = 4;
-  site.env.add(beam);
-  return beam;
+  };
 }
 
-export function reintroduction(site, record, position, animateArrival = true) {
-  const animal = passenger(record.label, record.seed);
+export function reintroduction(site, record, position, animateArrival = true, delay = 0) {
+  const person = !!record.person;
+  const animal = person ? personRig(record) : passenger(record.label, record.seed);
   const { root, height, airborne, radius } = animal;
   const area = walkingRadius(record.label);
   const centre = position.clone(),
     p = root.position;
-  const native = record.origin === site.b.id;
-  const shell = native ? null : lifeSupport(site, animal);
+  const native = person ? site.b.id === 'earth' : record.origin === site.b.id;
+  const shell = native ? null : effect(site.env, 'Portable atmosphere', atmosphereShape);
+  const shellY = height * 0.61 + 0.18;
+  const shellX = max(radius * (airborne ? 1.18 : 0.77), shellY * 0.82);
+  const shellZ = radius * 1.12 + 0.22;
   const hover = airborne ? (animal.hoverHeight ?? height * 0.58 + 1.25) : 0;
   const source = site.local.anchor.clone();
   source.y -= 0.18;
@@ -269,7 +452,12 @@ export function reintroduction(site, record, position, animateArrival = true) {
   const baseScale = root.scale.clone();
   const seed = ((Number(record.seed) || 1) % 997) * 0.017;
   const initial = atan2(source.x - centre.x, source.z - centre.z) + 0.95;
-  let transport = animateArrival ? transit(site, target, clamp(radius * 0.9, 0.65, 2.7)) : null;
+  let transport = animateArrival ? effect(site.env, 'Return transport', transportShape) : null;
+  const beamRadius = clamp(radius * 0.8, 0.63, 2.1);
+  let wait = animateArrival ? max(0, delay) : 0;
+  const responseAt = person
+    ? (day) => personResponse(site, day)
+    : (day) => response(site, native, airborne, day);
   let age = animateArrival ? -time : 3;
   let yaw = initial,
     pace = 0,
@@ -278,7 +466,9 @@ export function reintroduction(site, record, position, animateArrival = true) {
     step = seed,
     hop = 0,
     alert = 0.65;
-  let reaction = animateArrival ? 'Transporting' : response(site, native, airborne, 1).action;
+  let reaction = animateArrival ? 'Transporting' : responseAt(1).action;
+  let gesture = '',
+    bound = 0;
   let disposed = false;
   root.userData.releaseCentre = { x: centre.x, z: centre.z, radius: area };
   root.userData.inTransit = animateArrival;
@@ -287,10 +477,10 @@ export function reintroduction(site, record, position, animateArrival = true) {
   p.y += hover;
   const motion = { speed: 0, alert, effort: 0, day: 1 };
   const floor = (x, z) => ground(site, x, z);
-  const calmPeriod = 1.55;
+  const calmPeriod = person ? 0.68 + 0.51 * abs(cos(seed)) : 1.55;
   function stride(dt, day) {
     age += dt;
-    const c = response(site, native, airborne, day);
+    const c = responseAt(day);
     const craft = site.craft?.position ?? site.local.anchor;
     const shot = site.scare?.age < 0.85 && p.distanceTo(site.scare.point) < 24;
     const low = site.local.active && p.distanceTo(craft) < 7.6 && age > 1.8;
@@ -319,7 +509,11 @@ export function reintroduction(site, record, position, animateArrival = true) {
     if (stop > 0.5) desired = yaw + sin(age * 3) * 0.47;
     if (panic > 0 && distance < 8.5) desired = away;
     if (distance > 9) desired = heading;
-    const f = airborne ? 2.28 : clamp(radius * 0.46 + 0.52, 0.68, 1.9);
+    const f = person
+      ? 1.27 + 0.11 * sin(seed)
+      : airborne
+        ? 2.28
+        : clamp(radius * 0.46 + 0.52, 0.68, 1.9);
     let speed = f * c.pace * (0.9 + 0.15 * sin(age * 2 + seed)) * (1 - watch);
     if (panic > 0) speed = max(speed, f * 2.22 * alarm);
     // Sweep the body ahead of the feet and try both sides of an obstruction.
@@ -348,6 +542,21 @@ export function reintroduction(site, record, position, animateArrival = true) {
     step += dt * (0.88 + pace * 0.57);
     const jump = abs(sin(step * 2.2));
     hop = airborne ? 0 : (c.hop || 0) * jump * (2 - jump) * smoothstep(pace, 0.24, 0.75);
+    if (person) {
+      // The foot releases from and returns to a contact phase. On the Moon
+      // the longer arc lasts roughly 1.3 seconds, on Mars about 0.6.
+      const lunar = site.b.id === 'moon';
+      bound += dt * (lunar ? 0.62 : 1.22);
+      const u = max(0, ((bound % 1) - 0.22) / 0.78);
+      hop =
+        (lunar ? 0.33 : site.b.id === 'mars' || site.b.id === 'mercury' ? 0.18 : 0) *
+        4 *
+        u *
+        (1 - u) *
+        smoothstep(pace, 0.15, 0.68);
+      const watching = cos(age * 1.38 + seed) > 0.79 && age > 2.8;
+      gesture = panic > 0 ? 'run' : watching ? 'scan' : c.gesture;
+    }
     const lift = airborne
       ? 0.28 * sin(step * 1.7) + 0.38 * wind * sin(step * 3) + alarm * 0.78
       : hop;
@@ -364,19 +573,30 @@ export function reintroduction(site, record, position, animateArrival = true) {
     reaction =
       panic > 0
         ? 'Fleeing a disturbance'
-        : age < calmPeriod && !native
-          ? 'Surveying the terrain'
-          : c.action;
+        : person
+          ? gesture === 'scan' && c.gesture !== 'scan'
+            ? 'Checking the surroundings'
+            : c.action
+          : age < calmPeriod && !native
+            ? 'Surveying the terrain'
+            : c.action;
   }
   function update(dt, t, day = 1) {
     if (disposed) return;
     if (root.userData.captured) root.visible = false;
-    if (root.userData.capturing || !root.visible) {
-      if (shell) shell.visible = false;
-      if (transport) transport.visible = false;
+    if (root.userData.capturing || (!root.visible && !wait)) {
+      shell?.hide();
+      transport?.hide();
       return;
     }
     let left = clamp(dt, 0, 0.5);
+    if (wait > 0) {
+      const held = min(wait, left);
+      left -= held;
+      wait -= held;
+      root.visible = wait === 0;
+      if (wait) return;
+    }
     if (transport) {
       const used = min(left, -age);
       left -= used;
@@ -387,15 +607,13 @@ export function reintroduction(site, record, position, animateArrival = true) {
       const f = smoothstep(a, 0.03, 0.97);
       const s = max(0.002, smoothstep(a, 0.18, 0.87));
       root.scale.copy(baseScale).multiplyScalar(s);
-      const u = transport.material.uniforms;
-      u.source.value.copy(source);
-      u.progress.value = a;
+      transport.set(t, source.x, source.y, source.z, beamRadius, target.x, target.y, target.z, a);
       p.lerpVectors(source, target, f);
       p.y += 1.15 * sin(f * PI) - (airborne ? 0 : height * 0.48 * s);
       root.rotation.y = initial - 0.86 * (1 - f);
       if (age >= -1e-7) {
         age = 0;
-        removeMesh(transport);
+        transport.dispose();
         transport = null;
         root.userData.inTransit = false;
         root.scale.copy(baseScale);
@@ -415,15 +633,24 @@ export function reintroduction(site, record, position, animateArrival = true) {
     motion.effort = clamp(pace * 0.42, 0, 1);
     motion.day = day;
     motion.H = airborne || transport || hop > 0.002 ? undefined : floor;
+    if (person) {
+      motion.gesture = gesture;
+      motion.ground = motion.H;
+    }
     animal.animate(dt, t, motion);
     if (shell) {
-      shell.visible = true;
-      shell.position.copy(p);
-      shell.position.y += airborne ? 0 : height * 0.47;
-      shell.rotation.y = root.rotation.y;
-      const u = shell.material.uniforms;
-      u.clock.value = t;
-      u.strength.value = (transport ? smoothstep(age, -0.66, 0) : 1) * (0.72 + 0.28 * alert);
+      const energy = (transport ? smoothstep(age, -0.66, 0) : 1) * (0.72 + 0.28 * alert);
+      shell.set(
+        t,
+        p.x,
+        p.y + (airborne ? 0 : height * 0.47),
+        p.z,
+        root.rotation.y,
+        shellX,
+        shellY,
+        shellZ,
+        energy,
+      );
     }
   }
   update(0, 0, 1);
@@ -436,13 +663,16 @@ export function reintroduction(site, record, position, animateArrival = true) {
     get reaction() {
       return reaction;
     },
+    get gesture() {
+      return gesture;
+    },
     protected: !native,
     dispose() {
       if (disposed) return;
       disposed = true;
       root.removeFromParent();
-      removeMesh(shell);
-      removeMesh(transport);
+      shell?.dispose();
+      transport?.dispose();
       animal.dispose();
     },
   };
