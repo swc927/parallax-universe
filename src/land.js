@@ -1,3 +1,6 @@
+import { craterField } from './craters.js';
+import { waterImpacts } from './splash.js';
+import { blastField } from './blast.js';
 import { atmosphere } from './atmosphere.js';
 import { groundTracks } from './tracks.js';
 import { proximityResponse } from './response.js';
@@ -119,7 +122,7 @@ function keepSurfaceDetail(scene) {
     };
   });
 }
-function surface(b, H, env, rand, city, remember, region, tracks) {
+function surface(b, H, env, rand, city, remember, region, tracks, craters) {
   const earth = b.i === 0;
   const name = earth && (!region || region.trees) ? 'meadow' : 'scree';
   const mat = new T.MeshStandardMaterial({
@@ -159,6 +162,7 @@ function surface(b, H, env, rand, city, remember, region, tracks) {
       );
   };
   tracks?.install(mat);
+  craters?.install(mat);
   const move = horizon(env, b, H, mat, city, region);
   // Keep the original seed sequence for the lakeshore plants and rocks.
   for (let i = 0; i < 273 * 273 * (earth ? 2 : 1); i++) rand();
@@ -649,7 +653,9 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   const earth = b.i === 0,
     empty = b.weather === 'Vacuum',
     rand = random(region?.seed ?? 37 + b.i),
-    H = region ? regionTerrain(b, region) : landscape(b, heightMap(b), city);
+    baseH = region ? regionTerrain(b, region) : landscape(b, heightMap(b), city);
+  const craters = craterField(b, region, city, baseH);
+  const H = craters?.H ?? baseH;
   const env = new T.Scene(),
     sky = skyDome(b),
     amb = new T.HemisphereLight(0xd1dfff, 0x8e776e, 1),
@@ -673,7 +679,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     ? stations(env)
     : openWater
       ? () => {}
-      : surface(b, H, env, rand, city, remember, region, tracks);
+      : surface(b, H, env, rand, city, remember, region, tracks, craters);
   move(0, 0);
   let water, normals, foliage;
   const bank = b.giant ? billows(env, b, rand, region) : null;
@@ -753,7 +759,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     env.add(water);
   }
   const wash = downwash(env, b, region, city, water);
-  const regions = b.giant || openWater ? null : countryside(env, b, H, era, foliage, region);
+  const regions = b.giant || openWater ? null : countryside(env, b, baseH, era, foliage, region);
   regions?.update(0, 0, 1);
   const experience = city
     ? china(env, H, random(975), era)
@@ -765,6 +771,8 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
       ? { wildlife: new T.Group(), fly: () => {} }
       : fauna(earth, b.giant, env, H, rand);
   const air = atmosphere(env, b, region, water);
+  const splashes = water ? waterImpacts(env, water) : null;
+  const blasts = blastField(env, b);
   // A pair of lights illuminates the real landing surface below the emitters.
   const spill = [-1, 1].map(() => new T.PointLight(0xffffff, 2.45, 4.3, 2));
   env.add(...spill);
@@ -803,10 +811,33 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
       move(x, z);
       regions?.update(x, z, 1);
     },
-    clearance(x, z) {
-      let high = regions?.clearance(x, z) || 0;
+    buildingHit(origin, ray, limit) {
+      const centre = experience?.buildingHit?.(origin, ray, limit);
+      const range = centre ? centre.point.distanceTo(origin) : limit;
+      const remote = regions?.buildingHit?.(origin, ray, range);
+      if (remote) remote.district = true;
+      return remote || centre || null;
+    },
+    // Called at pulse arrival. The same site owns the altered terrain,
+    // structural clearance and lingering effects after the cannon cools.
+    impact(hit) {
+      if (hit.kind === 'water') {
+        splashes?.impact(hit);
+      } else if (hit.kind === 'building') {
+        const source = hit.district ? regions : experience;
+        const structure = source?.damage?.(hit);
+        if (!structure) return false;
+        blasts.explode(hit, structure);
+      } else if (hit.kind === 'ground' || hit.kind === 'sand') {
+        if (!craters?.impact(hit)) return false;
+        blasts.eject(hit);
+      } else return false;
+      return true;
+    },
+    clearance(x, z, ignoreBuildings = false) {
+      let high = regions?.clearance(x, z, ignoreBuildings) || 0;
       if (abs(x) > 180 || abs(z) > 180) return high;
-      high = Math.max(high, experience?.clearance(x, z) || 0);
+      high = Math.max(high, experience?.clearance(x, z, ignoreBuildings) || 0);
       const near = bins.get(Math.floor(x / 8) * 1024 + Math.floor(z / 8));
       if (near)
         for (const [a, c, r, h] of near)
@@ -970,6 +1001,9 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     experience?.update(dt, t, day, state);
     wash?.update(dt, state, day, spill[0].color);
     tracks?.update(dt, state);
+    craters?.update(dt);
+    splashes?.update(dt, state, day);
+    blasts.update(dt, state, day, cam);
     if (water) {
       water.position.x = cam.position.x;
       water.position.z = cam.position.z;
@@ -983,12 +1017,16 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     bank?.update(t, day, stormy, pulse, cam);
     fly(t);
     response.update(dt, state);
+    regions?.collapseStep?.(dt);
   };
   state.dispose = () => {
     env.remove(state.craft);
     experience?.dispose?.();
     wash?.dispose();
     tracks?.dispose();
+    craters?.dispose();
+    splashes?.dispose();
+    blasts.dispose();
     response.dispose();
     key.shadow.dispose();
     localMap.dispose();
@@ -1009,6 +1047,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     water?.material.uniforms.mirrorSampler.value?.renderTarget?.dispose();
   };
   tracks?.installPaving(env);
+  craters?.installScene(env);
   keepSurfaceDetail(env);
   const response = proximityResponse(env);
   env.add(ship);

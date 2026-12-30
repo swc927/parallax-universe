@@ -3,17 +3,21 @@ import { Vector3, Ray, Sphere } from 'three';
 const v = (x, y, z) => new Vector3(x, y, z);
 const at = (origin, ray, t) => origin.clone().addScaledVector(ray, t);
 
-export function floorAt(site, x, z) {
+export function floorAt(site, x, z, ignoreBuildings = false) {
   if (site.b.giant) return site.local.padDistance(x, z) <= 26.4 ? 0 : -Infinity;
   const h = site.H(x, z);
-  const roof = site.clearance(x, z);
+  const roof = site.clearance(x, z, ignoreBuildings);
   return Math.max(h + roof, site.b.i === 0 ? -1.15 : -Infinity);
 }
 
 // Trace the sight line in local metres, then refine the first intersection
 // with solid terrain, local obstacles, a station deck or the sea surface.
 export function surfaceHit(site, origin, ray, limit = 210) {
-  const heightAt = (t) => floorAt(site, origin.x + t * ray.x, origin.z + t * ray.z);
+  // Select the actual facade first, then trace only the intervening
+  // terrain. A tall roof clearance would otherwise swallow the whole ray.
+  const building = site.buildingHit?.(origin, ray, limit);
+  if (building) limit = Math.min(limit, building.point.distanceTo(origin));
+  const heightAt = (t) => floorAt(site, origin.x + t * ray.x, origin.z + t * ray.z, true);
   let low = 0;
   for (let t = 0.26; low < limit; t += Math.min(1.2, 0.24 + t * 0.007)) {
     let high = Math.min(limit, t);
@@ -28,7 +32,7 @@ export function surfaceHit(site, origin, ray, limit = 210) {
       const wet = site.isWater(x, z) && point.y <= -1.13;
       const kind = wet
         ? 'water'
-        : site.b.giant || site.clearance(x, z) > 0.25
+        : site.b.giant || site.clearance(x, z, true) > 0.25
           ? 'rock'
           : /dune|sand|desert|rust/i.test(site.regionName || site.b.site) || site.b.i === 4
             ? 'sand'
@@ -48,7 +52,7 @@ export function surfaceHit(site, origin, ray, limit = 210) {
     }
     low = high;
   }
-  return null;
+  return building || null;
 }
 
 // Orbits use a compressed render scale. Project distant impacts back along

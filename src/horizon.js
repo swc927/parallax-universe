@@ -148,6 +148,23 @@ function level(env, b, H, mat, k, city, region) {
   let oldX = Infinity,
     oldZ = Infinity,
     last = -1;
+  // Invalidate only samples touched by an impact, including on the
+  // perimeter of a parent level. This also refreshes a stationary camera.
+  let dirty = false;
+  H.onCrater?.((x, z, r) => {
+    if (abs(x - oldX * step) > r + radius * step || abs(z - oldZ * step) > r + radius * step)
+      return;
+    const left = max(oldX - radius, Math.ceil((x - r) / step)),
+      right = min(oldX + radius, floor((x + r) / step));
+    const bottom = max(oldZ - radius, Math.ceil((z - r) / step)),
+      top = min(oldZ + radius, floor((z + r) / step));
+    for (let j = bottom; j <= top; j++)
+      for (let i = left; i <= right; i++) {
+        const row = ((j % span) + span) % span;
+        cache[4 * (row * span + (((i % span) + span) % span))] = NaN;
+        dirty = true;
+      }
+  });
   function update(x, z) {
     const i = floor(x / step),
       j = floor(z / step);
@@ -159,7 +176,8 @@ function level(env, b, H, mat, k, city, region) {
       ix.needsUpdate = true;
       last = which;
     }
-    if (cx === oldX && cz === oldZ) return;
+    if (cx === oldX && cz === oldZ && !dirty) return;
+    dirty = false;
     for (let iz = 0, q = 0; iz < width; iz++) {
       const gz = cz + iz - radius,
         sz = (((gz % span) + span) % span) * span;
@@ -168,7 +186,7 @@ function level(env, b, H, mat, k, city, region) {
           worldX = gx * step,
           worldZ = gz * step;
         const index = 4 * (sz + (((gx % span) + span) % span));
-        if (abs(gz - oldZ) > radius || abs(gx - oldX) > radius) {
+        if (abs(gz - oldZ) > radius || abs(gx - oldX) > radius || Number.isNaN(cache[index])) {
           const y = H(worldX, worldZ);
           const flicker = hash(floor(worldX * 2), floor(worldZ * 2));
           let f = 0.65 + 0.72 * noise(worldX * 0.12, worldZ * 0.12) + 0.23 * flicker;

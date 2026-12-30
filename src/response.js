@@ -51,23 +51,39 @@ function instances(mesh, kind) {
     hanging = kind === 'swing',
     crown = kind === 'crown';
   const bend = { pine: 0.094, shrub: 0.28, crown: 0.094, swing: -0.55 }[kind];
-  let version = -1;
+  // Regional meshes can be refilled at any time. Anchor each new batch to
+  // its original height so a reloaded tile never doubles the displacement.
+  const anchorY = new Float32Array(attr.count);
+  let version = -1,
+    revision = 0;
   attr.setUsage(T.DynamicDrawUsage);
   return (dt, t, state) => {
     const refill = attr.version !== version;
     if (refill) {
       rest.set(a.subarray(0, mesh.count * 16));
+      for (let j = 0; j < mesh.count; j++) anchorY[j] = a[16 * j + 13];
       moving.clear();
       attr.clearUpdateRanges();
       version = attr.version;
     }
     const p = state.local?.active && state.craft.position;
-    if (!p && !moving.size) return;
+    const H = state.H;
+    const settle = !hanging && H?.revision && (refill || H.revision !== revision);
+    if (settle) revision = H.revision;
+    if (!settle && !p && !moving.size) return;
     let first = Infinity,
       last = -1;
     for (let i = 0; i < mesh.count * 16; i += 16) {
       const x = rest[i + 12],
         z = rest[i + 14];
+      if (settle) {
+        const y = anchorY[i >> 4] + H.shift(x, z);
+        if (Math.abs(y - rest[i + 13]) > 1e-5) {
+          rest[i + 13] = a[i + 13] = y;
+          first = min(i, first);
+          last = i + 16;
+        }
+      }
       if ((!p || abs(x - p.x) > 20 || abs(z - p.z) > 20) && !moving.has(i)) continue;
       const y = rest[i + 13],
         h = abs(rest[i + 5]);

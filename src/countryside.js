@@ -1,3 +1,4 @@
+import { demolition } from './collapse.js';
 import * as T from 'three';
 import { hash, noise, riverZ } from './horizon.js';
 import { random, texture } from './space.js';
@@ -51,6 +52,7 @@ export function countryside(env, b, H, era, pine, region) {
     city = !region && earth && era !== 'lake' && era !== 'jehol',
     modern = era === 'modern',
     broadleaf = region?.broadleaf;
+  const structures = city ? demolition(env, modern) : null;
   const stone = new T.IcosahedronGeometry(1, 0);
   const p = stone.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -314,6 +316,7 @@ export function countryside(env, b, H, era, pine, region) {
               place('road', pad, px, -0.032, z + (side * len) / 2, modern ? 4 : 2.5, 0.146, len);
             }
           }
+          const firstPiece = pieces.length;
           if (modern) {
             const floors = 1 + floor(rd() ** 1.55 * (hypot(px, pz) < 192 ? 1.5 : 5));
             const tint = [0xf7feff, 0x8abcd9, 0xc9d8e2, 0xffe8cf][floor(rd() * 4)];
@@ -418,6 +421,10 @@ export function countryside(env, b, H, era, pine, region) {
             }
             keep(px, pz, w * 0.5 + 1.4, d * 0.5 + 1.4, 5.93 + (floors - 1) * 4.55);
           }
+          const block = blocks.at(-1);
+          const owner = structures.create(px, h, pz, 2 * block.w, 2 * block.d, block.h);
+          block.owner = owner;
+          for (let i = firstPiece; i < pieces.length; i++) pieces[i].owner = owner;
         }
     }
     const rocky =
@@ -510,6 +517,7 @@ export function countryside(env, b, H, era, pine, region) {
         if (!tiles.has(id)) tiles.set(id, { ix: i, iz: j, ...create(i, j) });
       }
     bins.clear();
+    structures?.rebind();
     for (const group of groups.values()) group.count = 0;
     for (const t of tiles.values()) {
       const distance = hypot(t.ix - a, t.iz - d);
@@ -541,7 +549,9 @@ export function countryside(env, b, H, era, pine, region) {
         dummy.scale.set(p.w, p.h, p.d);
         dummy.updateMatrix();
         group.setMatrixAt(group.count, dummy.matrix);
-        group.setColorAt(group.count++, c.setHex(p.color));
+        group.setColorAt(group.count, c.setHex(p.color));
+        if (p.owner) structures.bind(p.owner, group, group.count);
+        group.count++;
       }
       for (const block of t.blocks) {
         const { x, z, w, d } = block;
@@ -561,14 +571,22 @@ export function countryside(env, b, H, era, pine, region) {
   }
   return {
     update,
-    clearance(x, z) {
+    buildingHit: structures?.buildingHit,
+    damage: structures?.damage,
+    collapseStep: structures?.update,
+    clearance(x, z, ignoreBuildings = false) {
       let high = 0;
       const nearby = bins.get(idx(floor(x / 8), floor(z / 8)));
       if (nearby)
-        for (const p of nearby) if (abs(x - p.x) < p.w && abs(z - p.z) < p.d) high = max(high, p.h);
+        for (const p of nearby) {
+          if (p.owner && ignoreBuildings) continue;
+          if (abs(x - p.x) < p.w && abs(z - p.z) < p.d)
+            high = max(high, p.owner ? Math.min(p.h, p.owner.remaining) : p.h);
+        }
       return high;
     },
     dispose() {
+      structures?.dispose();
       foliageMap?.dispose();
       for (const mat of Object.values(materials))
         if (![...groups.values()].some((m) => m.material === mat)) mat.dispose();

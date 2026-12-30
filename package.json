@@ -1,12 +1,12 @@
 {
   "name": "parallax-universe",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node check.mjs && node verify-drive.mjs && node verify-orbits.mjs && node verify-local.mjs && node verify-transfers.mjs && node verify-globe.mjs && node verify-contact.mjs && node verify-crowd.mjs && node verify-downwash.mjs && node verify-light.mjs && node verify-targets.mjs && node verify-response.mjs && node verify-wake.mjs && node verify-tracks.mjs && node verify-atmosphere.mjs",
-    "test": "npm run check && npm run build && node verify.mjs && node verify-craft.mjs && node verify-motion.mjs && node verify-cockpit.mjs && node verify-worlds.mjs && node verify-journey.mjs && node verify-explorer.mjs && node verify-entry.mjs && node verify-systems.mjs && node verify-weather.mjs"
+    "check": "node check.mjs && node verify-drive.mjs && node verify-orbits.mjs && node verify-local.mjs && node verify-transfers.mjs && node verify-globe.mjs && node verify-contact.mjs && node verify-crowd.mjs && node verify-downwash.mjs && node verify-light.mjs && node verify-targets.mjs && node verify-response.mjs && node verify-wake.mjs && node verify-tracks.mjs && node verify-atmosphere.mjs && node verify-collapse.mjs && node verify-blast.mjs && node verify-craters.mjs && node verify-splash.mjs",
+    "test": "npm run check && npm run build && node verify.mjs && node verify-craft.mjs && node verify-motion.mjs && node verify-cockpit.mjs && node verify-worlds.mjs && node verify-journey.mjs && node verify-explorer.mjs && node verify-entry.mjs && node verify-systems.mjs && node verify-weather.mjs && node verify-impacts.mjs"
   },
   "dependencies": {
     "three": "0.181.2"

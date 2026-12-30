@@ -2,6 +2,7 @@
 // Dates refer to the era represented, not the founding dates of the buildings.
 // See CREDITS.md for the museum models, paintings and architectural references.
 import * as T from 'three';
+import { demolition } from './collapse.js';
 import { Gust } from './response.js';
 import { pedestrians as makeCrowd } from './crowd.js';
 import { finishes } from './city-materials.js';
@@ -188,6 +189,10 @@ export function china(env, H, rand, id) {
     tmp = new T.Object3D(),
     up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3();
+  const buildings = demolition(env, modern);
+  // The same instanced batch can contain many unrelated structures.
+  // Attach an owner while generating each architectural assembly.
+  let owner = null;
   let carrier = null;
   // Pivot grouped pieces about their original attachment, never the centre
   // of the whole building. Only loose fittings use this extra dynamic batch.
@@ -230,7 +235,7 @@ export function china(env, H, rand, id) {
     if (rotation?.isQuaternion) tmp.quaternion.copy(rotation);
     else tmp.rotation.set(...(rotation || [0, 0, 0]));
     tmp.updateMatrix();
-    const rec = { matrix: tmp.matrix.clone(), color: new T.Color(c), carrier };
+    const rec = { matrix: tmp.matrix.clone(), color: new T.Color(c), carrier, owner };
     rows.get(code).records.push(rec);
     return rec;
   }
@@ -246,7 +251,7 @@ export function china(env, H, rand, id) {
     return piece(shape, m, c, (x + p) / 2, (y + q) / 2, (z + s) / 2, r, len, r, rot);
   }
   function solid(x, z, w, d, h) {
-    blocks.push({ x, z, rx: w / 2, rz: d / 2, h });
+    blocks.push({ x, z, rx: w / 2, rz: d / 2, h, owner });
   }
   function pavement(x, z, w, d, y = 0) {
     const nx = Math.ceil(w / 8),
@@ -374,6 +379,9 @@ export function china(env, H, rand, id) {
       shrink = 0.94,
     } = opt;
     const top = base + levels * rise + 1.1;
+    const parent = owner;
+    const foundation = opt.supported ? base : 0;
+    owner ??= buildings.create(x, foundation, z, w + 1.26, d + 1.26, top - foundation);
     solid(x, z, w + 1.26, d + 1.26, top);
     if (base > 0 && !opt.supported)
       box(lightStone, x, base / 2, z, w + 0.32, base, d + 0.32, 'brick');
@@ -571,6 +579,7 @@ export function china(env, H, rand, id) {
       }
       roof(x, roofY, z, a + 1.48, b + 1.45, roofH, tile, focus);
     }
+    owner = parent;
   }
   for (const z of [-16, -56])
     for (let j = -11; j <= 11; j++) {
@@ -629,6 +638,7 @@ export function china(env, H, rand, id) {
   }
   if (era === 1) {
     // Tapered square brick storeys with recessed arched openings.
+    owner = buildings.create(0, 0, -72, 14, 14, 31.055);
     let top = 0;
     for (let j = 0; j < 7; j++) {
       const w = 13 - j * 1.24,
@@ -656,6 +666,7 @@ export function china(env, H, rand, id) {
     }
     piece('cone', 'metal', gold, 0, top + 1.6, -72, 1, 3.2, 1);
     solid(0, -72, 14, 14, top + 3.3);
+    owner = null;
     for (const s of [-1, 1]) hall(s * 13, -66, 10, 7, 1, { base: 1, focus: true });
   }
   function bridge(x1, x2, y, stone) {
@@ -746,6 +757,7 @@ export function china(env, H, rand, id) {
     for (const side of [-1, 1]) hall(side * 12, -68, 8, 8, 2, { focus: true });
   }
   if (era === 3) {
+    owner = buildings.create(0, 0, -65, 79, 11, 15.4);
     box(0x993022, 0, 3.08, -65, 79, 6.16, 6, 'brick');
     solid(0, -65, 79, 6, 6.16);
     for (let j = -7; j <= 7; j++) box(0xdeac53, j * 5.3, 6.1, -65, 5.36, 0.32, 6.8);
@@ -764,6 +776,7 @@ export function china(env, H, rand, id) {
     });
     for (const s of [-1, 1])
       hall(31 * s, -65, 9, 7, 1, { focus: true, base: 6.29, supported: true, tile: 0xe5a630 });
+    owner = null;
     hall(0, -86, 29, 16, 2, { tile: 0xe3a33c, base: 5 });
     for (const s of [-1, 1]) {
       const x = s * 5.73;
@@ -828,6 +841,7 @@ export function china(env, H, rand, id) {
       const setback = style === 3 && h > 19;
       const podium = Math.min(4.3, h * 0.3);
       const wing = setback ? Math.floor((h * 0.62) / 3.25) * 3.25 : h;
+      owner = buildings.create(x, 0, z, w + 0.9, d + 0.9, h + (h > 32 ? 4.4 : 2.5));
       solid(x, z, w + 0.9, d + 0.9, h + 2.5);
       function mass(y0, y1, a, b) {
         const y = (y0 + y1) / 2,
@@ -928,6 +942,7 @@ export function china(env, H, rand, id) {
         ell(0xed351a, x + a * 0.227, h + 4.3, z, 0.117, 0.17, 0.117, 'lamp');
         solid(x + a * 0.227, z, 0.32, 0.32, h + 4.4);
       }
+      owner = null;
     }
     for (let i = -6; i <= 6; i++) {
       const x = i * 16,
@@ -942,6 +957,7 @@ export function china(env, H, rand, id) {
     // A twisting glass landmark with distinct stacked floor plates. Alternating
     // mechanical floors trace the rotation even above the roofline.
     function spiral(x, z, h) {
+      owner = buildings.create(x, 0, z, 20, 20, h + 1);
       solid(x, z, 20, 20, h + 1);
       for (let i = 0; i < 28; i++) {
         const v = i / 28,
@@ -968,10 +984,12 @@ export function china(env, H, rand, id) {
             beam(alu, point(i), point(i + 1), 0.2, 'metal');
           }
       }
+      owner = null;
     }
     spiral(23, -96, 69);
     // Two stepped piers carry a trapezoidal opening beneath the crown.
     function crown(x, z) {
+      owner = buildings.create(x, 0, z, 15, 14, 61);
       solid(x, z, 15, 14, 61);
       for (let i = 0; i < 8; i++) {
         const w = 14.8 - 0.58 * i,
@@ -1000,6 +1018,7 @@ export function china(env, H, rand, id) {
       }
       box(0xaacada, x, 59.4, z, 10.7, 2.24, 11, 'glass');
       box(0xc7e8ff, x, 60.58, z, 10.9, 0.11, 11.2, 'ice');
+      owner = null;
     }
     crown(-24, -99);
     tower(-38, -89, 10, 24, 12, true);
@@ -1008,6 +1027,7 @@ export function china(env, H, rand, id) {
     // double bands of rose glazing follow the low-angle Shanghai reference.
     const x = -1,
       z = -87;
+    owner = buildings.create(x, 0, z, 15, 15, 46.25);
     for (let j = 0; j < 3; j++) {
       const a = (j * PI * 2) / 3 + 0.32;
       const px = x + 1.45 * sin(a),
@@ -1079,6 +1099,7 @@ export function china(env, H, rand, id) {
       cylinder(j % 2 ? 0xb64e47 : 0xe0e3e7, x, 38.6 + j, z, 0.33 - j * 0.032, 1, 'metal');
     ell(0xff4921, x, 46.11, z, 0.26, 0.26, 0.26, 'lamp');
     solid(x, z, 15, 15, 46.25);
+    owner = null;
     // Continuous stone forecourt and stepped park substitute for bare grass
     // along the opposite bank. The centre remains a clear landing corridor.
     pavement(0, -74, 25, 24);
@@ -1086,6 +1107,7 @@ export function china(env, H, rand, id) {
       // Faceted glass pavilions at the promenade edges.
       const pavilionX = side * 18,
         pavilionZ = 6;
+      owner = buildings.create(pavilionX, 0, pavilionZ, 14, 13, 7.68);
       solid(pavilionX, pavilionZ, 14, 13, 7.68);
       piece('drum', 'glass', 0xb1d2d7, pavilionX, 2.07, pavilionZ, 13, 4.13, 12);
       piece('drum', 'metal', alu, pavilionX, 4.17, pavilionZ, 13.17, 0.24, 12.17);
@@ -1111,6 +1133,7 @@ export function china(env, H, rand, id) {
       }
       box(alu, pavilionX - side * 6.56, 3.14, pavilionZ, 3, 0.14, 5.5, 'metal');
       box(0xa4c5d8, pavilionX - side * 7.78, 3.025, pavilionZ, 0.058, 0.09, 5.16, 'ice');
+      owner = null;
       // Low planted strips and recessed light channels break up the hardscape.
       for (let k = 0; k < 6; k++) {
         const px = side * (11 + k * 2.5);
@@ -1188,6 +1211,7 @@ export function china(env, H, rand, id) {
     carrier = null;
   }
   function stall(x, z, fabric, tag) {
+    owner = buildings.create(x, 0, z, 3.58, 2.16, 2.97);
     for (const dx of [-1, 1])
       for (const dz of [-1, 1]) cylinder(wood, x + dx * 1.39, 1.25, z + dz * 0.72, 0.093, 2.5);
     box(wood, x, 0.7, z, 3, 0.85, 1.54, 'wood');
@@ -1227,6 +1251,7 @@ export function china(env, H, rand, id) {
         );
     }
     solid(x, z, 3.58, 2.16, 2.97);
+    owner = null;
   }
   if (era <= 3) {
     for (const s of [-1, 1]) {
@@ -1528,6 +1553,7 @@ export function china(env, H, rand, id) {
     records.forEach((r, i) => {
       mesh.setMatrixAt(i, r.matrix);
       mesh.setColorAt(i, r.color);
+      if (r.owner) buildings.bind(r.owner, mesh, i);
       if (r.carrier) changing.push({ ...r, i });
     });
     if (changing.length) {
@@ -1546,7 +1572,8 @@ export function china(env, H, rand, id) {
     for (const { mesh, changing } of dynamic) {
       let first = mesh.count,
         last = -1;
-      for (const { i, matrix, carrier } of changing) {
+      for (const { i, matrix, carrier, owner } of changing) {
+        if (owner?.broken) continue;
         if (carrier.gust && !carrier.dirty) continue;
         mesh.setMatrixAt(i, pose.multiplyMatrices(carrier.matrix, matrix));
         first = min(first, i);
@@ -1557,6 +1584,7 @@ export function china(env, H, rand, id) {
       mesh.instanceMatrix.addUpdateRange(first * 16, (last + 1 - first) * 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
+    buildings.update(dt);
     const night = 1 - day;
     for (const pool of pools) pool.intensity = night * (modern ? 7 : 5.2);
     materials.lamp.emissiveIntensity = 0.051 + 1.74 * night;
@@ -1571,10 +1599,16 @@ export function china(env, H, rand, id) {
   update(0, 0, 1);
   return {
     update,
-    clearance(x, z) {
+    buildingHit: buildings.buildingHit,
+    damage: buildings.damage,
+    clearance(x, z, ignoreBuildings = false) {
       let height = -Infinity;
-      for (const q of blocks)
-        if (abs(x - q.x) <= q.rx && abs(z - q.z) <= q.rz) height = max(height, q.h);
+      for (const q of blocks) {
+        if (abs(x - q.x) > q.rx || abs(z - q.z) > q.rz) continue;
+        if (q.owner && (ignoreBuildings || !q.owner.remaining)) continue;
+        const top = q.owner?.broken ? min(q.h, q.owner.y + q.owner.remaining) : q.h;
+        height = max(height, top);
+      }
       for (const { node, length, height: h } of fleet) {
         if (abs(x - node.position.x) < length / 2 + 0.15 && abs(z - node.position.z) < 1.1)
           height = max(height, node.position.y + h);
@@ -1582,6 +1616,7 @@ export function china(env, H, rand, id) {
       return max(0, height - max(-1.15, H(x, z)));
     },
     dispose() {
+      buildings.dispose();
       for (const tex of textures) tex.dispose();
       for (const mesh of meshes) mesh.dispose();
     },

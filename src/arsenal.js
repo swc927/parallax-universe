@@ -9,13 +9,68 @@ const sight =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M2 12h4m12 0h4M12 2v4m0 12v4"/></svg>';
 const laser =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 17l11-11 4 4L7 21H3zm10-3 6-6m-3-3 3 3 2-5zM3 11l4-4m6 14 4-4"/></svg>';
+// Shape short bursts of filtered noise for the impact and its tail.
+// Reuse one mono buffer across rapid shots and disconnect every voice.
+const noiseBuffers = new WeakMap();
+const tails = new Set();
+export function silenceImpacts() {
+  for (const src of tails) src.stop();
+  tails.clear();
+}
+function impactSound(ctx, kind) {
+  let noise = noiseBuffers.get(ctx);
+  if (!noise) {
+    noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 2.5), ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1;
+    noiseBuffers.set(ctx, noise);
+  }
+  function layer(delay, duration, attack, from, to, strength, band = false) {
+    const src = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      env = ctx.createGain();
+    const t = ctx.currentTime + delay;
+    src.buffer = noise;
+    filter.type = band ? 'bandpass' : 'lowpass';
+    filter.Q.value = band ? 1.12 : 0.75;
+    filter.frequency.setValueAtTime(from, t);
+    filter.frequency.exponentialRampToValueAtTime(to, t + duration);
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(strength, t + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    src.connect(filter).connect(env).connect(ctx.destination);
+    tails.add(src);
+    src.onended = () => {
+      tails.delete(src);
+      src.disconnect();
+      filter.disconnect();
+      env.disconnect();
+    };
+    src.start(t, Math.random() * 0.23, duration);
+  }
+  if (kind === 'building') {
+    layer(0, 1.6, 0.012, 680, 54, 0.62);
+    layer(0, 0.38, 0.005, 4400, 570, 0.16, true);
+    layer(0.39, 2.15, 0.43, 440, 99, 0.41);
+    for (let i = 0; i < 5; i++)
+      layer(0.42 + i * 0.18, 0.24, 0.016, 1300 + Math.random() * 1100, 370, 0.072, true);
+  } else if (kind === 'water') {
+    layer(0, 0.75, 0.025, 620, 88, 0.34);
+    layer(0.036, 1.27, 0.19, 1370, 5800, 0.102, true);
+  } else {
+    layer(0, 0.61, 0.017, 720, 75, 0.35);
+    layer(0.044, 0.48, 0.016, 2730, 430, 0.066, true);
+  }
+}
+
 // Use the same opt-in cabin audio as the propulsion system.
 export function plasmaSound(ctx, kind) {
+  if (['building', 'water', 'ground', 'sand'].includes(kind)) impactSound(ctx, kind);
   const osc = ctx.createOscillator(),
     amp = ctx.createGain();
   const now = ctx.currentTime,
     fire = kind === 'fire',
-    burst = kind === 'kill';
+    burst = kind === 'kill' || kind === 'building';
   const end = now + (fire ? 0.18 : burst ? 0.48 : 0.14);
   osc.type = fire ? 'triangle' : 'sine';
   osc.frequency.setValueAtTime(fire ? 1140 : burst ? 150 : 370, now);
@@ -89,6 +144,7 @@ export function arsenal(hud, reduced, audio, message, onLaunch) {
     cancel();
     recall();
     pending.length = 0;
+    delete layer.dataset.impact;
     effect.clear();
     cooldown = 0;
     lastShot = mark = -10;
@@ -357,6 +413,11 @@ export function arsenal(hud, reduced, audio, message, onLaunch) {
             message('3 / 3 destroyed · Press 0 to launch again');
           }
         }
+      }
+      const changed = !q.enemy && site?.impact(q);
+      if (changed) {
+        mark = clock;
+        layer.dataset.impact = q.kind;
       }
       effect.hit(scene, q.point, q.normal, q.kind, q.tint, reduced);
       audio(q.kind);

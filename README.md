@@ -6,7 +6,16 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Follow the wake · 1.9.0
+## Pulse impacts · 1.10.0
+
+1. At Earth, press **U**, choose **Tang**, then press **B** to lift off. The tall pagoda is straight ahead across the river. **Right-click** the building to aim at a specific spot. A direct hit starts the collapse. Try a high-rise in **Modern China** to see a taller structure fall.
+2. Choose **Lakeshore** and press **B**. Shoot exposed soil to excavate a crater. Aim at the same spot again to widen the rim. Watch the glowing cracks cool and approach the crater to see the changed ground level.
+3. Fire at the lake to see a crown of spray, a plume and waves crossing the ship’s wake. Turn on **Sound** to hear the different impacts.
+4. In either view, hold **Enter** or **Fire** to shoot straight ahead. On a touch screen, drag the view to aim first. Press **C** to switch between cockpit and exterior flight. Recall practice drones with **0** for a clear shot.
+
+The cannon reaches 210 m in local flight. Buildings and market stalls can collapse in the six inhabited Earth eras. Boats, bridges, landscapes seen from orbit and giant-planet decks keep their shape. Structural damage and the last 32 craters stay in the current scene. Reload the scene or change era to reset it.
+
+## Follow the wake
 
 1. At Earth, press **L** for the lakeshore, then **B** to lift off. Hold **W** for a few seconds to reach the water. Tap **Space** to hover. Drag down to look at the expanding spray and ripples under your ship.
 2. Fly low over dry ground, turn and look back. The engines leave a temporary mark that follows the ground. Try **2–6 m** above a sandy area, then climb with **E** to see the trail from above. **Q** lowers the ship and holding it near level ground can land you.
@@ -23,7 +32,7 @@ The effects are visual simulations. A wake can last about seven seconds. Ground 
 4. **Fire a pulse.** In free flight or seated in the craft, hold **Enter** or **Fire**. Hold the right mouse button and move the pointer to shoot at a specific spot. The cabin sound switch also controls the pulse effects. **Space** still brakes.
 5. **Launch targets.** Select **Drones** or press **0** for three moving drones. The mint brackets mark the current assisted target. Tap a bracket to hit a specific drone or hold **Fire** to keep shooting. Each drone takes three hits. Press **0** or **Esc** to end the round. All six spacecraft have cannons.
 
-Shots can break up the target drones. Water, sand, rock and distant planetary hits have visual effects. The scenery stays intact. Assisted travel, surface transitions and the map are separate from local combat. The practice drones do not fire back.
+Drone practice is optional. The cannon works during free flight and from the pilot seat. Assisted travel, surface transitions and the map pause firing. The practice drones do not fire back.
 
 ## Close approaches
 
