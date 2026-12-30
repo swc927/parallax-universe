@@ -52,8 +52,12 @@ try {
       assert.equal(await p.locator('body.landed').count(), 1);
       await shot(b.id + '-land');
       if (b.i > 0) {
-        await click('[data-a=life]');
-        assert.match(await p.locator('[data-a=life]').innerText(), /on$/);
+        const life = p.locator('[data-a=life]');
+        assert.match(await life.innerText(), /on$/i, 'Imagined life starts enabled');
+        await life.click();
+        assert.match(await life.innerText(), /off$/i);
+        await life.click();
+        assert.match(await life.innerText(), /on$/i);
       }
       assert.equal(await p.locator('[data-a=weather]').count(), Number(b.weather !== 'Vacuum'));
       if (b.weather !== 'Vacuum') await click('[data-a=weather]');

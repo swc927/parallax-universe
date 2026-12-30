@@ -10,7 +10,7 @@ const code = (
   })
 ).outputFiles[0].text;
 const packed = {};
-let css = ['ui', 'overview', 'beam', 'globe', 'arsenal']
+let css = ['ui', 'overview', 'beam', 'globe', 'arsenal', 'planetfall']
   .map((name) => read('src/' + name + '.css', 'utf8'))
   .join('\n');
 for (let file of readdirSync('assets')) {

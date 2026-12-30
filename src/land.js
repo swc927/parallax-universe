@@ -1,3 +1,5 @@
+import { alienLife } from './aliens.js';
+import { tractorField } from './tractor.js';
 import { craterField } from './craters.js';
 import { waterImpacts } from './splash.js';
 import { blastField } from './blast.js';
@@ -545,41 +547,14 @@ function stations(env) {
     deck.boundingSphere = markers.boundingSphere = null;
   };
 }
-function fauna(earth, giant, env, H, rand) {
+function birds(env) {
   const wildlife = new T.Group();
   env.add(wildlife);
   const flock = [];
-  if (!earth && !giant) {
-    for (let i = 0; i < 54; i++) {
-      const x = (rand() - 0.5) * 64,
-        z = (rand() - 0.5) * 64,
-        y = H(x, z),
-        s = 0.25 + rand() * 1.38;
-      if (hypot(x, z) < 6) continue;
-      let stalk = new T.Mesh(
-        new T.CylinderGeometry(0.045, 0.145, 1, 7),
-        new T.MeshStandardMaterial({ color: 0x306273 }),
-      );
-      stalk.position.set(x, y + s * 0.44, z);
-      stalk.scale.y = s;
-      wildlife.add(stalk);
-      const bud = new T.Mesh(
-        new T.SphereGeometry(0.29, 15, 9),
-        new T.MeshStandardMaterial({ emissive: 0x14dccc, color: 0x16598c }),
-      );
-      bud.position.set(x, y + s, z);
-      bud.scale.set(s, s * 0.62, s);
-      wildlife.add(bud);
-      const aura = flare('#42ffe1', s * 2, s * 2);
-      aura.position.copy(bud.position);
-      wildlife.add(aura);
-    }
-  }
   for (let i = 0; i < 13; i++) {
     const group = new T.Group(),
-      mat = earth
-        ? new T.MeshLambertMaterial({ color: 0x28323c, side: T.DoubleSide })
-        : new T.MeshBasicMaterial({ color: 0xa8ffee, side: T.DoubleSide });
+      mat = new T.MeshLambertMaterial({ color: 0x28323c, side: T.DoubleSide });
+    group.userData.collectible = { label: 'Lake bird', radius: 0.72, offset: 0 };
     const core = new T.Mesh(new T.SphereGeometry(0.1, 12, 8), mat);
     core.scale.set(1, 0.75, 2.6);
     group.add(core);
@@ -614,21 +589,16 @@ function fauna(earth, giant, env, H, rand) {
       wing.computeVertexNormals();
       group.add(new T.Mesh(wing, mat));
     }
-    if (!earth) group.add(flare('#54f7ff', 2, 2));
     wildlife.add(group);
     flock.push(group);
   }
-  wildlife.visible = earth;
   return {
     wildlife,
     fly(t) {
       flock.forEach((g, i) => {
+        if (g.userData.captured || g.userData.capturing) return;
         const a = t * 0.14 + i * 0.29;
-        g.position.set(
-          20 * cos(a) + i - 6,
-          (earth ? 13 : 4) + 3 * sin(a * 2.3) + i * 0.5,
-          16 * sin(a) - 12,
-        );
+        g.position.set(20 * cos(a) + i - 6, 13 + 3 * sin(a * 2.3) + i * 0.5, 16 * sin(a) - 12);
         g.rotation.y = -a;
         g.children[1].rotation.z = 0.46 * sin(t * 5 + i);
         g.children[2].rotation.z = -g.children[1].rotation.z;
@@ -766,10 +736,11 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     : early
       ? cretaceous(env, H, random(830))
       : null;
-  const { wildlife, fly } =
-    early || region
+  const { wildlife, fly, species } = !earth
+    ? alienLife(env, b, H, rand)
+    : early || region
       ? { wildlife: new T.Group(), fly: () => {} }
-      : fauna(earth, b.giant, env, H, rand);
+      : birds(env);
   const air = atmosphere(env, b, region, water);
   const splashes = water ? waterImpacts(env, water) : null;
   const blasts = blastField(env, b);
@@ -802,7 +773,45 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     elapsed = 0;
   let previous = -1,
     weatherAt = null;
+  const subjects = [];
+  env.traverse((o) => {
+    if (o.userData.collectible) subjects.push(o);
+  });
   const state = {
+    species,
+    scare: null,
+    // Coarse body volumes are used for the sight line only. Shots startle
+    // wildlife and stop here without digging up the ground behind it.
+    creatureHit(origin, ray, limit) {
+      const trace = new T.Ray(origin, ray),
+        sphere = new T.Sphere(),
+        point = V();
+      let hit = null;
+      for (const actor of subjects) {
+        if (actor.userData.captured || actor.userData.capturing) continue;
+        let visible = true;
+        for (let p = actor; p; p = p.parent)
+          if (!p.visible) {
+            visible = false;
+            break;
+          }
+        if (!visible) continue;
+        const body = actor.userData.collectible;
+        actor.getWorldPosition(sphere.center);
+        sphere.center.y += body.offset ?? 0;
+        sphere.radius = body.radius ?? 0.8;
+        if (!trace.intersectSphere(sphere, point)) continue;
+        const d = origin.distanceTo(point);
+        if (d >= limit) continue;
+        limit = d;
+        hit = {
+          kind: 'creature',
+          point: point.clone(),
+          normal: point.clone().sub(sphere.center).normalize(),
+        };
+      }
+      return hit;
+    },
     city,
     era,
     regionName: region?.name,
@@ -821,6 +830,8 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     // Called at pulse arrival. The same site owns the altered terrain,
     // structural clearance and lingering effects after the cannon cools.
     impact(hit) {
+      state.scare = { point: hit.point.clone(), age: 0 };
+      if (hit.kind === 'creature') return true;
       if (hit.kind === 'water') {
         splashes?.impact(hit);
       } else if (hit.kind === 'building') {
@@ -1015,11 +1026,13 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     }
     air(dt, state, cam, day);
     bank?.update(t, day, stormy, pulse, cam);
-    fly(t);
+    fly(t, dt, day, state);
+    if (state.scare && (state.scare.age += dt) > 4) state.scare = null;
     response.update(dt, state);
     regions?.collapseStep?.(dt);
   };
   state.dispose = () => {
+    state.tractor.dispose();
     env.remove(state.craft);
     experience?.dispose?.();
     wash?.dispose();
@@ -1050,6 +1063,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   craters?.installScene(env);
   keepSurfaceDetail(env);
   const response = proximityResponse(env);
+  state.tractor = tractorField(env);
   env.add(ship);
   return state;
 }

@@ -153,7 +153,8 @@ try {
   await frames(2, 1130);
   await frames();
   await press('l');
-  await frames(2, 1150);
+  await press('Space');
+  await frames(1, 80);
   await frames();
   await press('n');
   await press('t');

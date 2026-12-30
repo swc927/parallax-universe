@@ -5,7 +5,7 @@
 // https://www.journals.uchicago.edu/doi/full/10.1086/702641 (Yixian flora)
 // Colours, posture, movement and the grouping here are illustrative.
 import * as T from 'three';
-import { Gust } from './response.js';
+import { runner, nearbyLight, flyer } from './startle.js';
 const { sin, cos, abs, PI, hypot, max, min } = Math;
 const V = (...a) => new T.Vector3(...a);
 const C = (c) => new T.Color(c);
@@ -181,10 +181,11 @@ function eyes(b, x, y, z, r) {
   }
 }
 
-function predator(env, H, rand, skin, plain) {
+function predator(env, H, rand, skin, plain, safe) {
   const root = group(env, -0.38, H(-0.38, -6.55), -6.55);
   root.name = 'Yutyrannus huali';
   root.rotation.y = -0.19;
+  const drive = runner(root, H, safe, true, 0);
   const chest = group(root, 0, 2.18);
   const coat = C(0x986343),
     dark = C(0x403730),
@@ -445,15 +446,6 @@ function predator(env, H, rand, skin, plain) {
     const x = s * 0.42,
       z = s * 0.414;
     const foot = group(root, x, 0, z);
-    const world = V(x, 0, z)
-      .applyAxisAngle(V(0, 1, 0), root.rotation.y)
-      .add(root.position);
-    foot.position.y = H(world.x, world.z) - root.position.y - 0.024;
-    const toe = V(x + 0.6, 0, z)
-      .applyAxisAngle(V(0, 1, 0), root.rotation.y)
-      .add(root.position);
-    const slope = (H(toe.x, toe.z) - H(world.x, world.z)) / 0.6;
-    foot.rotation.z = Math.atan(slope);
     const k = batch();
     k.tube(
       [
@@ -521,9 +513,27 @@ function predator(env, H, rand, skin, plain) {
     femur.mesh(thigh, skin);
     shin.mesh(calf, skin);
     legs.push((dy) => {
+      // Re-sample both foot and toe on the new heading before solving
+      // hip, knee and heel. Ground contact moves backward in body space.
+      const yaw = root.rotation.y,
+        c = cos(yaw),
+        sn = sin(yaw);
+      const phase = (drive.phase + (s === 1 ? 0 : 0.5)) % 1;
+      const moving = min(1, drive.speed * 1.8);
+      const stroke = phase < 0.51 ? 1 - (2 * phase) / 0.51 : -cos((PI * (phase - 0.51)) / 0.49);
+      const step = x * (1 - moving) + stroke * 0.85 * moving;
+      const lift =
+        phase > 0.51
+          ? sin((PI * (phase - 0.51)) / 0.49) * (0.22 + 0.24 * drive.effort) * moving
+          : 0;
+      const px = root.position.x + c * step + sn * z,
+        pz = root.position.z - sn * step + c * z;
+      const ground = H(px, pz);
+      foot.position.set(step, ground - root.position.y + lift - 0.024, z);
+      foot.rotation.z = Math.atan((H(px + c * 0.6, pz - sn * 0.6) - ground) / 0.6) - 0.19 * lift;
       const hipY = 2.19 + dy,
         heelY = foot.position.y + 0.827 * cos(foot.rotation.z) - 0.262 * sin(foot.rotation.z),
-        heelX = x - 0.262 * cos(foot.rotation.z) - 0.827 * sin(foot.rotation.z);
+        heelX = step - 0.262 * cos(foot.rotation.z) - 0.827 * sin(foot.rotation.z);
       const d = hypot(hipY - heelY, heelX),
         bend = Math.sqrt(max(0.015, 1.02 ** 2 - d * d * 0.25));
       const kneeX = heelX * 0.5 + (bend * (hipY - heelY)) / d,
@@ -536,19 +546,24 @@ function predator(env, H, rand, skin, plain) {
       calf.rotation.z = Math.atan2(heelX - kneeX, kneeY - heelY);
     });
   }
-  return (t) => {
-    const breath = 0.035 * sin(t * 2.03),
+  return (t, dt, state, light) => {
+    if (!drive.step(dt, t, state, light)) return;
+    const { effort, phase, alert, turn, stagger } = drive;
+    const breath =
+        0.035 * sin(t * 2.03) - effort * (0.108 + 0.087 * cos(phase * tau * 2)) - 0.24 * stagger,
       display = Math.pow(max(0, sin(t * 0.66 + 0.27)), 6);
     chest.position.y = 2.18 + breath;
     chest.scale.z = 1 + 0.022 * sin(t * 2.03);
+    chest.rotation.z = -0.088 * effort + 0.047 * alert - 0.094 * stagger;
+    chest.rotation.x = -0.09 * turn + 0.031 * effort * sin(phase * tau);
     for (const foot of legs) foot(breath);
-    neck.rotation.z = 0.088 * sin(t * 0.83) + 0.21 * display - 0.11;
+    neck.rotation.z = 0.088 * sin(t * 0.83) + 0.21 * display - 0.11 + 0.32 * alert - 0.28 * effort;
     neck.rotation.y = -0.14 + 0.197 * sin(t * 0.49);
-    head.rotation.y = -0.14 + 0.27 * cos(t * 0.89);
+    head.rotation.y = -0.14 + 0.27 * cos(t * 0.89) + 0.27 * turn;
     head.rotation.z = -0.17 + 0.106 * sin(t * 1.47) - neck.rotation.z * 0.46;
     head.rotation.x = 0.08 * sin(t * 0.61);
-    jaw.rotation.z = -0.072 - 0.397 * display - 0.032 * sin(t * 1.73);
-    tail.rotation.y = 0.155 * sin(t * 0.86);
+    jaw.rotation.z = -0.072 - 0.397 * display - 0.032 * sin(t * 1.73) - 0.23 * alert;
+    tail.rotation.y = 0.155 * sin(t * 0.86) - 0.29 * turn + 0.096 * effort * sin(phase * tau);
     tail.rotation.z = 0.058 * cos(t * 0.86);
   };
 }
@@ -714,41 +729,33 @@ function grazers(env, H, skin, safe) {
     });
     h.add(face.clone());
     g.add(torso.clone());
-    const moving = family.length >= 4;
-    const area = { x, z, r: 1.35 * s, h: 1.16 * s };
-    family.push({ h, g, limbs, x, z, yaw, s, moving, area });
-    safe.push(area);
+    family.push({ h, g, limbs, s, drive: runner(g, H, safe, false, family.length) });
   }
-  return (t) => {
-    family.forEach(({ h, g, limbs, x, z, yaw, s, moving, area }, i) => {
+  return (t, dt, state, light) => {
+    family.forEach(({ h, g, limbs, s, drive }, i) => {
+      if (!drive.step(dt, t, state, light)) return;
+      const { effort, alert, area, turn, stagger } = drive;
       const u = t * (0.72 + i * 0.046) + i * 3.44;
-      h.rotation.z = -0.33 + 0.46 * cos(u * 1.4) - 0.27 * cos(u * 2.7);
-      h.rotation.y = 0.34 * cos(1.3 * u);
-      // Two grazing pairs keep their feet planted. The other animals
-      // follow continuous paths and alternate swing and stance legs.
-      const r = moving ? (i === 4 ? 1.3 : 1.9) : 0;
-      const a = t * 0.31 + yaw;
-      g.position.x = x + r * sin(a);
-      g.position.z = z + r * cos(a);
-      if (moving) g.rotation.y = a;
-      area.x = g.position.x;
-      area.z = g.position.z;
+      const browse = -0.33 + 0.46 * cos(u * 1.4) - 0.27 * cos(u * 2.7);
+      h.rotation.z = browse * (1 - alert) + 0.23 * alert - 0.24 * stagger;
+      h.rotation.y = 0.34 * cos(1.3 * u) * (1 - alert) + turn * 0.31;
       const angle = g.rotation.y;
-      const stride = (r * a) / (s * 0.119);
-      const ground = H(area.x, area.z);
-      g.position.y = ground - 0.014;
-      g.rotation.z = 0.023 * sin(u * 2);
+      const stride = drive.phase * tau;
+      g.rotation.z = 0.023 * sin(u * 2) + 0.058 * effort * cos(stride * 2) - 0.11 * stagger;
+      g.rotation.x = -turn * 0.12;
+      g.position.y += 0.043 * effort * sin(stride * 2) - 0.074 * stagger;
+      const moving = min(1, drive.speed * 2.3);
       limbs.forEach((l, k) => {
         const phase = stride + k * PI;
-        l.rotation.z = moving ? -0.19 * sin(phase) : 0.021 * sin(u + k);
+        l.rotation.z = -0.49 * moving * sin(phase) + 0.021 * (1 - moving) * sin(u + k);
         const advance = sin(l.rotation.z) * 0.612 * s,
           side = l.position.z * s;
         const floor = H(
           area.x + advance * cos(angle) + side * sin(angle),
           area.z - advance * sin(angle) + side * cos(angle),
         );
-        const rise = moving ? 0.055 * max(0, -cos(phase)) : 0;
-        l.position.y = 0.612 * cos(l.rotation.z) + (floor - ground) / s + rise;
+        const rise = moving * (0.082 + 0.056 * effort) * max(0, -cos(phase));
+        l.position.y = 0.612 * cos(l.rotation.z) + (floor - g.position.y - 0.014) / s + rise;
       });
     });
   };
@@ -857,27 +864,12 @@ function birds(env, H, plain) {
       o.add(w);
       return w;
     });
-    flock.push({ o, wings, evade: new Gust() });
+    flock.push({ wings, flight: flyer(o, i, H) });
   }
-  return (t, dt, state) => {
-    flock.forEach(({ o, wings, evade }, i) => {
-      const a = t * (0.34 + i * 0.013) + i * 2.405;
-      const r = 8 + i * 1.19,
-        x = r * sin(a),
-        z = -9 + (5 + 0.71 * i) * cos(a);
-      const height = 4.85 + i * 0.64 + 0.76 * sin(a * 2 + 0.8) + 0.113 * cos(16 * t + i);
-      evade.step(dt, t, state, x, height, z, 3.85);
-      const lift = hypot(evade.x, evade.z);
-      const px = x + evade.x * 3,
-        pz = z + evade.z * 3;
-      o.position.set(px, max(height + 2.6 * lift, H(px, pz) + 1.8), pz);
-      o.rotation.set(
-        0.16 * sin(a) + 0.36 * evade.z,
-        Math.atan2((5 + 0.71 * i) * sin(a), r * cos(a)),
-        0.12 * cos(a * 2),
-        'YXZ',
-      );
-      const flap = 0.69 * sin(16 * t + i) * clamp(1.25 + 1.52 * sin(1.7 * t + 0.7 * i) + 2 * lift);
+  return (t, dt, state, light) => {
+    flock.forEach(({ wings, flight }) => {
+      const flap = flight(dt, t, state, light);
+      if (flap === undefined) return;
       wings[0].rotation.x = 0.092 + flap;
       wings[1].rotation.x = -0.092 - flap;
     });
@@ -1108,17 +1100,27 @@ function forest(env, H, rand, safe) {
 export function cretaceous(env, H, rand) {
   const skin = hideMaterial(rand),
     plain = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.64, side: T.DoubleSide });
-  const step = [predator(env, H, rand, skin, plain)];
   const safe = [];
+  const step = [predator(env, H, rand, skin, plain, safe)];
   step.push(grazers(env, H, skin, safe), birds(env, H, plain));
   understory(env, H, rand);
   forest(env, H, rand, safe);
   function update(dt, t, day, state) {
-    for (const animate of step) animate(t, dt, state);
+    const light = nearbyLight(env);
+    for (const animate of step) animate(t, dt, state, light);
   }
   function clearance(x, z) {
-    let h = abs(x + 0.59) < 5.36 && abs(z + 6.55) < 2.17 ? 4.45 : 0;
-    for (const o of safe) if ((x - o.x) ** 2 + (z - o.z) ** 2 < o.r * o.r) h = max(h, o.h);
+    let h = 0;
+    for (const o of safe) {
+      if (o.root?.userData.captured || o.root?.userData.capturing) continue;
+      const dx = x - o.x,
+        dz = z - o.z;
+      if (o === safe[0]) {
+        const a = o.root.rotation.y;
+        if (abs(dx * cos(a) - dz * sin(a)) < 5.3 && abs(dx * sin(a) + dz * cos(a)) < 1.52)
+          h = max(h, o.h);
+      } else if (dx * dx + dz * dz < o.r * o.r) h = max(h, o.h);
+    }
     return h;
   }
   update(0, 0);

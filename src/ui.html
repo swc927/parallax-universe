@@ -40,5 +40,12 @@
 <div id="notice" role="status"></div>
 <div id="modal" hidden><section class="panel glass" role="dialog" aria-modal="true" aria-labelledby="panelname" tabindex="-1"></section></div>
 <div id="jump" hidden><div><small id="travel"></small><h2></h2><div class="track"><div></div></div></div></div>
+<section id="descent" hidden aria-label="Landing progress">
+  <div><div class="leg"><strong id="arrival"></strong><span id="approach"></span></div>
+    <div class="path"><i id="descent-progress"></i></div>
+    <div class="readings"><span><b id="altitude"></b> m</span><span>↓ <b id="sink"></b> m/s</span></div>
+  </div>
+  <button id="skip-descent" aria-keyshortcuts="Space">Skip <kbd>Space</kbd></button>
+</section>
 <div id="loading"><div class="brand">PARALLAX</div><small>Preparing your flight</small></div>
 <script>/*APP*/</script></body></html><!--NOTICES-->

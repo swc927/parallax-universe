@@ -51,6 +51,7 @@ try {
         speed: read('#speed'),
         alt: read('#alt'),
         mode: document.body.className,
+        finished: document.querySelector('#jump').hidden,
         next: read('#route-name'),
         pad: read('#from-pad'),
         beam: document.querySelector('#beam').getAttribute('aria-pressed'),
@@ -115,9 +116,14 @@ try {
     await shot(name + '-contact');
     const descending = await until(has('landed'), 10, 120);
     assert.match(descending.mode, /flying/);
+    assert(!descending.finished, 'Contact should lead to an airborne approach');
     await frames(5, 120);
     await shot(name + '-entry');
-    const parked = await until((s) => !s.mode.includes('flying'), 43, 80);
+    const approach = await frames(12, 160);
+    assert.match(approach.mode, /flying/);
+    assert(!approach.finished, 'Descent cut short');
+    await shot(name + '-approach');
+    const parked = await until((s) => s.finished && !s.mode.includes('flying'), 36, 160);
     assert.doesNotMatch(parked.mode, /entering/);
     console.log('Landed', name, await read('#class'), await read('#coordinates'));
     await shot(name + '-landed');
@@ -158,7 +164,8 @@ try {
   await jump('earth');
   await press('u');
   await click('[data-era=song]');
-  await frames(2, 1160);
+  await press('Space');
+  await frames(1, 80);
   await frames(1, 160);
   await press('b');
   await page.keyboard.down('w');

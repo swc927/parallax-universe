@@ -142,7 +142,8 @@ try {
   } else await press('c');
   await press('u');
   await click('[data-era=song]');
-  await frames(2, 1150);
+  await press('Space');
+  await frames(1, 80);
   await frames();
   await shot('song');
   await press('n');
@@ -161,7 +162,8 @@ try {
   console.log('Local searchlight and cockpit');
   await press('u');
   await click('[data-era=modern]');
-  await frames(2, 1150);
+  await press('Space');
+  await frames(1, 80);
   await frames();
   await shot('modern');
   await press('n');

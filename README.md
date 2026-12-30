@@ -6,7 +6,16 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Pulse impacts · 1.10.0
+## Planetfall · 1.11.0
+
+1. **Descend from orbit.** Press **L** at any of the 11 landable worlds or fly into its visible disk. Watch the ground approach, the ship slow down and the landing gear extend. The readout shows metres above the landing point and vertical speed. **C** before entry gives a cockpit approach. **Skip** or **Space** completes the descent. A free approach over water or blocked terrain ends in a hover.
+2. **Visit the dinosaurs.** At Earth press **U → Early Cretaceous**. Use **B** to lift off. Approach the shore slowly to see Yutyrannus look up, turn and run. The grazers scatter and the early birds climb away. Give them space and they return.
+3. **Find other life.** Try **M → Mars → L** for Dune striders or **Jupiter** for Tempest rays. Each non-Earth landing has its own fictional species. Toggle **Imagined life** to hide or show them.
+4. **Click to attack.** In local flight with the beam off, click or tap the target. A drag steers the view. Right-click fires at the pointer even while the beam is on. Creatures are startled by impacts. Orbital planet clicks still navigate.
+5. **Bring something aboard.** Fly with **B**, climb with **E** and press **T**. Click a creature or loose stone below you or choose **Next**. The beam reaches 60 m and swivels up to 76° from straight down. Keep a clear line of sight. Wait for **In focus**, then choose **Absorb** or **Shift + T**. The target rises into the craft. Press **T** during the lift to cancel. Drag to leave the tracking camera.
+6. **Check the hold.** Press **J** for the cargo log. Counts persist when local storage is available. Leaving the local scene resets its population. Large scenery, people and structures stay in the world.
+
+## Pulse impacts
 
 1. At Earth, press **U**, choose **Tang**, then press **B** to lift off. The tall pagoda is straight ahead across the river. **Right-click** the building to aim at a specific spot. A direct hit starts the collapse. Try a high-rise in **Modern China** to see a taller structure fall.
 2. Choose **Lakeshore** and press **B**. Shoot exposed soil to excavate a crater. Aim at the same spot again to widen the rim. Watch the glowing cracks cool and approach the crater to see the changed ground level.
@@ -41,7 +50,7 @@ Drone practice is optional. The cannon works during free flight and from the pil
 3. Press **B** after touchdown to fly locally. Skim a lake or a sandy slope a few metres up and watch the wake follow your path. Use **E** to climb. Hold **Q** to settle on level ground, or press **B** to request a landing. Over water, press **G** to choose dry land on the globe.
 4. At Earth press **U**, choose **Northern Song**, press **B** and approach the quay with **W**. People who spot you look up, scatter and eventually return to walking. All six inhabited Chinese waterfront scenes support this behaviour.
 
-The eleven landable worlds use finer relief, cloud and lighting detail as you approach. The new close-up features are procedurally generated. Broad surface colours come from the existing maps. Contact uses a brief transition between the orbit and local scenes. The game accelerates descent and simulates the wind from the engines.
+The eleven landable worlds use finer relief, cloud and lighting detail as you approach. The new close-up features are procedurally generated. Broad surface colours come from the existing maps. A brief atmospheric or dust fade connects the orbital view to the local descent. The game accelerates descent and simulates the wind from the engines.
 
 ## Fly by pointing
 
@@ -75,7 +84,7 @@ npm run check
 npm run build
 ```
 
-Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 44 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discovered locations are stored locally when the browser permits.
+Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 44 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discoveries, cargo counts and light preferences are saved locally when the browser permits.
 
 ## Sit in the cockpit
 
@@ -113,6 +122,6 @@ The gunmetal finish uses a generated relief map, variable roughness and reflecte
 
 The initial solar positions and velocities come from Astronomy Engine at **2 January 2027, 12:00 UTC**. Approximate ellipses advance the planets and the Moon as you fly. Planet sizes and distances are in kilometres. Thirteen additional moons follow circular paths with illustrative phases. Their textures, the spacecraft and the exoplanet orbits are illustrative. Satellite models and ring particles are enlarged for visibility. The sky clock is independent of the landing-site clock and pauses during landing visits. Automatic orbit and interplanetary travel compress time for play. The suggested itinerary includes stars and deep-sky objects. Player speeds can exceed the speed of light. Stars, nebulae and galaxies are represented at selected locations. The atlas covers a curated part of the universe.
 
-Orbital views use adapted planetary maps. Each landing opens a local world with Earth-based scanned materials, generated terrain and new scenery as you travel. There is no fixed travel boundary. The outskirts are procedural with a finite viewing distance. Planet view wraps over the poles and around the entire sphere. Local flight uses a separate rolling landscape. New regions use latitude, longitude and samples of the planetary textures. Shorelines are approximate. Over open water the ship can hover. Local scenery is generated at each descent, so small features can vary between nearby entry points. Earth has eight selectable scenes. These are representative sites with accelerated lighting and modelled weather. The four giant planets use fictional observation platforms. Earth history scenes interpret architecture, plants and wildlife. They do not reconstruct a particular city through time. Boats, bridges and interiors are scenery. Nearby debris and probes exaggerate speed and have no collision damage. Imagined life elsewhere is opt-in. The two exoplanets have unknown surface conditions. Stars, the nebula, galaxy and black hole can be visited in flight.
+Orbital views use adapted planetary maps. Each landing opens a local world with Earth-based scanned materials, generated terrain and new scenery as you travel. There is no fixed travel boundary. The outskirts are procedural with a finite viewing distance. Planet view wraps over the poles and around the entire sphere. Local flight uses a separate rolling landscape. New regions use latitude, longitude and samples of the planetary textures. Shorelines are approximate. Over open water the ship can hover. Local scenery is generated at each descent, so small features can vary between nearby entry points. Earth has eight selectable scenes. These are representative sites with accelerated lighting and modelled weather. The four giant planets use fictional observation platforms. Earth history scenes interpret architecture, plants and wildlife. They do not reconstruct a particular city through time. Boats, bridges and interiors are scenery. Nearby debris and probes exaggerate speed and have no collision damage. Imagined life starts enabled on each non-Earth landing. All ten species are fictional. The two exoplanets have unknown surface conditions. Stars, the nebula, galaxy and black hole can be visited in flight.
 
 See [CREDITS.md](CREDITS.md) for asset licences, the seven YouTube references studied, astronomy sources, and the Hubble and GALEX image credits. See [PROJECT_HANDOVER.md](PROJECT_HANDOVER.md) for verification and maintenance.

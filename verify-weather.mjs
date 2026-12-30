@@ -93,7 +93,8 @@ try {
 
   await shot('space');
   await press('l');
-  await frames(2, 1150);
+  await press('Space');
+  await frames(1, 80);
   const landing = await frames();
   console.log('Landing', landing.mode, landing.world);
   assert(landing.mode.includes('landed'));

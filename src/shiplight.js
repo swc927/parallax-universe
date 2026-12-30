@@ -317,6 +317,7 @@ export function lights() {
       reflected.position.y += lift;
       reflected.distance = 1 + radius * 2.6;
       reflected.intensity = gain * (2.8 + radius * radius * 1.75);
+      return { origin: spot.position, direction: axis, range: distance, angle: width };
     }
   }
   function conceal() {

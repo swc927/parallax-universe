@@ -17,6 +17,8 @@ export function surfaceHit(site, origin, ray, limit = 210) {
   // terrain. A tall roof clearance would otherwise swallow the whole ray.
   const building = site.buildingHit?.(origin, ray, limit);
   if (building) limit = Math.min(limit, building.point.distanceTo(origin));
+  const creature = site.creatureHit?.(origin, ray, limit);
+  if (creature) limit = creature.point.distanceTo(origin);
   const heightAt = (t) => floorAt(site, origin.x + t * ray.x, origin.z + t * ray.z, true);
   let low = 0;
   for (let t = 0.26; low < limit; t += Math.min(1.2, 0.24 + t * 0.007)) {
@@ -52,7 +54,7 @@ export function surfaceHit(site, origin, ray, limit = 210) {
     }
     low = high;
   }
-  return building || null;
+  return creature || building || null;
 }
 
 // Orbits use a compressed render scale. Project distant impacts back along

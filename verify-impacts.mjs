@@ -74,7 +74,8 @@ try {
   await page.waitForFunction(() => window.booted(), null, { polling: 150 });
   await frames();
   async function enter() {
-    await frames(2, 1150);
+    await press('Space');
+    await frames(1, 80);
     const landed = await frames();
     assert(landed.mode.includes('landed'));
     await press('b');

@@ -143,7 +143,8 @@ try {
   assert.equal(state.world, 'Earth');
   assert.doesNotMatch(state.mode, /guiding/);
   await press('l');
-  await frames(2, 1150);
+  await press('Space');
+  await frames(1, 80);
   await frames();
   await shot('shore');
   await click('#globe-entry');

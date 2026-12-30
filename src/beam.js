@@ -100,7 +100,9 @@ export function beamControl(hud, look) {
   let x = 0,
     y = 0,
     drag = null;
-  function set(a, b) {
+  let revision = 0;
+  function set(a, b, auto = false) {
+    if (!auto) revision++;
     const r = Math.hypot(a, b);
     x = r < 0.035 ? 0 : a / Math.max(1, r);
     y = r < 0.035 ? 0 : b / Math.max(1, r);
@@ -161,6 +163,19 @@ export function beamControl(hud, look) {
   lookButton.onclick = look;
   set(0, 0);
   return {
+    get revision() {
+      return revision;
+    },
+    pointAt(direction, heading) {
+      const { x, y, z } = direction,
+        c = Math.cos(heading),
+        s = Math.sin(heading);
+      const side = c * x - s * z,
+        forward = s * x + c * z;
+      const r = Math.hypot(side, forward);
+      const scale = r ? Math.atan2(r, -y) / r / ((limit * Math.PI) / 180) : 0;
+      set(side * scale, forward * scale, true);
+    },
     pitch(angle) {
       const label = angle < -0.55 ? 'Look ahead' : 'Look down';
       if (lookButton.textContent !== label) lookButton.textContent = label;

@@ -1,0 +1,149 @@
+body.entering :is(#hud, #notice) {
+  opacity: 0;
+  visibility: hidden;
+}
+#descent {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: max(5vh, 18px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  background: linear-gradient(115deg, #081723df, #07121bd1);
+  color: #f5fcff;
+  border: 1px solid #ffffff25;
+  box-shadow: 0 12px 32px #00101e2b;
+  backdrop-filter: blur(14px);
+  border-radius: 18px;
+  padding: 18px 22px;
+  font-variant-numeric: tabular-nums;
+  width: min(428px, 94vw);
+}
+#descent > div {
+  flex: 1;
+}
+#descent .leg,
+#descent .readings {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+#descent .leg {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+#arrival {
+  color: var(--a);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-size: 11px;
+}
+#descent .path {
+  height: 3px;
+  background: #cceeff30;
+  border-radius: 6px;
+  margin: 9px 0;
+}
+#descent-progress {
+  height: 100%;
+  display: block;
+  background: var(--a);
+  transform-origin: left center;
+  border-radius: 3px;
+  box-shadow: 0 0 8px #80ffe573;
+}
+#descent .readings {
+  font-size: 12px;
+  color: #bfd1de;
+}
+#altitude {
+  font-size: 22px;
+  line-height: 1;
+  color: white;
+}
+#sink {
+  font-size: 16px;
+  font-weight: 500;
+  color: #eaf6fd;
+}
+#skip-descent {
+  border: 1px solid #efffff33;
+  font-size: 12px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  gap: 7px;
+}
+#skip-descent:hover {
+  background: #d1fff22b;
+}
+#recovery {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
+}
+#subject {
+  display: grid;
+  margin: 0 8px 0 12px;
+  gap: 2px;
+}
+#subject small {
+  color: var(--a);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+#subject b {
+  font-weight: 550;
+  font-size: 12px;
+}
+#recovery #absorb {
+  background: var(--a);
+  color: #052328;
+  font-weight: 600;
+}
+#recovery #absorb:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#recovery.lifting #absorb {
+  opacity: 0.85;
+}
+#cargo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 0 18px;
+  border-top: 1px solid #aff8ff26;
+}
+#cargo small {
+  flex: 0 0 100%;
+  color: var(--a);
+}
+#cargo span {
+  background: #8effef12;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+@media (max-width: 1080px), (pointer: coarse) {
+  #weapons:has(#recovery:not([hidden])) #drones {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  #weapons:has(#recovery:not([hidden])) #fire {
+    display: none;
+  }
+  #descent {
+    gap: 12px;
+    padding: 14px;
+  }
+  #skip-descent kbd {
+    display: none;
+  }
+}

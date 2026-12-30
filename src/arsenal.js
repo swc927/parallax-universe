@@ -436,6 +436,9 @@ export function arsenal(hud, reduced, audio, message, onLaunch) {
     step,
     clear,
     start,
+    tap(x, y) {
+      if (ready) queued = { x, y };
+    },
     release,
     cancel,
     toggle,
