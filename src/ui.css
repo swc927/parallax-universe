@@ -1033,7 +1033,7 @@ body.landed .rocker {
   margin-top: 4px;
 }
 .inspect-top small {
-  color: #ff796b;
+  color: var(--lamp);
   letter-spacing: 0.18em;
 }
 .inspect-tools {
@@ -1070,7 +1070,7 @@ body.landed .rocker {
   min-width: 158px;
 }
 #inspection [data-view='use']:hover {
-  background: #ffd5d3;
+  background: var(--lamp);
   box-shadow: none;
 }
 @media (max-width: 720px) {
@@ -1095,5 +1095,43 @@ body.landed .rocker {
   .inspect-tools {
     display: grid;
     top: 50%;
+  }
+}
+
+#ephemeris {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #d6e2f3;
+  font:
+    11px Plex,
+    monospace;
+  margin-top: 12px;
+  padding: 9px 6px 9px 2px;
+  border-radius: 6px;
+  text-shadow: 0 1px 5px #010718;
+}
+#ephemeris b {
+  font-weight: 400;
+  color: var(--a);
+  padding-left: 10px;
+  border-left: 1px solid #ffffff40;
+}
+#ephemeris:hover {
+  color: var(--a);
+  background: #061222af;
+}
+#ephemeris span:last-child {
+  font-size: 15px;
+  line-height: 1;
+}
+body.landed #ephemeris {
+  display: none;
+}
+@media (max-width: 720px), (max-height: 580px) {
+  #ephemeris {
+    margin-top: 3px;
+    font-size: 10px;
+    gap: 6px;
   }
 }

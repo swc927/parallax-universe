@@ -15,6 +15,7 @@ function wearTexture() {
 const coat = `
 uniform sampler2D relief;
 uniform float grain;
+uniform vec3 lamp;
 uniform float modelKind;
 varying vec3 shellPoint, shellNormal;
 float reliefAt(vec3 p,vec3 w){
@@ -23,7 +24,7 @@ float reliefAt(vec3 p,vec3 w){
 float emitDistance(vec3 p) {
  float r=length(p.xz);
  if(modelKind<.5){
-  return min(length(vec2(r-1.805,p.y+.006)),length(vec2(r-.823,p.y-.489)));
+  return min(length(vec2(r-1.805,p.y-.017)),length(vec2(r-.842,p.y-.416)));
  }
  if(modelKind<1.5){
   vec3 t=vec3(abs(p.x),p.y,p.z);
@@ -42,7 +43,7 @@ const micro = `
  vec3 pHull=shellPoint+vec3(.42,.28,.61);
  float sampleA=reliefAt(pHull*.726,weights)-.50;
  float sampleB=reliefAt(pHull*.266+vec3(.31,.73,.18),weights)-.50;
- float fleck=grain*(sampleA+.58*sampleB);
+ float fleck=grain*(.82*sampleA+.43*sampleB);
  float scuff=clamp(-fleck*3.55-.08,0.,1.);
  diffuseColor.rgb*=clamp(1.+fleck*1.3-scuff*.49,.16,1.8);
  float distanceLED=emitDistance(shellPoint);
@@ -57,14 +58,14 @@ const glint = `
  float softBox=pow(max(0.,dot(dirR,normalize(vec3(-.43,.84,-.34)))),exponent);
  float strip=pow(max(0.,1.-abs(dirR.y-.32)*.83),mix(70.,9.,roughnessFactor))*smoothstep(.48,.98,dirR.x);
  float second=pow(max(0.,dot(dirR,normalize(vec3(.17,.6,-.78)))),exponent*.6);
- float area=softBox*.52+strip*.24+.016*rimTerm+second*.135;
+ float area=softBox*.33+strip*.19+.015*rimTerm+second*.077;
  float paint=clamp(1.-scuff*.92+fleck*1.5,.09,1.51);
  outgoingLight+=vec3(.54,.76,1.)*area*paint*occluded*(.26+metalnessFactor);
  // Area response of the recessed emitter bands on their adjacent lips.
- float spill=(.55*exp(-distanceLED*20.)+.05*exp(-distanceLED*6.4))*(.62+rimTerm)*paint;
- outgoingLight+=vec3(1.,.007,.003)*spill;
+ float spill=(.38*exp(-distanceLED*31.)+.021*exp(-distanceLED*7.3))*(.62+rimTerm)*paint;
+ outgoingLight+=lamp*spill*.67;
 `;
-export function armor(color, metalness, roughness, grain, kind) {
+export function armor(color, metalness, roughness, grain, kind, tint) {
   const m = new T.MeshStandardMaterial({
     color,
     metalness,
@@ -74,6 +75,7 @@ export function armor(color, metalness, roughness, grain, kind) {
   });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.relief = { value: wearTexture() };
+    shader.uniforms.lamp = { value: tint };
     shader.uniforms.grain = { value: grain };
     shader.uniforms.modelKind = { value: kind };
     shader.vertexShader =
@@ -101,7 +103,7 @@ export function armor(color, metalness, roughness, grain, kind) {
  vec3 tangentX=cross(dy,normal),tangentY=cross(normal,dx);
  float detN=dot(dx,tangentX);
  vec3 bump=sign(detN)*(dFdx(fleck)*tangentX+dFdy(fleck)*tangentY);
- normal=normalize(max(.18,abs(detN))*normal-.39*bump);`,
+ normal=normalize(max(.18,abs(detN))*normal-.32*bump);`,
         )
         .replace('#include <opaque_fragment>', glint + '\n#include <opaque_fragment>');
   };
@@ -111,12 +113,13 @@ export function armor(color, metalness, roughness, grain, kind) {
 
 // UVs on each curved or flat instrument panel are measured in diode pitches.
 // Band-limit the grid at flight distance to avoid sparkling and moiré.
-export function diodeMatrix() {
+export function diodeMatrix(tint) {
   return new T.ShaderMaterial({
+    uniforms: { lamp: { value: tint } },
     side: T.DoubleSide,
     vertexShader: `varying vec2 cell;
  void main(){ cell=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader: `varying vec2 cell;
+    fragmentShader: `varying vec2 cell; uniform vec3 lamp;
  void main(){
  vec2 q=abs(fract(cell)-.5);
  float d=max(q.x,q.y);
@@ -127,8 +130,8 @@ export function diodeMatrix() {
  mask=mix(mask,.55,smoothstep(.41,1.08,blur));
  float v=fract(sin(dot(floor(cell),vec2(12.9,17.26)))*138.45);
  float luma=mix(.8+.2*v,.91,smoothstep(.29,.6,blur));
- vec3 field=vec3(.245,.0004,.00015)+mask*luma*vec3(2.85,.088,.009);
- field+=vec3(1.,.27,.026)*max(0.,.365-d)*2.3;
+ vec3 field=lamp*(.16+mask*luma*1.57);
+ field+=mix(lamp,vec3(1.),.47)*max(0.,.365-d)*1.85;
  gl_FragColor=vec4(field,1.);
  #include <colorspace_fragment>
  }`,

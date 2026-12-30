@@ -1,3 +1,5 @@
+import { makeEphemeris } from './ephemeris.js';
+import { nearbySpace } from './companions.js';
 import * as T from 'three';
 import { catalog, sky, LY, AU } from './catalog.js';
 import solar from './solar.json';
@@ -50,6 +52,37 @@ bodies.trappiste.pos = bodies.trappist.pos.clone().add(
     .normalize()
     .multiplyScalar(0.02925 * AU),
 );
+// Days since the starting snapshot. Translation follows the selected body's
+// frame, so accelerating the sky clock never drags the planet away from the pilot.
+const updateOrbit = makeEphemeris(solar, transform, bodies);
+const spinDays = [
+  0.99726968, 27.322, 58.6462, -243.018, 1.02595676, 0.41354, 0.44401, -0.71833, 0.67125, 25.4, 83,
+  11.186, 5.5, 3.3, 6.1,
+];
+const offsets = ['proximab', 'trappiste'].map((id, j) => {
+  const planet = bodies[id],
+    star = j === 0 ? bodies.proxima : bodies.trappist;
+  return { planet, star, vector: planet.pos.clone().sub(star.pos) };
+});
+const anchor = V();
+let days = 0;
+const rotationAxis = V(0, 1, 0);
+export function animateSystem(seconds, body, position) {
+  if (!seconds) return;
+  anchor.copy(body.pos);
+  days += seconds / 86400;
+  updateOrbit(days);
+  for (const { planet, star, vector } of offsets) {
+    planet.pos
+      .copy(vector)
+      .applyAxisAngle(rotationAxis, (days * pi * 2) / spinDays[planet.i])
+      .add(star.pos);
+  }
+  position.add(anchor.sub(body.pos).negate());
+}
+export function simulationDate() {
+  return new Date(Date.parse(date) + days * 86400000);
+}
 export function lightAt(b) {
   if (b.star || b.deep) return V(-0.77, 0.5, 0.26).normalize();
   return (b.i === 11 ? bodies.proxima : b.i === 14 ? bodies.trappist : bodies.sun).pos
@@ -84,14 +117,22 @@ export function shader(uniforms, frag, params = {}) {
   });
 }
 const planetFrag = `
- uniform sampler2D dayTex,nightTex,cloudTex,ringTex;
+ uniform sampler2D dayTex,nightTex,cloudTex,ringTex; uniform vec4 occluders[4];
  uniform vec3 sunDir,atmo,axis; uniform float t;uniform int idx; uniform bool star;
  void main(){
  vec3 n=normalize(norm),v=normalize(cameraPosition-wp),L=sunDir;
  float h=dot(n,L),face=max(0.,dot(v,n)),edge=pow(1.-face,2.6);
- vec3 raw=texture2D(dayTex,vUv).rgb;
+ vec2 surfaceUV=vUv;
+ // Slowly shear the gas bands in alternating directions at different latitudes.
+ if(idx==5||idx==6||idx==8||idx==3){
+ float bands=sin(36.*vUv.y)+.46*sin(74.*vUv.y);
+ surfaceUV.x+=.009*bands*sin(t*.037+vUv.y*7.);
+ }
+ vec3 raw=texture2D(dayTex,surfaceUV).rgb;
  if(star){
  float spots=dot(raw,vec3(.72,.27,.01));
+ spots*=.9+.19*texture2D(dayTex,vUv*2.2+vec2(.006*t,.001*t)).r;
+ spots+=.135*pow(max(0.,sin(t*.23+lp.y*17.+lp.x*13.)),4.)*pow(face,.35);
  gl_FragColor=vec4((.33+spots*2.5)*mix(atmo,vec3(1.,.82,.49),.21)*mix(.62,1.13,pow(face,.44)),1.); }
  else{
  float daylight=smoothstep(-.1,.19,h),d=pow(max(.0,h),.67);
@@ -99,7 +140,7 @@ const planetFrag = `
  if(idx==11)col=raw.bgr*vec3(.9,.65,.78)+raw.r*.19;
  if(idx==14)col=raw*vec3(.8,1.35,2.)+vec3(.01,.1,.16);
  if(idx==0){
- vec2 uv=vUv+vec2(t*.00012,0.);
+ vec2 uv=vUv+vec2(t*.00017+.003*sin(vUv.y*24.+t*.026),.0014*sin(vUv.x*11.+t*.045));
  float cloud=texture2D(cloudTex,uv).r;
  float shadow=texture2D(cloudTex,uv+vec2(.00075,.00032)).r;
  float sea=smoothstep(.018,.077,raw.b-raw.r)*smoothstep(.006,.06,raw.b-raw.g);
@@ -121,6 +162,16 @@ const planetFrag = `
  if(u>0. && rad>1.14 && rad<2.36)d*=1.-.78*texture2D(ringTex,vec2((rad-1.14)/1.22,.5)).a;
  }
  col*=.007+1.16*d+daylight*.08;
+ }
+ // Shadow cones are approximated as cylinders in the local planetary frame.
+ for(int j=0;j<4;j++){
+ vec4 moon=occluders[j];
+ if(moon.w>0.){
+ vec3 path=moon.xyz-n;
+ float depth=dot(path,L);
+ float penumbra=max(.0006,moon.w*.24);
+ if(depth>0.)col*=mix(.16,1.,smoothstep(moon.w-penumbra,moon.w+penumbra,length(path-L*depth)));
+ }
  }
  col+=atmo*edge*(.013+daylight*.67);
  col+=atmo*pow(1.-face,7.)*(.02+daylight*.8);
@@ -145,6 +196,7 @@ function globe(b) {
     m = shader(
       {
         idx: b.i,
+        occluders: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0)),
         star: b.star,
         dayTex: texture(b.map),
         nightTex: texture('night'),
@@ -167,7 +219,7 @@ function globe(b) {
   if (b.i === 6) {
     const rings = new T.Mesh(
       new T.RingGeometry(1.14, 2.36, 384),
-      shader({ rings: texture('ring'), axis, L: lightAt(b) }, ringFrag, {
+      shader({ rings: texture('ring'), axis, L: m.uniforms.sunDir.value }, ringFrag, {
         side: T.DoubleSide,
         transparent: true,
         depthWrite: false,
@@ -180,7 +232,7 @@ function globe(b) {
     const width = b.i === 0 ? 0.039 : 0.026;
     const haze = new T.Mesh(
       sphere,
-      shader({ width, atmo: new T.Color(b.air), sunDir: lightAt(b) }, shellFrag, {
+      shader({ width, atmo: new T.Color(b.air), sunDir: m.uniforms.sunDir.value }, shellFrag, {
         transparent: true,
         depthWrite: false,
         side: T.BackSide,
@@ -373,9 +425,11 @@ export function spaceScene() {
       }),
     ),
   );
+  scene.userData.nearby = nearbySpace(scene, texture);
   return scene;
 }
-export function compose(scene, pos, t) {
+export function compose(scene, pos, active) {
+  const t = days * 288;
   for (let b of catalog) {
     const vec = b.pos.clone().sub(pos),
       length = vec.length(),
@@ -389,16 +443,28 @@ export function compose(scene, pos, t) {
     const s = b.group3;
     s.visible = ratio > threshold * 0.85;
     if (!s.visible) continue;
-    const depth = b.deep ? Math.min(78000, 46000 / ratio) : 80000;
+    // Preserve angular size and place distant bodies behind nearby worlds.
+    const depth = b.deep
+      ? Math.min(78000, 46000 / ratio)
+      : 80000 + Math.min(82000, Math.max(0, Math.log10(length / 40000)) * 20000);
     s.scale.setScalar(depth * ratio);
     s.position.copy(vec).setLength(depth);
     if (b.disk) {
       b.disk.material.uniforms.t.value = t;
-      if (!b.deep)
-        b.disk.rotation.y =
-          (b.i === 0 ? -3.26 : b.i * 0.8) + t * (b.i === 0 ? 0.0027 : 0.007) * (b.i === 3 ? -1 : 1);
+      if (!b.deep) {
+        const data = b.disk.material.uniforms;
+        data.sunDir.value.copy(lightAt(b));
+        for (const p of data.occluders.value) p.w = 0;
+        if (b.id === 'earth' || b.id === 'moon') {
+          const other = b.id === 'earth' ? bodies.moon : bodies.earth;
+          const gap = other.pos.clone().sub(b.pos).divideScalar(b.r);
+          data.occluders.value[0].set(gap.x, gap.y, gap.z, other.r / b.r);
+        }
+        b.disk.rotation.y = (b.i === 0 ? -3.26 : b.i * 0.8) + (days * 2 * pi) / spinDays[b.i];
+      }
     }
   }
+  scene.userData.nearby(active, pos, days);
 }
 
 // A camera-relative streak field gives scale cues only during projected travel.

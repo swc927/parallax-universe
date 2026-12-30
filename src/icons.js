@@ -23,108 +23,92 @@ export const icon = (n) =>
   '<i><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="' +
   paths[n] +
   '"/></svg></i>';
-// HUD and hangar share the same three small illustrations, often on the same page.
+// Each instance needs its own gradient IDs when the hangar and HUD are both on screen.
 let seq = 0;
 export function badge(i) {
   const id = 'craft' + ++seq;
-  const paint = (name) => 'url(#' + id + name + ')';
-  const metal = paint('hull'),
-    trim = paint('edge'),
-    lens = paint('glass');
-  const led = (path, pitch = '2 .8') => `
-    <g fill="none" stroke-width="4.8">
-      <path d="${path}" stroke="#230509" stroke-width="6.4"/>
-      <path d="${path}" stroke="#ff0000" filter="${paint('bloom')}"/>
-      <path d="${path}" stroke="#ed0808" stroke-dasharray="${pitch}"/>
-      <path d="${path}" stroke="#ff8b57" stroke-dasharray="${pitch}" stroke-width="2.9"/>
-      <path d="${path}" stroke="#e8080a" stroke-width=".72"/>
+  const alloy = `url(#${id}alloy)`,
+    edge = `url(#${id}edge)`,
+    glass = `url(#${id}glass)`;
+  const light = ['#64d8ff', '#ffaf54', '#b29aff'][i];
+  // A soft outer stroke and a white-hot centre keep even a 54 px badge legible.
+  function strip(d, pitch, width = 2) {
+    return `<g fill="none" stroke="${light}">
+      <path d="${d}" stroke="#050b13" stroke-width="${width + 1.6}"/>
+      <path d="${d}" stroke-opacity=".22" stroke-width="${width + 2.5}"/>
+      <path d="${d}" stroke-dasharray="${pitch}" stroke-width="${width}"/>
+      <path d="${d}" stroke-dasharray="${pitch}" stroke="#fff" stroke-opacity=".6" stroke-width=".55"/>
     </g>`;
-  const rivets = (points) =>
-    points
-      .map(
-        ([x, y]) =>
-          `<circle cx="${x}" cy="${y}" r=".82" fill="#b1c6db" stroke="#080d16" stroke-width=".55"/>`,
-      )
-      .join('');
-  const canopy = `<ellipse cx="60" cy="22" rx="24" ry="6.5" fill="#050915" stroke="${trim}" stroke-width="1.4"/>
-    <path d="M39 22C42 1 78 1 81 22C74 28 46 28 39 22Z" fill="${lens}" stroke="${trim}" stroke-width=".7"/>
-    <path d="M44 15Q52 4 67 9" stroke="#d9f5ff" opacity=".66" fill="none"/>
-    <path d="M41 22Q60 29 79 22" stroke="#ff3834" stroke-width="1.3" fill="none" stroke-dasharray="7 1.4"/> `;
+  }
+  function pair(half) {
+    return `${half}<g transform="translate(120 0) scale(-1 1)">${half}</g>`;
+  }
   let shape;
   if (i === 0) {
-    shape = `<path d="M6 30Q60 19 114 30C113 56 7 56 6 30Z" fill="${metal}" stroke="${trim}"/>
-      <path d="M6 30C13 12 107 12 114 30Q60 47 6 30Z" fill="${metal}" stroke="${trim}"/>
-      <g stroke="#090e18" stroke-width="1" opacity=".8" fill="none">
-        <path d="M14 32L43 21M28 36L48 22M47 38L53 24M73 38L67 24M92 36L72 22M106 32L77 21"/>
-        <path d="M22 25C30 36 90 36 98 25"/>
-      </g>
-      ${canopy}
-      ${rivets([
-        [21, 30],
-        [36, 33],
-        [59, 35],
-        [83, 33],
-        [98, 30],
-      ])}
-      ${led('M7 31C13 45 107 45 113 31')}
-      <path d="M18 41C37 49 83 49 102 41" stroke="${trim}" stroke-width="1.3" fill="none"/>
-      <path d="M42 47Q60 51 78 47" stroke="#e72a21" stroke-width="1.3" fill="none"/>`;
+    const plates = `<path d="M10 30L38 21M21 33L42 22M36 36L49 24M52 38L55 26" stroke="#0e1520" stroke-width=".7"/>
+      <path d="M17 27L25 25M29 32L35 29M42 34L46 30" stroke="#c0d4e6" stroke-width="1.2"/>
+      <path d="M19 35L23 36M45 39L48 39" stroke="#d2a765" stroke-width="1.2"/>`;
+    shape = `<path d="M6 30C8 59 112 59 114 30Z" fill="#151e2d" stroke="${edge}"/>
+      <path d="M17 40C41 52 79 52 103 40" stroke="${edge}" stroke-width="2.2"/>
+      <path d="M37 46Q60 54 83 46" stroke="#050a12" stroke-width="2.4" stroke-dasharray="3 1.2"/>
+      <path d="M6 30C15 10 105 10 114 30C102 42 18 42 6 30Z" fill="${alloy}" stroke="${edge}" stroke-width="1.1"/>
+      ${pair(plates)}
+      <ellipse cx="60" cy="23" rx="32" ry="8" fill="#111a26" stroke="${edge}"/>
+      <path d="M30 24C38 32 82 32 90 24" stroke="#8898a9" stroke-width="2.2" stroke-dasharray="2 1.6"/>
+      <path d="M36 22C39 2 81 2 84 22Q60 32 36 22Z" fill="${glass}" stroke="${edge}"/>
+      <path d="M38 17C45 2 75 2 82 17Q60 22 38 17Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M42 17L41 23M52 19L51 26M68 19L69 26M78 17L79 23" stroke="${edge}" stroke-width="1.5"/>
+      <path d="M39 22Q60 30 81 22" stroke="${light}" stroke-dasharray="4 3"/>
+      ${strip('M7 32C14 45 106 45 113 32', '10 3', 2.3)}
+      ${pair(`<circle cx="33" cy="39" r="2.55" fill="#101724" stroke="#a3abba"/><circle cx="33" cy="39" r="1" fill="${light}"/>`)}`;
   } else if (i === 1) {
-    const fin = `<path d="M60 5L5 39L8 44L60 37Z" fill="${metal}" stroke="${trim}" stroke-width="1.2"/>
-      <path d="M54 12L14 38L46 30Z" fill="#111724" stroke="#72859b" stroke-width=".5"/>
-      <path d="M44 20L17 37" stroke="#ee2a25" stroke-width="1.5"/>
-      <path d="M27 36L46 26" stroke="#17202c" stroke-width="4" stroke-dasharray="2 1"/>
-      <path d="M9 41L17 32Q23 28 30 33L33 40Z" fill="${trim}"/>
-      <rect x="9" y="37" width="24" height="9" rx="3" fill="#0a101b" stroke="${trim}"/>
-      ${led('M12 41.5H30')}
-      ${rivets([
-        [36, 37],
-        [39, 36],
-        [42, 35],
-      ])}`;
-    shape = `${fin}<g transform="translate(120 0) scale(-1 1)">${fin}</g>
-      <path d="M43 43L52 13L60 5L68 13L77 43Z" fill="${metal}" stroke="${trim}"/>
-      <path d="M50 28C49 5 71 5 70 28Z" fill="${lens}" stroke="#869bb4" stroke-width=".7"/>
-      <path d="M49 30H71M48 33H72M47 36H73" stroke="${trim}" stroke-width="1.8"/>
-      <rect x="43" y="38" width="34" height="11" rx="4.5" fill="#0a0c13" stroke="${trim}"/>
-      ${led('M47 43.5H73', '2.2 .83')}`;
+    const wing = `<path d="M60 5L5 39L7 44L55 40Z" fill="#141c26" stroke="${edge}"/>
+      <path d="M60 5L5 39L40 35L54 39Z" fill="${alloy}" stroke="${edge}" stroke-width="1.1"/>
+      <path d="M18 34L47 16L41 29L29 34Z" fill="#364456" stroke="#111722"/>
+      <path d="M21 31L40 19M28 28L32 31M35 24L39 27" stroke="#c5a474" stroke-width="1.2"/>
+      <path d="M29 35L46 24" stroke="#121922" stroke-width="5" stroke-dasharray="1.3 1.3"/>
+      <path d="M11 40Q20 19 30 31L33 40Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M16 35H28M18 33H27" stroke="#151e29" stroke-width="1.3"/>
+      <rect x="11" y="37" width="22" height="9" rx="3" fill="#0a101b" stroke="${edge}" stroke-width="1.6"/>
+      ${strip('M14 41.5H30', '3 1.3', 3)}`;
+    shape = `${pair(wing)}
+      <path d="M42 42L49 16L60 5L71 16L78 42Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M50 28C49 5 71 5 70 28Q60 33 50 28Z" fill="${glass}" stroke="${edge}"/>
+      <path d="M52 22Q53 12 61 12" stroke="#d8edff" stroke-width="1.2" opacity=".74"/>
+      <path d="M48 31L44 40M72 31L76 40" stroke="#d2ad7d" stroke-width="1.5"/>
+      <path d="M50 31H70M49 34H71M48 37H72" stroke="${edge}" stroke-width="1.8"/>
+      <rect x="42" y="39" width="36" height="11" rx="3.8" fill="#0a0c13" stroke="${edge}" stroke-width="1.6"/>
+      ${strip('M46 44.5H74', '3.5 1.4', 3.8)}`;
   } else {
-    shape = `<ellipse cx="60" cy="28" rx="49" ry="18.5" stroke="${trim}" stroke-width="12" fill="none"/>
-      <ellipse cx="60" cy="29" rx="49" ry="18.5" stroke="${metal}" stroke-width="9.5" fill="none"/>
-      <path d="M19 24Q60 5 101 24" fill="none" stroke="#ff3823" stroke-width="2" stroke-dasharray="5 1.2"/>
-      <path d="M16 24L60 29L104 24M60 27V42" stroke="${trim}" stroke-width="4" fill="none"/>
-      <ellipse cx="60" cy="26" rx="18" ry="12" fill="${lens}" stroke="${trim}" stroke-width="1.6"/>
-      <path d="M44 22Q60 29 76 22M44 31Q60 38 76 31" fill="none" stroke="${trim}" stroke-width="1.4"/>
-      <ellipse cx="60" cy="15" rx="7" ry="2" fill="#ff432a" stroke="#ff977a"/>
-      ${led('M42 26Q60 33 78 26')}
-      <path d="M6 28C9 54 111 54 114 28" fill="none" stroke="${trim}" stroke-width="3"/>
-      ${led('M6 31C9 57 111 57 114 31')}
-      ${rivets([
-        [18, 37],
-        [37, 43],
-        [60, 45],
-        [83, 43],
-        [102, 37],
-      ])}`;
+    shape = `<ellipse cx="60" cy="28" rx="49" ry="18.3" stroke="${edge}" stroke-width="11.5"/>
+      <ellipse cx="60" cy="28" rx="49" ry="18.3" stroke="${alloy}" stroke-width="9.5"/>
+      <ellipse cx="60" cy="28" rx="49" ry="18.3" stroke="#131927" stroke-width="8" stroke-dasharray="1.4 10"/>
+      <path d="M19 23Q60 4 101 23" stroke="${light}" stroke-width="1.6" stroke-dasharray="8 2"/>
+      <path d="M15 22L60 29L105 22M60 27V44" stroke="${edge}" stroke-width="5"/>
+      <path d="M15 22L60 29L105 22M60 27V44" stroke="#121c28" stroke-width="2"/>
+      <ellipse cx="60" cy="26" rx="18" ry="13.5" fill="${glass}" stroke="${edge}" stroke-width="1.4"/>
+      <path d="M48 20Q52 14 60 15" stroke="#dcecff" opacity=".67" stroke-width="1.4"/>
+      <path d="M43 22Q60 29 77 22M43 30Q60 37 77 30" stroke="${edge}" stroke-width="2.4"/>
+      ${strip('M42 26Q60 33 78 26', '6 2')}
+      ${pair(`<path d="M44 20L40 22V30L46 33Z" fill="${alloy}" stroke="#cfa674"/>`)}
+      <path d="M6 28C9 54 111 54 114 28" stroke="${edge}" stroke-width="2.5"/>
+      ${strip('M6 31C9 57 111 57 114 31', '8.5 2.6', 2.2)}`;
   }
-  return `<svg viewBox="0 0 120 56" aria-hidden="true" style="filter:drop-shadow(0 2px 4px #e4101228)">
+  return `<svg viewBox="0 0 120 56" aria-hidden="true">
     <defs>
-      <linearGradient id="${id}hull" x1="0%" y1="0%" x2="80%" y2="65%">
-        <stop stop-color="#344054"/><stop offset=".26" stop-color="#93b0c9"/>
-        <stop offset=".43" stop-color="#485565"/><stop offset=".73" stop-color="#1a202e"/><stop offset="1" stop-color="#323949"/>
+      <linearGradient id="${id}alloy" x1="0%" y1="0%" x2="82%" y2="75%">
+        <stop stop-color="#344054"/><stop offset=".26" stop-color="#aabdcf"/>
+        <stop offset=".43" stop-color="#516177"/><stop offset=".77" stop-color="#212939"/><stop offset="1" stop-color="#5c687c"/>
       </linearGradient>
-      <linearGradient id="${id}edge">
+      <linearGradient id="${id}edge" gradientUnits="userSpaceOnUse" x1="6" x2="114">
         <stop stop-color="#c4e2f4"/><stop offset=".18" stop-color="#51667e"/>
         <stop offset=".34" stop-color="#d1ebff"/><stop offset=".65" stop-color="#384960"/><stop offset=".88" stop-color="#94a7bb"/><stop offset="1" stop-color="#394156"/>
       </linearGradient>
       <radialGradient id="${id}glass" cx="32%" cy="10%" r="88%">
         <stop stop-color="#a5cbeb"/><stop offset=".33" stop-color="#354967"/>
-        <stop offset=".68" stop-color="#101925"/><stop offset=".87" stop-color="#040814"/><stop offset="1" stop-color="#48111b"/>
+        <stop offset=".68" stop-color="#101925"/><stop offset=".87" stop-color="#040814"/><stop offset="1" stop-color="#283348"/>
       </radialGradient>
-      <filter id="${id}bloom" x="-50%" y="-80%" width="200%" height="260%" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-        <feGaussianBlur stdDeviation="2.5"/>
-      </filter>
     </defs>
-    <g stroke-linejoin="round">${shape}</g>
+    <g fill="none" stroke-linejoin="round">${shape}</g>
   </svg>`;
 }

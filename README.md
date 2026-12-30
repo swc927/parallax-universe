@@ -17,13 +17,19 @@ npm run build
 
 Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 36 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discovered locations are stored locally when the browser permits.
 
-## See the new hulls in 1.1.0
+## A moving sky in 1.2.0
+
+* Look for a gold satellite and research station around Earth. The Moon moves relative to Earth, the cloud bands drift, moons circle the outer planets and ice travels around Saturn.
+* Click the clock under **Orbit** or press **Y** to cycle between **5 minutes per second**, **30 minutes per second**, **6 hours per second**, **1×** and **Paused**. Pausing the sky leaves the flight controls active. Reduced-motion mode starts at 1×. The clock is simulated UTC.
+* Open-space cruise is **3×** the original speed. Near a world it eases down automatically. Hold **Shift** for six times your current speed setting. Press **[** or **]** to halve or double it. The setting carries over between jumps. **R** returns to the arrival view and standard cruise.
+
+## Inspect the fleet
 
 1. Open **Hangar → Inspect in 3D** or press **X** in flight or on the ground. Drag to rotate the vehicle. Scroll or use **+ / −** to inspect the surface and press **R** to reset the view.
-2. Switch the preview with **1 / 2 / 3** or the arrow buttons. Look for the two illuminated bands on Vesper, the three exhaust panels on Kestrel and the suspended core on Halo.
-3. Choose **Pilot** to take that vehicle into your current location. **Esc** or **X** returns without changing your selection. Try **N** after an Earth landing to see how the red lights illuminate the ground at night.
+2. Switch the preview with **1 / 2 / 3** or the arrow buttons. Look for the panoramic windows and ice-blue lights on Vesper, the amber exhausts on Kestrel and the violet coil assembly on Halo.
+3. Choose **Pilot** to take that vehicle into your current location. **Esc** or **X** returns without changing your selection. Try **N** after an Earth landing to see how each vehicle’s lights illuminate the ground at night.
 
-The gunmetal finish uses a generated relief map, variable roughness and reflected light. Each model has its own arrangement of panel seams, vents, lens housings and red LED cells. The inspection view shares the 3D geometry and materials used in flight.
+The gunmetal finish uses a generated relief map, variable roughness and reflected light. Each model has its own arrangement of panel seams, vents, lens housings, landing gear and LED cells. The inspection view shares the 3D geometry and materials used in flight.
 
 ## Flying
 
@@ -35,7 +41,7 @@ The gunmetal finish uses a generated relief map, variable roughness and reflecte
 
 ## What is measured and what is imagined
 
-Solar positions are a fixed Astronomy Engine snapshot at **2 January 2027, 12:00 UTC**. Planetary radii and distances are in kilometres. The sky, lighting, spin rates, orbital fly-arounds and fast travel are visual simulations. Stars, nebulae and galaxies are represented at selected locations. The atlas covers a curated part of the universe.
+The initial solar positions and velocities come from Astronomy Engine at **2 January 2027, 12:00 UTC**. Approximate ellipses advance the planets and the Moon as you fly. Planet sizes and distances are in kilometres. Thirteen additional moons follow circular paths with illustrative phases. Their textures, the spacecraft and the exoplanet orbits are illustrative. Satellite models and ring particles are enlarged for visibility. The sky clock is independent of the landing-site clock and pauses during landing visits. The automatic fly-around and fast travel are game controls. Stars, nebulae and galaxies are represented at selected locations. The atlas covers a curated part of the universe.
 
 Orbital views use adapted planetary maps. Each landing leads to one local environment, using Earth-based scanned materials and generated geometry. These are representative sites with accelerated lighting and modelled weather. The four giant planets use fictional observation platforms. Earth has vegetation and birds. Imagined life elsewhere is opt-in. The two exoplanets have unknown surface conditions. Stars, the nebula, galaxy and black hole can be visited in flight.
 

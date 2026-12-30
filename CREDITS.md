@@ -7,6 +7,12 @@
 * Manrope and IBM Plex Mono, Latin subsets via Fontsource, SIL Open Font License. Three.js, MIT. See licenses/.
 * Solar positions generated with [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross. Mean radii from [NASA/JPL planetary data](https://ssd.jpl.nasa.gov/planets/phys_par.html). See [NASA Solar System](https://science.nasa.gov/solar-system/), [Proxima Centauri b](https://science.nasa.gov/exoplanet-catalog/proxima-centauri-b/), [TRAPPIST-1 e](https://science.nasa.gov/exoplanet-catalog/trappist-1-e/), [M31](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/), [M42](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-42/), [Sagittarius A*](https://science.nasa.gov/image-article/apod-2013-september-6-the-quiet-sagittarius-a/). Rounded distances, apparent directions and illustrative extents for deep sky objects. No claim of agency sponsorship.
 
+## Motion in version 1.2
+
+* The eight planetary rotation periods use [JPL planetary physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html). The initial state vectors and gravitational parameters are derived with Astronomy Engine. Two-body propagation is approximate.
+* [JPL satellite mean elements](https://ssd.jpl.nasa.gov/sats/elem/sep.html) supply the Moon’s adopted mean period, plus the distances, periods and inclinations used for the smaller orbiting worlds. The satellite radii follow [JPL physical parameters](https://ssd.jpl.nasa.gov/sats/phys_par/sep.html). Additional moons have simplified paths, chosen phases and illustrative colouring. Saturn’s nearby ice particles and the spacecraft are enlarged for visibility.
+* [NASA Goddard’s 2026 lunar phase visualisation](https://www.youtube.com/watch?v=u1oZ_2wMtzA) describes the changing Earth–Moon geometry. The simulator begins in 2027 and calculates its own motion.
+
 ## YouTube study before implementation
 
 Selected frames reviewed on 30 December 2026. Links for comparison only. No film, audio or video frames are distributed.

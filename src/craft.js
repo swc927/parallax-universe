@@ -1,3 +1,4 @@
+import { machinery } from './fittings.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { armor, diodeMatrix } from './finish.js';
 import * as T from 'three';
@@ -7,7 +8,7 @@ export const ships = [
   [
     'Vesper',
     'Disc',
-    '#ff8275',
+    '#64d8ff',
     'A titanium survey saucer with balanced thrust and a panoramic observation dome.',
     1,
     1,
@@ -15,7 +16,7 @@ export const ships = [
   [
     'Kestrel',
     'Delta',
-    '#ff8275',
+    '#ffaf54',
     'An angular interceptor with three engines. Quickest in a straight line.',
     1.62,
     0.83,
@@ -23,7 +24,7 @@ export const ships = [
   [
     'Halo',
     'Annular',
-    '#ff8275',
+    '#b29aff',
     'A suspended core within twin field rings. Slow approach and precise lateral control.',
     0.71,
     1.37,
@@ -65,17 +66,20 @@ export function flare(color, w, h, opacity = 1) {
 export function makeCraft(index) {
   const root = new T.Group(),
     batch = new Map();
-  const alloy = (color, m, r, damage = 1) => armor(color, m, r, damage, index);
-  const shell = alloy(0x4c586b, 0.78, 0.365),
+  const tint = new T.Color(ships[index][2]);
+  const alloy = (color, m, r, damage = 1) => armor(color, m, r, damage, index, tint);
+  const shell = alloy([0x657384, 0x59616c, 0x585c72][index], 0.78, 0.358),
     inset = alloy(0x202536, 0.68, 0.425, 0.85),
     gasket = alloy(0x0f131d, 0.38, 0.51, 0.45),
-    panel = alloy(0x343d4e, 0.73, 0.345),
+    panel = alloy(0x303846, 0.72, 0.354),
     edge = alloy(0x8190a3, 0.9, 0.24, 0.57),
     brushed = alloy(0x616c7b, 0.84, 0.315, 0.81),
-    glass = alloy(0x17243a, 0.69, 0.108, 0.065);
-  const lens = new T.MeshBasicMaterial({ color: 0xff1c10 }),
-    core = new T.MeshBasicMaterial({ color: 0xff9873 }),
-    matrix = diodeMatrix();
+    brass = alloy(0xb18b59, 0.87, 0.289, 0.65),
+    ceramic = alloy(0xaab0b1, 0.45, 0.394, 0.62),
+    glass = alloy(0x101e2c, 0.53, 0.095, 0.045);
+  const lens = new T.MeshBasicMaterial({ color: tint }),
+    core = new T.MeshBasicMaterial({ color: tint.clone().lerp(new T.Color(0xffffff), 0.59) }),
+    matrix = diodeMatrix(tint);
   const { sin, cos, PI } = Math;
   // Assemble parts once in hull coordinates, then batch by finish.
   function at(geometry, m, x = 0, y = 0, z = 0, angle = 0) {
@@ -119,7 +123,7 @@ export function makeCraft(index) {
       bolt(r * sin(a), y, r * cos(a), size);
     }
   }
-  function glow(x, y, z, w, h, f = 0.63, c = '#ff1306') {
+  function glow(x, y, z, w, h, f = 0.63, c = tint) {
     const s = flare(c, w, h, f);
     s.position.set(x, y, z);
     root.add(s);
@@ -138,7 +142,7 @@ export function makeCraft(index) {
     const count = Math.ceil((span * r) / 0.21);
     for (let k = 0; k < count; k++) {
       const angle = a + ((k + 0.5) / count - 0.5) * span;
-      glow((r + 0.042) * sin(angle), mid + 0.015, (r + 0.042) * cos(angle), 0.61, h * 2.95, 0.465);
+      glow((r + 0.042) * sin(angle), mid + 0.015, (r + 0.042) * cos(angle), 0.48, h * 3.5, 0.345);
     }
   }
   function ledBar(x, y, z, w, h, a = 0, rows = 4) {
@@ -235,7 +239,31 @@ export function makeCraft(index) {
     rail(r * 0.985, 0.014, y + 0.006, edge);
     for (let i = 0; i < 4; i++) {
       const a = (i * PI) / 2;
-      ledArc(r + 0.002, (t + y) * 0.5, 0.42 * h - 0.025, a, 1.24, 5);
+      for (let j = -2; j <= 2; j++) {
+        const b = a + j * 0.245;
+        disk(
+          [
+            [r + 0.001, y + 0.038],
+            [r + 0.008, y + 0.051],
+            [r + 0.006, t - 0.009],
+            [r - 0.004, t],
+          ],
+          glass,
+          0.218,
+          b - 0.109,
+        );
+        disk(
+          [
+            [r + 0.009, y + 0.037],
+            [r + 0.009, t - 0.011],
+          ],
+          brushed,
+          0.011,
+          b + 0.111,
+        );
+        ledArc(r + 0.008, y + 0.026, 0.022, b, 0.195, 1);
+      }
+      rail(r + 0.003, 0.005, y + 0.043, brass, 1.22, a - 0.61);
       sensor(r + 0.017, y + h * 0.245, a + PI * 0.25, h * 0.245);
     }
     // Continuous shoulder seam and sunken hex fasteners on the dome.
@@ -312,7 +340,18 @@ export function makeCraft(index) {
       rail(r, w, y, m);
     for (let i = 0; i < 12; i++) {
       const a = (tau * i) / 12;
-      ledArc(1.801, -0.01, 0.155, a, tau / 12 - 0.119, 4);
+      disk(
+        [
+          [1.8, -0.083],
+          [1.802, 0.074],
+        ],
+        glass,
+        0.411,
+        a - 0.2055,
+      );
+      for (const sign of [-1, 1]) ledArc(1.806, 0.017, 0.059, a + sign * 0.102, 0.186, 2);
+      rail(1.805, 0.008, -0.022, brass, 0.419, a - 0.2095);
+      rail(1.805, 0.006, 0.061, brushed, 0.419, a - 0.2095);
       if (i % 3 === 1) sensor(1.804, -0.005, a + PI / 12, 0.114);
     }
     radial(12, 1.799, -0.006, 0.174, 0.2, 0.061, panel, 0.5, 0.013);
@@ -358,13 +397,13 @@ export function makeCraft(index) {
         box(sign * (0.523 + 0.31 * z), -0.213, z, 0.219, 0.021, 0.038, gasket, sign * 0.31, 0.006);
       }
       port(sign * 1.231, -0.18, 0.741, 0.187);
-      // Recessed wing rail with a split red guide strip.
+      // Recessed wing rail with a split luminous guide strip.
       box(sign * 0.94, 0.055, -0.207, 0.102, 0.037, 3.32, inset, yaw, 0.012);
       box(sign * 0.931, 0.075, -0.202, 0.022, 0.012, 3.25, brushed, yaw);
       for (let j = 0; j < 5; j++) {
         const z = -0.69 + j * 0.39,
           x = sign * (z + 1.89) * 0.57;
-        box(x, 0.078, z, 0.033, 0.02, 0.366, lens, yaw);
+        box(x, 0.078, z, 0.017, 0.018, 0.324, lens, yaw);
         glow(x, 0.089, z, 0.44, 0.15, 0.43);
       }
       for (let j = 0; j < 8; j++) {
@@ -378,10 +417,6 @@ export function makeCraft(index) {
       }
       // Each outrigger has its own armored shroud and recessed exhaust grid.
       ball(sign * 1.343, 0.049, 0.937, 0.236, 0.201, 0.523, panel);
-      box(sign * 1.342, 0.032, 1.293, 0.463, 0.306, 0.314, shell, 0, 0.073);
-      box(sign * 1.342, 0.032, 1.45, 0.426, 0.234, 0.05, brushed, 0, 0.025);
-      box(sign * 1.342, 0.032, 1.469, 0.407, 0.206, 0.035, gasket, 0, 0.016);
-      ledBar(sign * 1.342, 0.032, 1.491, 0.355, 0.157);
       for (let j = 0; j < 5; j++)
         box(
           sign * 1.342,
@@ -401,7 +436,7 @@ export function makeCraft(index) {
     box(0, 0.012, 1.175, 0.962, 0.344, 0.496, shell, 0, 0.091);
     box(0, 0.008, 1.413, 0.858, 0.278, 0.054, brushed, 0, 0.023);
     box(0, 0.008, 1.439, 0.827, 0.241, 0.026, gasket, 0, 0.011);
-    ledBar(0, 0.008, 1.455, 0.771, 0.187, 0, 5);
+    ledBar(0, 0.008, 1.455, 0.771, 0.129, 0, 4);
     for (let i = 0; i < 6; i++) {
       const y = 0.348 - i * 0.017,
         z = 0.429 + i * 0.111,
@@ -422,7 +457,7 @@ export function makeCraft(index) {
   } else {
     rail(1.58, 0.188, 0, panel);
     rail(1.814, 0.024, 0, gasket);
-    rail(1.42, 0.03, 0.089, lens);
+    rail(1.42, 0.013, 0.089, lens);
     rail(1.363, 0.022, 0, brushed);
     rail(1.418, 0.019, -0.124, edge);
     disk(
@@ -439,7 +474,7 @@ export function makeCraft(index) {
     for (let i = 0; i < 12; i++) {
       const a = (tau * i) / 12;
       rail(1.617, 0.202, 0.008, i % 3 ? shell : panel, 0.421, a - 0.21);
-      ledArc(1.849, 0, 0.133, a, 0.397, 4);
+      for (let k = -1; k <= 1; k++) ledArc(1.849, 0.019, 0.062, a + 0.135 * k, 0.115, 2);
       if (i % 3 === 0) sensor(1.829, 0, a + PI / 12, 0.113);
     }
     radial(12, 1.821, 0, 0.158, 0.194, 0.085, shell, 0.5, 0.02);
@@ -450,24 +485,65 @@ export function makeCraft(index) {
     rail(1.565, 0.013, 0.211, brushed);
     rail(1.492, 0.012, 0.17, inset);
     radial(3, 1.085, 0, 0.158, 0.14, 0.87, panel, 0, 0.033);
-    radial(3, 1.086, 0.072, 0.083, 0.011, 0.562, lens);
+    radial(3, 1.086, 0.072, 0.024, 0.011, 0.562, lens);
     bolts(3, 1.342, 0.079, 0.021);
     ball(0, 0, 0, 0.799, 0.524, 0.799, panel);
-    port(0, -0.514, 0, 0.349);
+    port(0, -0.486, 0, 0.349);
     rail(0.726, 0.041, -0.202, brushed);
     rail(0.725, 0.021, -0.225, lens);
     for (let i = 0; i < 6; i++) {
-      ledArc(0.801, 0.036, 0.191, (tau * i) / 6, 0.872, 5);
+      disk(
+        [
+          [0.797, -0.069],
+          [0.802, 0.039],
+          [0.794, 0.13],
+        ],
+        glass,
+        0.87,
+        (tau * i) / 6 - 0.435,
+      );
+      for (let k = -2; k <= 2; k++) {
+        const b = (tau * i) / 6 + k * 0.174;
+        ledArc(0.809, 0.019, 0.063, b, 0.146, 2);
+        disk(
+          [
+            [0.801, 0.056],
+            [0.798, 0.126],
+          ],
+          brushed,
+          0.012,
+          b - 0.078,
+        );
+      }
       sensor(0.8, 0.036, (tau * (i + 0.5)) / 6, 0.097);
     }
     rail(0.799, 0.019, 0.147, brushed);
     rail(0.8, 0.019, -0.075, edge);
     rail(0.71, 0.021, 0.25, edge);
     rail(0.55, 0.024, 0.384, inset);
-    ball(0, 0.39, 0, 0.43, 0.191, 0.43, glass);
-    rail(0.357, 0.017, 0.498, lens);
-    glow(0, 0.513, 0.17, 1, 0.43, 0.66);
+    ball(0, 0.39, 0, 0.456, 0.205, 0.456, glass);
+    rail(0.386, 0.009, 0.5, brass);
   }
+  machinery(index, {
+    at,
+    box,
+    disk,
+    rail,
+    bolt,
+    radial,
+    shell,
+    panel,
+    edge,
+    brushed,
+    inset,
+    gasket,
+    glass,
+    lens,
+    core,
+    brass,
+    ceramic,
+    glow,
+  });
   for (const [m, all] of batch) {
     const part = new T.Mesh(mergeGeometries(all), m);
     part.castShadow = part.receiveShadow = true;

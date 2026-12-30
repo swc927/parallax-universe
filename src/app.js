@@ -1,7 +1,12 @@
+import { skyGuide } from './companions.js';
+import { landingGear } from './gear.js';
+import { drive, orbitSpeed, ORBIT_RATE } from './drive.js';
 import { inspectionRoom } from './inspection.js';
 import * as T from 'three';
 import { catalog, LY } from './catalog.js';
 import {
+  animateSystem,
+  simulationDate,
   transitField,
   spaceScene,
   compose,
@@ -100,7 +105,14 @@ function notice(s) {
   timer = setTimeout(() => ($('#notice').style.opacity = 0), 2300);
 }
 let inspection;
+const gear = [];
 const modelFor = (i) => (fleet[i] ??= makeCraft(i));
+function deploy(t) {
+  const legs = gear[model];
+  if (!legs) return;
+  legs.visible = t > 0.01;
+  legs.scale.y = Math.max(0.005, t);
+}
 function inspect() {
   if (transition || boot) return;
   closePanel();
@@ -118,6 +130,12 @@ function choose(i) {
   $('#badge').innerHTML = badge(i);
   $('#craft strong').textContent = ships[i][0];
   if (site) {
+    if (!gear[i]) {
+      gear[i] = landingGear(i);
+      gear[i].name = 'Landing gear';
+      ship.add(gear[i]);
+    }
+    deploy(1);
     ship.scale.setScalar(1);
     site.setCraft(i, ship);
     ship.position.set(0, 0.61, 0);
@@ -142,7 +160,7 @@ function heading(v) {
 function spawn(b) {
   dest = b;
   orbit = first = false;
-  boost = zoom = 1;
+  zoom = 1;
   vel.set(0, 0, 0);
   probeAt = -20;
   record(b.id);
@@ -304,6 +322,7 @@ function advance(now) {
   if (!j.switched && u >= 0.46) {
     j.switched = true;
     if (site) {
+      deploy(0);
       site.dispose();
       site = null;
       scene.add(ship);
@@ -435,16 +454,32 @@ function radar() {
   c.restore();
 }
 const { sin, cos } = Math;
+const skyRates = [
+  [300, '5 min/s'],
+  [1800, '30 min/s'],
+  [21600, '6 hr/s'],
+  [1, '1×'],
+  [0, 'Paused'],
+];
+let rate = reduce ? 3 : 0;
+function showTime() {
+  const date = simulationDate(),
+    text = date.toISOString();
+  $('#skyRate').textContent = skyRates[rate][1];
+  $('#skyRate').parentElement.title = 'Change sky speed (Y) · ' + text.slice(0, 10) + ' UTC';
+  $('#skyTime').textContent = 'SIM ' + text.slice(11, 16) + ' UTC';
+}
 function telemetry() {
   if (site) {
     $('#clock').textContent = 'Local ' + timeName(site.phase);
     $('#phase').value = site.phase * 1000;
     return;
   }
+  showTime();
   $('#alt').innerHTML = label(
     distLabel(Math.max(0, pos.distanceTo(dest.pos) - (dest.deep ? 0 : dest.r))),
   );
-  $('#speed').innerHTML = label(distLabel(vel.length()) + '/s');
+  $('#speed').innerHTML = label(distLabel(orbit ? orbitSpeed(pos, dest) : vel.length()) + '/s');
   radar();
   const tag = $('#tag');
   tag.hidden = true;
@@ -586,7 +621,10 @@ function panel(a) {
       (b.giant ? 'The platform is fictional. There is no solid ground to stand on here. ' : '') +
       (b.i >= 10
         ? 'Distant views are artistic models. '
-        : 'Solar positions are frozen at 2 Jan 2027, 12:00 UTC. ') +
+        : skyGuide(b.id) +
+          'Simulated sky on ' +
+          simulationDate().toISOString().slice(0, 10) +
+          '. Use Y to change the pace of the sky in flight. ') +
       (b.site ? 'Terrain, weather and local time are simulated.' : '') +
       '</p>' +
       button('atlas', 'Star atlas', 'orbit', 'primary') +
@@ -609,10 +647,11 @@ function panel(a) {
         ['Hide controls / full screen', 'V F'],
         ['Choose craft', '1 2 3'],
         ['Inspect the hull', 'X'],
+        ['Sky clock speed / pause', 'Y'],
       ]
         .map(([s, k]) => row(s, keys(k)))
         .join('') +
-      '<p>Drag the sky to steer. Scroll to change your field of view. The scanner shows relative bearings on a compressed distance scale. Jump by choosing a marker or a destination in the atlas. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Solar positions are a fixed snapshot. Travel speeds, surface scenery, cloud platforms, weather and deep-space views are simulated. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
+      '<p>Drag the sky to steer. Scroll to change your field of view. The scanner shows relative bearings on a compressed distance scale. Jump by choosing a marker or a destination in the atlas. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. Use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
   }
   const pane = $('.panel');
   pane.innerHTML =
@@ -673,6 +712,12 @@ function action(a) {
   if (transition || boot) return;
   if (['atlas', 'hangar', 'log', 'help', 'info'].includes(a)) return panel(a);
   switch (a) {
+    case 'skyrate':
+      if (site) return;
+      rate = (rate + 1) % skyRates.length;
+      showTime();
+      notice('Sky clock · ' + skyRates[rate][1] + ' · ' + simulationDate().toISOString().slice(0, 10));
+      return;
     case 'inspect':
       return inspect();
     case 'fly':
@@ -768,6 +813,7 @@ window.addEventListener('keydown', (e) => {
   held.add(e.code);
   const a = {
     KeyX: 'inspect',
+    KeyY: 'skyrate',
     KeyM: 'atlas',
     KeyH: 'hangar',
     KeyJ: 'log',
@@ -785,7 +831,11 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyR') {
     if (site) action('return');
-    else spawn(dest);
+    else {
+      boost = 1;
+      $('#notice').style.opacity = 0;
+      spawn(dest);
+    }
   }
   if (e.code === 'KeyT' && site) action('torch');
   if (e.code === 'KeyN' && site) {
@@ -864,6 +914,7 @@ $$('[data-key]').forEach((el) => {
 });
 const axis = (p, n) => Number(held.has(p)) - Number(held.has(n));
 function flight(dt, u) {
+  if (!transition && dt > 0) animateSystem(dt * skyRates[rate][0], dest, pos);
   const moving = V(
       axis('KeyD', 'KeyA') + stick.x,
       axis('KeyE', 'KeyQ'),
@@ -879,7 +930,7 @@ function flight(dt, u) {
     const v = pos
       .clone()
       .sub(dest.pos)
-      .applyAxisAngle(V(0, 1, 0), 0.133 * dt);
+      .applyAxisAngle(V(0, 1, 0), ORBIT_RATE * dt);
     pos.copy(dest.pos).add(v);
     heading(v.negate());
   }
@@ -897,43 +948,26 @@ function flight(dt, u) {
     }
   }
   cam.updateProjectionMatrix();
-  let d = pos.distanceTo(dest.pos),
-    r = dest.r;
-  const speed = clamp((d - r) * 0.26, r * 0.036, r * 1e7) * (fast ? 6 : 1) * ships[model][4] * boost;
   if (!transition && !orbit) {
-    const want = moving.clone().applyQuaternion(cam.quaternion).multiplyScalar(speed);
-    vel.lerp(want, 1 - Math.exp(-dt * (moving.lengthSq() ? 5 : 10)));
-    if (vel.length() < 0.1) vel.setScalar(0);
-    const displacement = vel.clone().multiplyScalar(dt);
-    // Sweep the path before moving, including boosted passes near a small body.
-    let best = displacement.length();
-    const dir = displacement.clone().normalize();
-    if (best > 0)
-      for (const b of catalog) {
-        if (b.id === 'orion' || b.id === 'andromeda') continue;
-        const toward = b.pos.clone().sub(pos),
-          at = toward.dot(dir),
-          floor = b.r * (b.id === 'sgr' ? 1.7 : 1.024);
-        if (at < 0 || at > best + floor) continue;
-        const perp = toward.lengthSq() - at * at;
-        if (perp < floor * floor) {
-          best = Math.min(best, Math.max(0, at - Math.sqrt(floor * floor - perp)));
-          vel.setScalar(0);
-        }
-      }
-    pos.addScaledVector(dir, best);
-    const close = catalog
-      .filter((b) => b.pos.distanceTo(pos) < b.r * 4 && b.pos.distanceTo(pos) < d)
-      .sort((a, b) => a.pos.distanceTo(pos) - b.pos.distanceTo(pos))[0];
-    if (close && close !== dest) {
+    const close = drive({
+      position: pos,
+      velocity: vel,
+      direction: moving.clone().applyQuaternion(cam.quaternion),
+      seconds: dt,
+      body: dest,
+      bodies: catalog,
+      multiplier: (fast ? 6 : 1) * ships[model][4] * boost,
+    });
+    if (close !== dest) {
       dest = close;
       record(close.id);
       refresh();
     }
   }
-  compose(scene, pos, sim);
+  compose(scene, pos, dest);
   key.position.copy(lightAt(dest));
   key.position.multiplyScalar(10);
+  deploy(0);
   ship.visible = !first;
   const s = Math.min(1, cam.aspect * 0.95);
   const warp = transition?.kind === 'warp' && !reduce;
@@ -990,7 +1024,11 @@ function walk(dt, u) {
     cam.position.y += s * s * 33;
     cam.rotation.x -= 0.95 * s;
     ship.position.y = 0.61 + s * s * 22;
-  } else ship.position.y = 0.61 + 0.016 * sin(sim * 2);
+    deploy(1 - T.MathUtils.smoothstep(s, 0.06, 0.32));
+  } else {
+    ship.position.y = 0.61;
+    deploy(1);
+  }
   site.update(dt, sim, cam);
   site.reflect(renderer, ship);
   renderer.render(site.env, cam);
@@ -999,9 +1037,9 @@ let last = 0,
   readAt = -1,
   boot = true;
 function frame(now) {
-  let dt = Math.min(0.08, (now - last) / 1000);
+  let dt = last && !document.hidden ? Math.min(site ? 0.08 : 0.25, Math.max(0, (now - last) / 1000)) : 0;
   last = now;
-  if (mod) dt = 0;
+  if (mod || boot) dt = 0;
   sim += dt;
   if (amp) {
     amp.gain.setTargetAtTime(
@@ -1016,7 +1054,7 @@ function frame(now) {
     );
   }
   if (boot) {
-    compose(scene, pos, sim);
+    compose(scene, pos, dest);
     if (!tex.earth.image || !tex.clouds.image || !tex.stars.image) {
       requestAnimationFrame(frame);
       return;
@@ -1045,6 +1083,7 @@ spawn(dest);
 $('#loading small').textContent = 'Loading Earth orbit';
 requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => {
+  last = 0;
   resetKeys();
   if (document.hidden && amp) amp.gain.value = 0;
 });

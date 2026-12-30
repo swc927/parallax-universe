@@ -11,7 +11,7 @@ function hangarFloor() {
     'varying vec2 p; void main() {p=position.xy;',
   );
   const fragmentShader = `
- uniform sampler2D tDiffuse;
+ uniform sampler2D tDiffuse; uniform vec3 lamp;
  varying vec4 vUv;
  varying vec2 p;
  void main(){
@@ -27,7 +27,7 @@ function hangarFloor() {
  float falloff=exp(-r*r*.048);
  vec3 col=vec3(.009,.016,.024)*(.5+falloff)*(n*.245+.75);
  col+=reflected*falloff*.31;
- col+=vec3(.034,.0004,.0001)*exp(-pow(abs(r-1.65),2.)*1.72);
+ col+=lamp*.013*exp(-pow(abs(r-1.65),2.)*1.72);
  float ring=1.-smoothstep(.004,.012+fwidth(r),abs(r-2.46));
  float border=1.-smoothstep(.003,.007+fwidth(r),abs(r-2.515));
  col+=vec3(.048,.093,.15)*(ring+.27*border);
@@ -42,6 +42,7 @@ function hangarFloor() {
     clipBias: 0.002,
     shader: { ...base, vertexShader, fragmentShader },
   });
+  mirror.material.uniforms.lamp = { value: new T.Color() };
   mirror.rotation.x = -Math.PI / 2;
   mirror.position.y = -0.695;
   return mirror;
@@ -83,13 +84,28 @@ export function inspectionRoom(renderer, source, equip, exit) {
   const light = (rgb, strength, x, y, z) => {
     const l = new T.DirectionalLight(rgb, strength);
     l.position.set(x, y, z);
+    if (z === 1 && y > 0) {
+      l.castShadow = true;
+      l.shadow.mapSize.set(1536, 1536);
+      Object.assign(l.shadow.camera, {
+        left: -2.38,
+        right: 2.38,
+        top: 2.38,
+        bottom: -2.38,
+        near: 0.3,
+        far: 11,
+      });
+      l.shadow.camera.updateProjectionMatrix();
+      l.shadow.normalBias = 0.003;
+      l.shadow.bias = -0.00016;
+    }
     room.add(l);
   };
   light(0xc9e4ff, 1.47, -3, 5, 1);
   light(0x92c6ff, 1.49, 2, 2.8, -4);
-  light(0xff4324, 0.38, 3, -1, 1);
+  light(0xffc486, 0.42, 3, -1, 1);
   light(0x759acb, 1.04, -3, -6, 3);
-  const led = new T.PointLight(0xff1c11, 1.15, 3.3, 2);
+  const led = new T.PointLight(0xffffff, 0.72, 3.3, 2);
   led.position.set(0, -0.745, 0.37);
   room.add(led);
   let current, theta, elev, zoom, drag, dirty, lastSize;
@@ -118,8 +134,13 @@ export function inspectionRoom(renderer, source, equip, exit) {
   }
   function select(i) {
     current = (i + 3) % 3;
+    led.color.set(ships[current][2]);
+    floor.material.uniforms.lamp.value.copy(led.color);
+    panel.style.setProperty('--lamp', ships[current][2]);
     if (!models[current]) {
       const craft = source(current).clone();
+      const legs = craft.getObjectByName('Landing gear');
+      if (legs) legs.visible = false;
       craft.position.setScalar(0);
       craft.scale.setScalar(1);
       craft.rotation.set(0, 0, 0);
@@ -207,7 +228,13 @@ export function inspectionRoom(renderer, source, equip, exit) {
       cam.position.setFromSphericalCoords(range, Math.PI / 2 - elev, theta);
       cam.lookAt(0, [0.01, -0.19, -0.075][current], 0);
       floor.visible = elev > 0.026;
-      renderer.render(room, cam);
+      const shadows = renderer.shadowMap.enabled;
+      renderer.shadowMap.enabled = true;
+      try {
+        renderer.render(room, cam);
+      } finally {
+        renderer.shadowMap.enabled = shadows;
+      }
       dirty = false;
     },
   };

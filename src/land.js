@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { Water } from 'three/addons/objects/Water.js';
 import { V, texture, random, shader, clamp, pi } from './space.js';
-import { flare } from './craft.js';
+import { flare, ships } from './craft.js';
 
 const { sin, cos, pow, abs, hypot, floor } = Math;
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
@@ -553,8 +553,8 @@ export function siteScene(b, ship) {
     }),
   );
   env.add(storm);
-  // A pair of red lights illuminates the real landing surface below the emitters.
-  const spill = [-1, 1].map(() => new T.PointLight(0xff1408, 2.35, 4.3, 2));
+  // A pair of lights illuminates the real landing surface below the emitters.
+  const spill = [-1, 1].map(() => new T.PointLight(0xffffff, 2.45, 4.3, 2));
   env.add(...spill);
   const torch = new T.PointLight(0xffeddc, 0, 21);
   env.add(torch);
@@ -575,6 +575,7 @@ export function siteScene(b, ship) {
     craft: ship,
     setCraft(index, current) {
       state.craft = current;
+      for (const lamp of spill) lamp.color.set(ships[index][2]);
       spill.forEach((l, j) =>
         l.position.set((j ? 1 : -1) * (index === 1 ? 1.04 : 0.87), 0.37, index === 1 ? 1.14 : 0.38),
       );

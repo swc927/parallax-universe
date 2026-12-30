@@ -25,62 +25,95 @@ try {
   await page.goto(input.href);
   await page.locator('#loading').waitFor({ state: 'hidden' });
 
-  async function capture(label, landed) {
-    // Read the composited frame (not the WebGL back buffer). The sample excludes
-    // the craft selector, status toast and all other red UI or text.
+  // Frame regions use this test's fixed 1024 × 640 viewport. Keep the HUD,
+  // selection cards, tooltips and the reflected ship on the hangar floor out.
+  async function capture(stage, name) {
+    const label = name ? stage + '-' + name : stage;
     await page.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
     );
     const image = await page.screenshot({ path: join(output, label + '.png') });
     const result = await page.evaluate(
-      async ({ png, landed }) => {
+      async ({ png, stage, name }) => {
         const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
         const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-        const x = Math.floor(bitmap.width * (landed ? 0.32 : 0.25));
-        const y = Math.floor(bitmap.height * (landed ? 0.4 : 0.5));
-        const w = Math.floor(bitmap.width * 0.37),
-          h = Math.floor(bitmap.height * (landed ? 0.31 : 0.28));
+        const flight = stage === 'flight' || stage === 'first-person';
+        const landed = stage === 'day' || stage === 'night';
+        const [x, y, w, h] = landed
+          ? [363, 284, 298, 149]
+          : flight
+            ? [288, 368, 364, 112]
+            : [108, 349, 812, 167];
         const canvas = new OffscreenCanvas(w, h);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(bitmap, -x, -y);
         bitmap.close();
         const buf = ctx.getImageData(0, 0, w, h).data;
         let bright = 0,
-          ground = 0,
-          first = w,
-          last = 0;
+          count = 0;
+        const columns = new Uint16Array(w),
+          rgb = [0, 0, 0];
         for (let i = 0; i < buf.length; i += 4) {
-          const [r, g, b] = [buf[i], buf[i + 1], buf[i + 2]];
+          const r = buf[i],
+            g = buf[i + 1],
+            b = buf[i + 2];
           const col = (i / 4) % w,
-            row = Math.floor(i / 4 / w);
-          // A second patch on the lakeshore below all three hulls, away from the emissive grid.
-          if (landed && row + y >= 411) {
-            if (row + y < 441 && col + x >= 448 && col + x < 576 && r - Math.max(g, b) > 35) ground++;
+            px = col + x,
+            py = Math.floor(i / 4 / w) + y;
+          // The blue limb of Earth otherwise reads as an ice-blue emitter.
+          if (flight && px > 515 && (px < 560 || py < 430)) continue;
+          if (landed && py >= 404) {
+            // Two lakeshore patches just below the hulls. The terrain and
+            // time of day stay fixed while we change the active craft.
+            if (py >= 411 && px >= 405 && px < 620 && (px < 480 || px >= 545)) {
+              rgb[0] += r;
+              rgb[1] += g;
+              rgb[2] += b;
+              count++;
+            }
             continue;
           }
-          if (r < 170 || g > r * 0.55 || b > r * 0.42) continue;
+          // Test hue and chroma separately from brightness. White reflections
+          // are common, as are warm red highlights in the previous release.
+          const cyan = b > 178 && b - r > 56 && g - r > 0.68 * (b - r);
+          const gold = r > 180 && r - b > 38 && g - b > 0.47 * (r - b) && r > g;
+          const violet = b > 178 && b - g > 46 && r - g > 11;
+          const match = name
+            ? { Vesper: cyan, Kestrel: gold, Halo: violet }[name]
+            : cyan || gold || violet;
+          if (!match) continue;
+          columns[col]++;
           bright++;
-          first = Math.min(first, col);
-          last = Math.max(last, col);
         }
-        return { bright, ground, spread: Math.max(0, last - first) };
+        // Isolated hot pixels cannot extend the apparent width of an array.
+        const first = columns.findIndex((n) => n >= 2);
+        const last = columns.findLastIndex((n) => n >= 2);
+        const ground = count ? rgb.map((v) => Math.round((v / count) * 10) / 10) : undefined;
+        return { bright, spread: last - first, ground };
       },
-      { png: image.toString('base64'), landed },
+      { png: image.toString('base64'), stage, name },
     );
     console.log(label, result);
     return result;
   }
 
   async function checkFleet(stage) {
+    const patches = [];
     for (const [i, name] of names.entries()) {
       await page.keyboard.press(String(i + 1));
       assert.equal(await page.locator('#craft strong').textContent(), name);
-      const label = stage + '-' + name;
-      const { bright, ground, spread } = await capture(label, stage !== 'flight');
-      // Both extent and intensity matter. One tiny status lamp cannot pass alone.
-      if (stage !== 'flight' && ground < 200)
-        errors.push(label + ' has no visible red light on the ground');
-      if (bright < 500 || spread < 150) errors.push(label + ' has no substantial red array');
+      const { bright, ground, spread } = await capture(stage, name);
+      if (bright < 150 || spread < 115) errors.push(stage + ' lacks distributed ' + name + ' lights');
+      if (ground) patches.push(ground);
+    }
+    if (stage === 'flight') return;
+    // Ground colour depends on the terrain and ambient light. Compare the
+    // same patches across models to isolate each vehicle's contribution.
+    const tints = patches.map(([r, g, b]) => [g - r, Math.min(r - g, g - b), b - g]);
+    for (const [i, name] of names.entries()) {
+      const other = tints.filter((_, j) => j !== i).map((p) => p[i]);
+      if (Math.max(...patches[i]) < 24 || tints[i][i] < Math.max(...other) + 3)
+        errors.push(stage + ' lacks distinctive ground lighting for ' + name);
     }
   }
 
@@ -93,8 +126,9 @@ try {
   for (const [i, name] of names.entries()) {
     await press(String(i + 1));
     assert.equal(await preview.locator('h2').textContent(), name);
-    const result = await capture('hangar-' + name, false);
-    if (result.bright < 600) errors.push('Missing visible LEDs in ' + name + ' inspection');
+    const result = await capture('hangar', name);
+    if (result.bright < 500 || result.spread < 275)
+      errors.push('Missing visible LEDs in ' + name + ' inspection');
   }
   await page.locator('[data-view=in]').click();
   const zoomed = await page.screenshot();
@@ -111,7 +145,7 @@ try {
   await checkFleet('flight');
   await page.keyboard.press('c');
   await page.locator('#aim').waitFor({ state: 'visible' });
-  const empty = await capture('first-person', false);
+  const empty = await capture('first-person');
   if (empty.bright >= 50) errors.push('Craft lights remain in the first-person view');
   await page.keyboard.press('c');
   await page.keyboard.press('l');
@@ -136,7 +170,7 @@ try {
   assert.equal(await page.locator('#craft strong').textContent(), 'Halo');
   assert.deepEqual(errors, []);
   console.log(
-    'PASS | Hangar, rotation, pilot selection, red arrays in flight and red spill on the ground by day and night for three models. Clean first-person view.',
+    'PASS | Hangar, rotation, pilot selection, cyan, gold and violet lights in flight and distinct ground illumination by day and night. Clean first-person view.',
   );
 } finally {
   await browser.close();
