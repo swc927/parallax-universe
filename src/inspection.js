@@ -119,21 +119,21 @@ export function inspectionRoom(renderer, source, equip, exit) {
     icon('cam') +
     `</button></div>
  <div class="inspect-bottom"><div>Drag to rotate &nbsp; · &nbsp; Scroll or use + / − to zoom</div><section>
- <button class="circle glass" data-view="prev" aria-label="Previous UFO">` +
+ <button class="circle glass" data-view="prev" aria-label="Previous craft">` +
     icon('arrow') +
     `</button>
  <button class="pill primary" data-view="use"></button>
- <button class="circle glass" data-view="next" aria-label="Next UFO">` +
+ <button class="circle glass" data-view="next" aria-label="Next craft">` +
     icon('arrow') +
     `</button></section></div>`;
   function reset() {
-    theta = [-0.34, -0.38, -0.32][current];
-    elev = [0.286, 0.395, 0.362][current];
+    theta = [-0.34, -0.38, -0.32, -0.32, -0.49, -0.44][current];
+    elev = [0.286, 0.395, 0.362, 0.552, 0.43, 0.336][current];
     zoom = 1;
     dirty = true;
   }
   function select(i) {
-    current = (i + 3) % 3;
+    current = (i + ships.length) % ships.length;
     led.color.set(ships[current][2]);
     floor.material.uniforms.lamp.value.copy(led.color);
     panel.style.setProperty('--lamp', ships[current][2]);
@@ -184,7 +184,8 @@ export function inspectionRoom(renderer, source, equip, exit) {
       drag = null;
     },
     key(e) {
-      if (/^Digit[123]$/.test(e.code)) select(+e.code.slice(-1) - 1);
+      const number = Number(e.code.slice(5));
+      if (e.code.startsWith('Digit') && number > 0 && number <= ships.length) select(number - 1);
       run(
         {
           ArrowLeft: 'prev',
@@ -222,11 +223,12 @@ export function inspectionRoom(renderer, source, equip, exit) {
       cam.aspect = aspect;
       // Leave room for the wing tips and control bar when viewing the keel.
       const steep = T.MathUtils.smoothstep(Math.abs(elev), 0.42, 1.18);
-      const range = ([7.66, 8.75, 7.88][current] + steep * 1.97) / Math.min(aspect, 1.5);
+      const range =
+        ([7.66, 8.75, 7.88, 8.22, 8.95, 8.97][current] + steep * 1.97) / Math.min(aspect, 1.5);
       cam.zoom = zoom;
       cam.updateProjectionMatrix();
       cam.position.setFromSphericalCoords(range, Math.PI / 2 - elev, theta);
-      cam.lookAt(0, [0.01, -0.19, -0.075][current], 0);
+      cam.lookAt(0, [0.01, -0.19, -0.075, -0.016, -0.014, -0.058][current], 0);
       floor.visible = elev > 0.026;
       const shadows = renderer.shadowMap.enabled;
       renderer.shadowMap.enabled = true;

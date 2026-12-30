@@ -2,7 +2,7 @@ import { makeEphemeris } from './ephemeris.js';
 import { nearbySpace } from './companions.js';
 import * as T from 'three';
 import { catalog, sky, LY, AU } from './catalog.js';
-import solar from './solar.json';
+import solar from './solar.json' with { type: 'json' };
 import { flare } from './craft.js';
 export const V = (...p) => new T.Vector3(...p);
 export const clamp = T.MathUtils.clamp,
@@ -38,7 +38,9 @@ for (const b of catalog) {
     let [a, d, l] = sky[b.id];
     a *= pi / 12;
     d *= pi / 180;
-    b.pos = V(Math.cos(a) * Math.cos(d), Math.sin(a) * Math.cos(d), Math.sin(d)).multiplyScalar(l * LY);
+    b.pos = V(Math.cos(a) * Math.cos(d), Math.sin(a) * Math.cos(d), Math.sin(d)).multiplyScalar(
+      l * LY,
+    );
   } else continue;
   b.pos.applyMatrix4(transform);
 }
@@ -117,14 +119,29 @@ export function shader(uniforms, frag, params = {}) {
   });
 }
 const planetFrag = `
- uniform sampler2D dayTex,nightTex,cloudTex,ringTex; uniform vec4 occluders[4];
+ uniform sampler2D dayTex,nightTex,cloudTex,ringTex,reliefTex,grainTex; uniform vec4 occluders[4];
  uniform vec3 sunDir,atmo,axis; uniform float t;uniform int idx; uniform bool star;
+ // The meridional tangent is computed after the body's axial tilt and spin.
+ // Suppress the derivative at the poles instead of normalising a zero vector.
+ vec3 slopeNormal(vec3 n,vec2 slope){
+   vec3 east=cross(axis,n);
+   east/=max(.05,length(east));
+   return normalize(n+east*slope.x+cross(n,east)*slope.y);
+ }
+ float heightAt(vec2 p){
+   return sqrt(max(.00001,dot(texture2D(dayTex,p).rgb,vec3(.31,.56,.13))));
+ }
+ vec2 gradient(vec2 uv){
+   vec2 delta=1.25/vec2(textureSize(dayTex,0));
+   return vec2(heightAt(uv-vec2(delta.x,0))-heightAt(uv+vec2(delta.x,0)),
+     heightAt(uv-vec2(0,delta.y))-heightAt(uv+vec2(0,delta.y)));
+ }
  void main(){
  vec3 n=normalize(norm),v=normalize(cameraPosition-wp),L=sunDir;
  float h=dot(n,L),face=max(0.,dot(v,n)),edge=pow(1.-face,2.6);
  vec2 surfaceUV=vUv;
  // Slowly shear the gas bands in alternating directions at different latitudes.
- if(idx==5||idx==6||idx==8||idx==3){
+ if(idx==5||idx==6||idx==7||idx==8||idx==3){
  float bands=sin(36.*vUv.y)+.46*sin(74.*vUv.y);
  surfaceUV.x+=.009*bands*sin(t*.037+vUv.y*7.);
  }
@@ -137,26 +154,59 @@ const planetFrag = `
  else{
  float daylight=smoothstep(-.1,.19,h),d=pow(max(.0,h),.67);
  vec3 col=raw*1.15;
+ vec2 tiles=surfaceUV*vec2(92.,46.);
+ float detail=texture2D(grainTex,tiles).r-.5;
+ float fine=texture2D(grainTex,tiles*6.).r-.5;
+ float polar=1.-smoothstep(.92,1.,abs(dot(n,axis)));
  if(idx==11)col=raw.bgr*vec3(.9,.65,.78)+raw.r*.19;
  if(idx==14)col=raw*vec3(.8,1.35,2.)+vec3(.01,.1,.16);
  if(idx==0){
  vec2 uv=vUv+vec2(t*.00017+.003*sin(vUv.y*24.+t*.026),.0014*sin(vUv.x*11.+t*.045));
  float cloud=texture2D(cloudTex,uv).r;
- float shadow=texture2D(cloudTex,uv+vec2(.00075,.00032)).r;
- float sea=smoothstep(.018,.077,raw.b-raw.r)*smoothstep(.006,.06,raw.b-raw.g);
+ vec3 east=normalize(cross(axis,n)+vec3(.0000001));
+ vec2 shift=vec2(.5*dot(L,east),dot(L,cross(n,east)))*.00073/max(.22,h);
+ float shadow=texture2D(cloudTex,uv+shift).r;
+ vec3 relief=texture2D(reliefTex,vUv).rgb;
+ float sea=smoothstep(.21,.81,relief.b);
+ vec2 reliefXY=relief.rg*2.-vec2(256./255.);
+ vec3 landNormal=slopeNormal(n,clamp(reliefXY*1.08,vec2(-.55),vec2(.55))*polar);
+ float reliefLight=max(0.,dot(landNormal,L));
+ vec2 wave=vec2(detail,fine)*.11;
+ vec3 waterNormal=slopeNormal(n,wave*polar);
+ float spec=max(0.,dot(reflect(-L,waterNormal),v));
+ float fresnel=.035+.7*pow(1.-face,5.);
+ float shine=(pow(spec,39.)*.42+pow(spec,164.)*1.8)*sea*(.48+fresnel*6.)*smoothstep(0.,.24,h);
+ float high=texture2D(cloudTex,uv*vec2(9.,6.)+vec2(t*.00026,0.)).r;
+ cloud=clamp(cloud*(.95+.12*high)+.046*high*cloud,0.,1.);
+ float bodyShade=clamp(1.+(reliefLight-max(0.,h))*1.85,.35,1.52);
  col=mix(raw*vec3(.95,.99,.96),vec3(.003,.036,.134)+raw*.36,sea);
- col*=1.-.54*shadow;
- float shine=pow(max(0.,dot(reflect(-L,n),v)),33.)*sea;
- col+=vec3(.85,.92,1.)*shine*.67;
- col=mix(col,vec3(1.12,1.17,1.26),pow(cloud,.9));
+ col*=mix(bodyShade*(1.+detail*.32),1.,sea)*(1.-.63*shadow);
+ col+=vec3(1.,.94,.78)*shine;
+ float cloudEdge=clamp(cloud-shadow,-.4,.4);
+ col=mix(col,vec3(1.12,1.17,1.26)*(1.+.52*cloudEdge),pow(cloud,.91));
  vec3 dark=vec3(.0009,.0025,.008)+raw*.017;
  vec3 cities=texture2D(nightTex,vUv).rgb;
  dark+=cities*vec3(2.8,1.75,1.04)*(1.-cloud*.63);
  col=mix(dark,col*(d*1.12+.07)+vec3(.006,.03,.096)*(1.-face),daylight);
  col+=vec3(.18,.055,.012)*exp(-abs(h)*14.)*edge;
  } else{
+ bool gas=idx==3||idx==5||idx==6||idx==7||idx==8;
+ if(gas){
+    // Turbulent fine structure beneath the measured bands.
+    vec2 swirl=surfaceUV*vec2(12.,22.)+vec2(.002*t,0.);
+    swirl.x+=sin(surfaceUV.y*237.+detail*.3)*.09;
+    float wisps=texture2D(cloudTex,swirl).r;
+    col*=1.+.154*(wisps-.3)+.058*detail;
+    col+=atmo*pow(max(0.,dot(reflect(-L,n),v)),9.)*.037;
+ }else{
+    // Photometric relief proxy for rocky worlds without a height map.
+    vec2 xy=clamp(gradient(surfaceUV)*1.55,vec2(-.4),vec2(.4));
+    vec3 roughN=slopeNormal(n,(xy+vec2(detail,fine)*.073)*polar);
+    d*=clamp(1.+(dot(roughN,L)-h)*2.15,.18,1.84);
+    col*=1.+.4*detail+.135*fine;
+    col+=vec3(.044,.042,.041)*pow(max(0.,dot(reflect(-L,roughN),v)),12.);
+ }
  if(idx==6){
- vec3 p=normalize(mat3(viewMatrix)*n);
  float s=dot(L,axis); float u=-dot(n,axis)/(abs(s)<.0001?.001:s);
  float rad=length(n+L*u);
  if(u>0. && rad>1.14 && rad<2.36)d*=1.-.78*texture2D(ringTex,vec2((rad-1.14)/1.22,.5)).a;
@@ -202,6 +252,8 @@ function globe(b) {
         nightTex: texture('night'),
         cloudTex: texture('clouds', true),
         ringTex: texture('ring'),
+        reliefTex: texture('relief', true),
+        grainTex: texture('finish', true),
         atmo: new T.Color(b.air),
         sunDir: lightAt(b),
         axis: V(),
@@ -262,7 +314,8 @@ function cluster(b) {
   const map = texture(b.id);
   const geometry = new T.PlaneGeometry(2.65, 2.65, 32, 32),
     p = geometry.attributes.position;
-  if (galaxy) for (let i = 0; i < p.count; i++) p.setZ(i, (p.getX(i) * 0.84 + p.getY(i) * 0.545) * 1.4);
+  if (galaxy)
+    for (let i = 0; i < p.count; i++) p.setZ(i, (p.getX(i) * 0.84 + p.getY(i) * 0.545) * 1.4);
   for (let i = -4; i <= 4; i++) {
     const m = shader(
       { map, slice: i, galaxy },

@@ -11,6 +11,7 @@ mkdirSync(output, { recursive: true });
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 const errors = [];
 const names = ['Vesper', 'Kestrel', 'Halo'];
+const fleet = [...names, 'Aurora', 'Peregrine', 'Nomad'];
 try {
   const page = await browser.newPage({
     viewport: { width: 1024, height: 640 },
@@ -117,7 +118,7 @@ try {
     }
   }
 
-  // Preview all three hulls without changing the pilot's active selection.
+  // Preview all six hulls without changing the pilot's active selection.
   const preview = page.locator('#inspection');
   const press = (k) => page.keyboard.press(k);
   await press('h');
@@ -130,6 +131,14 @@ try {
     if (result.bright < 500 || result.spread < 275)
       errors.push('Missing visible LEDs in ' + name + ' inspection');
   }
+  // Walk the rest of the fleet from Halo and verify wraparound in both directions.
+  for (const name of [...fleet.slice(3), fleet[0]]) {
+    await page.locator('[data-view=next]').click();
+    assert.equal(await preview.locator('h2').textContent(), name);
+  }
+  await page.locator('[data-view=prev]').click();
+  assert.equal(await preview.locator('h2').textContent(), 'Nomad');
+  await press('3');
   await page.locator('[data-view=in]').click();
   const zoomed = await page.screenshot();
   await page.mouse.move(370, 420);
@@ -162,7 +171,7 @@ try {
   await press('x');
   await page.locator('[data-view=next]').click();
   await page.locator('[data-view=use]').click();
-  assert.equal(await page.locator('#craft strong').textContent(), 'Vesper');
+  assert.equal(await page.locator('#craft strong').textContent(), 'Aurora');
   assert(await page.locator('body.landed').count());
   await press('x');
   await page.locator('[data-view=prev]').click();

@@ -33,6 +33,19 @@ float emitDistance(vec3 p) {
   float edge=length(vec3(abs(t.x-.57*(t.z+1.89)),t.y-.02,max(abs(t.z-.44)-.77,0.)));
   return min(engine,min(pod,edge));
  }
+ // Three separate rotor stators, then two families of annular exhausts.
+ if(modelKind>2.5){
+  vec3 q=vec3(abs(p.x),p.y,p.z);
+  if(modelKind<3.5){
+   float coil=min(length(q.xz-vec2(1.1345,.655)),length(q.xz-vec2(0.,-1.31)));
+   return min(length(vec2(coil-.562,q.y)),length(vec2(r-.605,q.y-.272)));
+  }
+  if(modelKind<4.5){
+   return min(length(vec2(length(q.xy-vec2(.57,.025))-.193,q.z-1.364)),
+     length(vec3(q.x-1.833,q.y-.08,max(0.,abs(q.z-.68)-.33))));
+  }
+  return length(vec2(length(vec2(q.x-.98,abs(q.y)-.182))-.118,q.z-1.548));
+ }
  return min(length(vec2(r-1.835,p.y)),length(vec2(r-.779,p.y-.042)));
 }
 `;
@@ -107,7 +120,7 @@ export function armor(color, metalness, roughness, grain, kind, tint) {
         )
         .replace('#include <opaque_fragment>', glint + '\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'parallax-coating-2';
+  m.customProgramCacheKey = () => 'parallax-coating-3';
   return m;
 }
 

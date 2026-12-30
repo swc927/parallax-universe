@@ -1,3 +1,5 @@
+import { china, cityHeight } from './dynasties.js';
+import { cretaceous } from './cretaceous.js';
 import * as T from 'three';
 import { Water } from 'three/addons/objects/Water.js';
 import { V, texture, random, shader, clamp, pi } from './space.js';
@@ -43,7 +45,8 @@ function heightMap(b) {
       (y - 0.505) * (1.45 + smooth(r, 5, 55) * 16) +
       (y - 0.28) * ridge * dist +
       sin(x * 0.08 + sin(z * 0.23)) * 0.28;
-    if (earth) h -= smooth(-z + 0.43 * x, 6, 32) * (8 + 7 * sin(x * 0.015)) * (1 - smooth(r, 190, 320));
+    if (earth)
+      h -= smooth(-z + 0.43 * x, 6, 32) * (8 + 7 * sin(x * 0.015)) * (1 - smooth(r, 190, 320));
     if (b.i === 1 || b.i === 2) {
       for (let [dx, dz, rad] of [
         [-11, -25, 12],
@@ -102,7 +105,7 @@ function skyDome(b) {
     ),
   );
 }
-function surface(b, H, env, rand) {
+function surface(b, H, env, rand, city, remember) {
   const earth = b.i === 0,
     n = 272,
     geo = new T.PlaneGeometry(1, 1, n, n),
@@ -140,7 +143,7 @@ function surface(b, H, env, rand) {
     vertexColors: true,
     roughness: 0.92,
   });
-  mat.normalScale.setScalar(0.73);
+  mat.normalScale.setScalar(earth ? 0.91 : 1.08);
   mat.onBeforeCompile = (s) => {
     s.uniforms.gravel = { value: texture('scree_diff') };
     s.fragmentShader =
@@ -149,7 +152,11 @@ function surface(b, H, env, rand) {
         '#include <map_fragment>',
         `
  vec3 tex=texture2D(map,vMapUv).rgb;float distanceM=length(vViewPosition);
- vec3 wide=texture2D(gravel,vMapUv*.23).rgb;
+ vec2 rot=mat2(.8,-.6,.6,.8)*vMapUv;
+ vec3 fleck=texture2D(map,rot*3.56).rgb;
+ vec3 wide=texture2D(gravel,rot*.23).rgb;
+ tex*=mix(vec3(1.),.64+1.36*fleck,1.-smoothstep(4.,33.,distanceM));
+ tex=mix(tex,wide,.24*smoothstep(.05,.32,wide.g));
  tex=mix(tex,wide,smoothstep(22.,115.,distanceM));
  tex=mix(tex,texture2D(gravel,vMapUv*.043).rgb,smoothstep(115.,420.,distanceM));
  tex=mix(tex,vec3(dot(tex,vec3(.333))),.31);
@@ -159,7 +166,8 @@ function surface(b, H, env, rand) {
   let land = new T.Mesh(geo, mat);
   land.receiveShadow = true;
   env.add(land);
-  const rocks = new T.IcosahedronGeometry(1, 1),
+  if (city) return;
+  const rocks = new T.IcosahedronGeometry(1, 2),
     rp = rocks.attributes.position;
   for (let i = 0; i < rp.count; i++) {
     const v = V()
@@ -168,7 +176,12 @@ function surface(b, H, env, rand) {
     rp.setXYZ(i, v.x, v.y, v.z);
   }
   rocks.computeVertexNormals();
-  const rockMat = new T.MeshStandardMaterial({ map: texture('scree_diff'), roughness: 0.86 });
+  const rockMat = new T.MeshStandardMaterial({
+    map: texture('scree_diff'),
+    normalMap: texture('scree_nor_gl', true),
+    roughness: 0.83,
+  });
+  rockMat.normalScale.setScalar(0.86);
   const stones = new T.InstancedMesh(rocks, rockMat, 1700),
     dummy = new T.Object3D();
   for (let i = 0; i < stones.count; i++) {
@@ -179,6 +192,7 @@ function surface(b, H, env, rand) {
       size = (0.025 + rand() ** 6 * (earth ? 0.9 : 0.64)) * (0.55 + r * 0.047);
     dummy.position.set(x, H(x, z) - size * 0.14, z);
     dummy.scale.set(size * (0.75 + rand()), size * (0.4 + rand() * 0.53), size);
+    if (size > 0.42) remember(x, z, Math.max(size, dummy.scale.x) * 0.9, dummy.scale.y);
     dummy.rotation.set(rand() * 0.3, a, rand() * 0.4);
     dummy.updateMatrix();
     stones.setMatrixAt(i, dummy.matrix);
@@ -192,7 +206,7 @@ function surface(b, H, env, rand) {
   stones.castShadow = stones.receiveShadow = true;
   env.add(stones);
 }
-function plants(env, H, rand) {
+function plants(env, H, rand, remember) {
   // Four intersecting foliage fans per spruce share one procedural needle texture.
   const sheet = document.createElement('canvas');
   sheet.width = 384;
@@ -258,12 +272,13 @@ function plants(env, H, rand) {
   let count = 0;
   for (let i = 0; i < 1300 && count < trees.count; i++) {
     let a = rand() * 2 * pi,
-      r = 9 + rand() * 148,
+      r = 15 + rand() * 148,
       x = cos(a) * r,
       z = sin(a) * r,
       y = H(x, z);
     if (y < -0.64 || noise(x * 0.036, z * 0.036) < 0.32) continue;
     const size = 3 + rand() * 11;
+    remember(x, z, size * 0.105, size);
     dummy.position.set(x, y - 0.1, z);
     dummy.rotation.set(0, a, 0);
     dummy.scale.set(size, size, size);
@@ -291,9 +306,63 @@ function plants(env, H, rand) {
   grass.setAttribute('position', new T.Float32BufferAttribute(blades, 3));
   grass.setAttribute('color', new T.Float32BufferAttribute(c, 3));
   grass.computeVertexNormals();
-  const field = new T.Mesh(grass, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+  const field = new T.Mesh(
+    grass,
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+  );
   field.receiveShadow = true;
   env.add(field);
+  // Close clumps have arched leaves, tapering tips and a darker fleshy midrib.
+  const verts = [],
+    tints = [],
+    fern = random(45);
+  for (let n = 0; n < 330; n++) {
+    let a = fern() * pi * 2,
+      r = 3.6 + fern() * 20;
+    const x = cos(a) * r,
+      z = sin(a) * r,
+      y = H(x, z);
+    if (y < -0.92) continue;
+    const h = 0.17 + fern() * 0.43;
+    for (let j = 0; j < 10; j++) {
+      const theta = j * 2.4 + a,
+        c = cos(theta),
+        s = sin(theta),
+        d = h * (0.42 + fern() * 0.66);
+      const pt = (u, k) => [
+        x + c * d * u * u - s * k * d * 0.08 * sin(pi * u),
+        y - 0.04 + d * (1.86 * u - 1.13 * u * u) + 0.011 * (k === 0),
+        z + s * d * u * u + c * k * d * 0.08 * sin(pi * u),
+      ];
+      for (let k of [-1, 1])
+        for (let m = 0; m < 4; m++) {
+          const u = m * 0.25,
+            r = u + 0.25;
+          for (const [i, l] of [
+            [u, 0],
+            [r, 0],
+            [u, k],
+            [u, k],
+            [r, 0],
+            [r, k],
+          ]) {
+            verts.push(...pt(i, l));
+            const f = (0.12 + 0.83 * i) * (l === 0 ? 1 : 0.71);
+            tints.push(0.19 * f, 0.36 * f, 0.062 * f);
+          }
+        }
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('color', new T.Float32BufferAttribute(tints, 3));
+  geo.computeVertexNormals();
+  const clumps = new T.Mesh(
+    geo,
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+  );
+  clumps.receiveShadow = true;
+  env.add(clumps);
   return pineTex;
 }
 function billows(scene, b, rand) {
@@ -492,11 +561,22 @@ function fauna(earth, giant, env, H, rand) {
     },
   };
 }
-export function siteScene(b, ship) {
+export function siteScene(b, ship, era = 'lake') {
+  const city = b.i === 0 && era !== 'lake' && era !== 'jehol';
+  const early = b.i === 0 && era === 'jehol';
+  const bins = new Map();
+  function remember(x, z, r, h) {
+    for (let i = Math.floor((x - r) / 8); i <= Math.floor((x + r) / 8); i++)
+      for (let j = Math.floor((z - r) / 8); j <= Math.floor((z + r) / 8); j++) {
+        const id = i * 1024 + j;
+        if (!bins.has(id)) bins.set(id, []);
+        bins.get(id).push([x, z, r * r, h]);
+      }
+  }
   const earth = b.i === 0,
     empty = b.weather === 'Vacuum',
     rand = random(37 + b.i),
-    H = heightMap(b);
+    H = city ? cityHeight(heightMap(b)) : heightMap(b);
   const env = new T.Scene(),
     sky = skyDome(b),
     amb = new T.HemisphereLight(0xd1dfff, 0x8e776e, 1),
@@ -505,24 +585,36 @@ export function siteScene(b, ship) {
   env.fog = new T.FogExp2(0xc5d6e8, 0.0028);
   key.castShadow = true;
   key.shadow.mapSize.set(1536, 1536);
-  Object.assign(key.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 2, far: 240 });
+  Object.assign(key.shadow.camera, {
+    left: -32,
+    right: 32,
+    top: 32,
+    bottom: -32,
+    near: 2,
+    far: 240,
+  });
   key.shadow.normalBias = 0.018;
   key.shadow.bias = -0.00017;
   if (b.giant) platform(env);
-  else surface(b, H, env, rand);
+  else surface(b, H, env, rand, city, remember);
   let water, normals, foliage;
   const bank = b.giant ? billows(env, b, rand) : null;
   if (earth) {
-    foliage = plants(env, H, rand);
+    if (!city && !early) foliage = plants(env, H, rand, remember);
     const buf = new Uint8Array(256 * 256 * 4);
     for (let i = 0; i < buf.length; i += 4) {
-      buf[i] = 95 + rand() * 64;
-      buf[i + 1] = 95 + rand() * 64;
+      const x = (((i / 4) % 256) * pi) / 128,
+        z = (Math.floor(i / 1024) * pi) / 128;
+      buf[i] =
+        127 + 21 * sin(13 * x + 4 * z + 2 * sin(3 * z)) + 8 * cos(31 * z + 53 * x) + rand() * 9 - 4;
+      buf[i + 1] =
+        127 + 18 * cos(17 * z + 6 * x + 3 * sin(6 * x)) + 9 * cos(29 * x - 44 * z) + rand() * 9 - 4;
       buf[i + 2] = 242;
       buf[i + 3] = 255;
     }
     normals = new T.DataTexture(buf, 256, 256);
     normals.wrapS = normals.wrapT = T.RepeatWrapping;
+    normals.minFilter = normals.magFilter = T.LinearFilter;
     normals.needsUpdate = true;
     water = new Water(new T.PlaneGeometry(2100, 2100), {
       textureWidth: 512,
@@ -530,14 +622,21 @@ export function siteScene(b, ship) {
       waterNormals: normals,
       sunColor: 0xfff9dc,
       waterColor: 0x164753,
-      distortionScale: 2.5,
+      distortionScale: 1.65,
       fog: true,
     });
     water.rotation.x = -pi / 2;
     water.position.y = -1.15;
     env.add(water);
   }
-  const { wildlife, fly } = fauna(earth, b.giant, env, H, rand);
+  const experience = city
+    ? china(env, H, random(975), era)
+    : early
+      ? cretaceous(env, H, random(830))
+      : null;
+  const { wildlife, fly } = early
+    ? { wildlife: new T.Group(), fly: () => {} }
+    : fauna(earth, b.giant, env, H, rand);
   const stormGeo = new T.BufferGeometry(),
     coords = [];
   for (let i = 0; i < 1450; i++) coords.push((rand() - 0.5) * 44, rand() * 19, (rand() - 0.5) * 44);
@@ -560,7 +659,10 @@ export function siteScene(b, ship) {
   env.add(torch);
   const globe =
     b.i === 1
-      ? new T.Mesh(new T.SphereGeometry(24, 64, 32), new T.MeshBasicMaterial({ map: texture('earth') }))
+      ? new T.Mesh(
+          new T.SphereGeometry(24, 64, 32),
+          new T.MeshBasicMaterial({ map: texture('earth') }),
+        )
       : null;
   if (globe) {
     globe.position.set(130, 127, -470);
@@ -572,6 +674,16 @@ export function siteScene(b, ship) {
   let previous = -1,
     weatherAt = null;
   const state = {
+    city,
+    era,
+    clearance(x, z) {
+      let high = experience?.clearance(x, z) || 0;
+      const near = bins.get(Math.floor(x / 8) * 1024 + Math.floor(z / 8));
+      if (near)
+        for (const [a, c, r, h] of near)
+          if ((a - x) ** 2 + (c - z) ** 2 < r) high = Math.max(high, h);
+      return high;
+    },
     craft: ship,
     setCraft(index, current) {
       state.craft = current;
@@ -583,7 +695,7 @@ export function siteScene(b, ship) {
     },
     reflect(renderer, current) {
       if (Math.abs(state.phase - previous) < 0.042 && state.weather === weatherAt) return;
-      if (current.position.y > 1.2) return;
+      if (state.local?.active && previous >= 0) return;
       const auto = renderer.shadowMap.autoUpdate;
       const material = water?.material,
         drawWater = water?.onBeforeRender;
@@ -659,14 +771,25 @@ export function siteScene(b, ship) {
     u.light.value = day;
     u.time.value = t;
     u.sun.value.copy(sun);
-    state.sun=sun;
+    state.sun = sun;
     u.overcast.value = stormy;
     env.fog.color.copy(low);
     env.fog.density = empty
       ? 0.00018
       : (b.i === 3 ? 0.018 : 0.0032) + stormy * (b.i === 4 ? 0.0045 : 0.003);
     env.environmentIntensity = 0.21 + 0.46 * day;
-    for (const light of spill) light.position.y = state.craft.position.y - 0.24;
+    for (const [j, light] of spill.entries()) {
+      const f = state.craft,
+        a = f.rotation.y,
+        x = (j ? 1 : -1) * (f.name === 'Kestrel' ? 1.04 : 0.87),
+        z = f.name === 'Kestrel' ? 1.14 : 0.38;
+      light.position.set(
+        f.position.x + cos(a) * x + sin(a) * z,
+        f.position.y - 0.24,
+        f.position.z + cos(a) * z - sin(a) * x,
+      );
+    }
+    experience?.update(dt, t, day);
     if (water) {
       const m = water.material.uniforms;
       m.time.value = t;
@@ -690,6 +813,7 @@ export function siteScene(b, ship) {
   };
   state.dispose = () => {
     env.remove(state.craft);
+    experience?.dispose?.();
     key.shadow.dispose();
     localMap.dispose();
     lake.dispose();
@@ -699,6 +823,7 @@ export function siteScene(b, ship) {
     const mats = new Set(),
       geos = new Set();
     env.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
       if (o.geometry && !o.isSprite) geos.add(o.geometry);
       if (o.material) mats.add(o.material);
     });

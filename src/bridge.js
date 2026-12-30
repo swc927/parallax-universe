@@ -67,8 +67,8 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
   const black = paint(0x070b11, 0.12, 0.59),
     edge = paint(0x8995a2, 0.78, 0.27),
     iron = paint(0x465060, 0.73, 0.32),
-    body = paint([0x263140, 0x35343b, 0x333341][model], 0.57, 0.38),
-    trim = paint([0x607886, 0xb78047, 0x837eaa][model], 0.74, 0.36),
+    body = paint([0x263140, 0x35343b, 0x333341, 0x1c393c, 0x273754, 0x463432][model], 0.57, 0.38),
+    trim = paint([0x607886, 0xb78047, 0x837eaa, 0x44b698, 0x638cb9, 0xb77560][model], 0.74, 0.36),
     brass = paint(0xbf8c55, 0.68, 0.3),
     lamp = lens(t),
     pilot = lens(0xffb25b),
@@ -112,7 +112,7 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
       coords.map(([x, y, z]) => point(x * mirror, y, compact ? Math.min(-70, z - 120) : z)),
       false,
       'catmullrom',
-      model === 1 ? 0.16 : 0.5,
+      model % 3 === 1 ? 0.16 : 0.5,
     );
     const frame = (u) => {
       const tangent = guide.getTangentAt(u),
@@ -167,7 +167,7 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
     strip(black, -width * 0.26, 24, 12, 5);
     strip(trim, width * 0.23, 25, 5, 4);
     strip(lamp, -width * 0.26, 27, 4, 3, 0.11, 0.88);
-    const bars = isRoof ? 4 : model === 2 ? 8 : 5;
+    const bars = isRoof ? 4 : model % 3 === 2 ? 8 : 5;
     for (let i = 0; i < bars; i++) {
       const u = (i + 0.5) / bars;
       strip(black, 0, 18, width + 3, 22, u - 0.018, u + 0.018);
@@ -189,12 +189,12 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
   const w = W / 2;
   const bottom = compact ? Math.min(390, H * 0.43) : 300;
   for (const side of [-1, 1]) {
-    const slope = model === 1 ? 0.45 : model === 2 ? 0.73 : 0.6;
-    const width = compact ? 28 : model === 1 ? 70 : 56;
+    const slope = [0.6, 0.45, 0.73, 0.51, 0.53, 0.69][model];
+    const width = compact ? 28 : model % 3 === 1 ? 70 : 56;
     const coords = [
       [w * slope, H * 1.1, -120],
       [w * (slope + 0.095), H * 0.94, -58],
-      [w * (model === 1 ? 0.72 : 0.84), H * (model === 1 ? 0.72 : 0.8), 20],
+      [w * (model % 3 === 1 ? 0.72 : 0.84), H * (model % 3 === 1 ? 0.72 : 0.8), 20],
       [w * 0.91, H * 0.61, 70],
       [w * 0.94, bottom * 0.83, 188],
       [w * 1.03, -60, 220],
@@ -218,7 +218,7 @@ export function buildBridge(model, aspect, compact, key, grip, monitor) {
       side,
       true,
     );
-    if (model === 2 && !compact)
+    if (model % 3 === 2 && !compact)
       rib(
         [
           [w * 0.56, H * 1.1, -170],

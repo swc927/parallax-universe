@@ -30,7 +30,7 @@ export function badge(i) {
   const alloy = `url(#${id}alloy)`,
     edge = `url(#${id}edge)`,
     glass = `url(#${id}glass)`;
-  const light = ['#64d8ff', '#ffaf54', '#b29aff'][i];
+  const light = ['#64d8ff', '#ffaf54', '#b29aff', '#55f3b8', '#619dff', '#ff795f'][i];
   // A soft outer stroke and a white-hot centre keep even a 54 px badge legible.
   function strip(d, pitch, width = 2) {
     return `<g fill="none" stroke="${light}">
@@ -79,6 +79,58 @@ export function badge(i) {
       <path d="M50 31H70M49 34H71M48 37H72" stroke="${edge}" stroke-width="1.8"/>
       <rect x="42" y="39" width="36" height="11" rx="3.8" fill="#0a0c13" stroke="${edge}" stroke-width="1.6"/>
       ${strip('M46 44.5H74', '3.5 1.4', 3.8)}`;
+  } else if (i === 3) {
+    const rotor = (x, y) => `<g transform="translate(${x} ${y})">
+      <ellipse cy="3" rx="15" ry="9" fill="#0b111e" stroke="${edge}"/>
+      <ellipse rx="12" ry="6.5" fill="#111a23" stroke="${alloy}" stroke-width="6.4"/>
+      ${strip('M-15 1C-14 13 14 13 15 1', '4 1', 2)}
+      <ellipse rx="8" ry="4" fill="#0e1217" stroke="${light}" stroke-width="1.3"/>
+      <ellipse rx="11" ry="7" stroke="#c3c3c3" stroke-width="1" stroke-dasharray="1 5"/>
+    </g>`;
+    shape = `${rotor(60, 11)}
+      ${pair(`<path d="M50 11L16 32V40L57 41L60 14Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M25 33L46 18M32 39L50 30" stroke="#212834" stroke-width="3"/>`)}
+      <ellipse cx="60" cy="30" rx="21" ry="10" fill="${alloy}" stroke="${edge}"/>
+      <path d="M43 27C43 9 77 9 77 27Q60 37 43 27Z" fill="${glass}" stroke="${edge}"/>
+      <path d="M52 30Q50 14 60 14Q70 14 68 30" stroke="${edge}"/>
+      ${strip('M42 29Q60 40 78 29', '5 1', 2)}
+      <path d="M20 37H100V46H20Z" fill="${alloy}" stroke="${edge}"/>
+      ${strip('M43 43H77', '5 1', 2)}
+      ${rotor(22, 36)}${rotor(98, 36)}`;
+  } else if (i === 4) {
+    const flank = `<path d="M59 10L5 33V38L53 42Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M48 17L6 33L45 31Z" fill="#99abbf"/>
+      <path d="M13 34H33" stroke="#202634" stroke-width="4" stroke-dasharray="2 2"/>
+      <path d="M5 30V39" stroke="${light}" stroke-width="3"/>
+      <path d="M36 42V26Q42 17 50 24L55 43Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M39 33L28 9L33 8L46 30Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M30 12L35 11" stroke="${light}" stroke-width="2.5"/>
+      <circle cx="42" cy="42" r="9" fill="#0f131b" stroke="${edge}" stroke-width="2"/>
+      <circle cx="42" cy="42" r="6" fill="#223554" stroke="${light}" stroke-width="2"/>
+      <circle cx="42" cy="42" r="3" fill="${light}"/>`;
+    shape = `<path d="M60 3L45 24L48 45H72L75 24Z" fill="${alloy}" stroke="${edge}"/>
+      <ellipse cx="60" cy="20" rx="8" ry="11" fill="${glass}" stroke="${edge}"/>
+      <path d="M52 19Q60 16 68 19M52 27Q60 25 68 27" stroke="${edge}"/>
+      <path d="M54 32H66V39H54Z" fill="#171a24"/>
+      <path d="M55 33H65M55 35H65M55 37H65" stroke="#738aa6"/>
+      ${strip('M54 42H66', '3 1', 3)}${pair(flank)}`;
+  } else if (i === 5) {
+    const pod = `<path d="M21 10H40L42 25V45L36 50H14L8 43V33Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M17 18L36 18" stroke="#cb7844" stroke-width="4"/>
+      <path d="M17 21H35M15 24H35M13 27H35" stroke="#161f2c" stroke-width="1.7"/>
+      <path d="M12 29H36L41 34V46L35 50H14L8 43V34Z" fill="#17191e" stroke="${edge}"/>
+      <path d="M14 34V44M35 34V44" stroke="${light}" stroke-width="2"/>
+      <circle cx="24" cy="34" r="5" fill="${light}" stroke="${edge}" stroke-width="1.7"/>
+      <circle cx="24" cy="45" r="5" fill="${light}" stroke="${edge}" stroke-width="1.7"/>
+      <path d="M23 34H25M23 45H25" stroke="#ffe4cf" stroke-width="3"/>`;
+    shape = `<path d="M36 44L42 12H78L84 44Z" fill="${alloy}" stroke="${edge}"/>
+      <path d="M45 9H75V14H45Z" fill="${glass}" stroke="${edge}"/>
+      <path d="M45 19H75M45 23H75M45 27H75" stroke="#2f3342" stroke-width="3"/>
+      <path d="M44 30V22H76V30" stroke="#ce803f" stroke-width="3"/>
+      <path d="M42 30H78V47H42Z" fill="#121925" stroke="${edge}"/>
+      ${strip('M46 34H74', '4 1', 3)}
+      <path d="M47 42H73" stroke="#867969" stroke-width="6" stroke-dasharray="7 2"/>
+      ${pair(pod)}`;
   } else {
     shape = `<ellipse cx="60" cy="28" rx="49" ry="18.3" stroke="${edge}" stroke-width="11.5"/>
       <ellipse cx="60" cy="28" rx="49" ry="18.3" stroke="${alloy}" stroke-width="9.5"/>

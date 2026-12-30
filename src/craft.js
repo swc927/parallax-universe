@@ -1,3 +1,4 @@
+import { extendedHull } from './starships.js';
 import { machinery } from './fittings.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { armor, diodeMatrix } from './finish.js';
@@ -28,6 +29,30 @@ export const ships = [
     'A suspended core within twin field rings. Slow approach and precise lateral control.',
     0.71,
     1.37,
+  ],
+  [
+    'Aurora',
+    'Triad',
+    '#55f3b8',
+    'Three induction rotors around a glass dome. Responsive steering for close surveys.',
+    0.92,
+    1.53,
+  ],
+  [
+    'Peregrine',
+    'Spaceplane',
+    '#619dff',
+    'Swept wings, canted fins and twin blue engines for fast, sweeping turns.',
+    1.44,
+    1.09,
+  ],
+  [
+    'Nomad',
+    'Hauler',
+    '#ff795f',
+    'A twin-hull freight ship with four drive bells and a ventral cargo bay.',
+    0.84,
+    0.74,
   ],
 ];
 const tau = Math.PI * 2;
@@ -68,7 +93,11 @@ export function makeCraft(index) {
     batch = new Map();
   const tint = new T.Color(ships[index][2]);
   const alloy = (color, m, r, damage = 1) => armor(color, m, r, damage, index, tint);
-  const shell = alloy([0x657384, 0x59616c, 0x585c72][index], 0.78, 0.358),
+  const shell = alloy(
+      [0x657384, 0x59616c, 0x585c72, 0x70807e, 0x899bb2, 0x91806a][index],
+      0.78,
+      0.358,
+    ),
     inset = alloy(0x202536, 0.68, 0.425, 0.85),
     gasket = alloy(0x0f131d, 0.38, 0.51, 0.45),
     panel = alloy(0x303846, 0.72, 0.354),
@@ -454,7 +483,7 @@ export function makeCraft(index) {
     box(0, -0.157, 0.869, 0.49, 0.145, 0.748, panel, 0, 0.056);
     for (let j = 0; j < 5; j++)
       box(0, -0.23, 0.652 + j * 0.103, 0.353, 0.026, 0.046, j === 4 ? lens : gasket);
-  } else {
+  } else if (index === 2) {
     rail(1.58, 0.188, 0, panel);
     rail(1.814, 0.024, 0, gasket);
     rail(1.42, 0.013, 0.089, lens);
@@ -524,7 +553,16 @@ export function makeCraft(index) {
     ball(0, 0.39, 0, 0.456, 0.205, 0.456, glass);
     rail(0.386, 0.009, 0.5, brass);
   }
-  machinery(index, {
+  const buildDetails = index < 3 ? machinery : extendedHull;
+  buildDetails(index, {
+    ball,
+    sensor,
+    bolts,
+    port,
+    ledArc,
+    ledBar,
+    matrix,
+    alloy,
     at,
     box,
     disk,

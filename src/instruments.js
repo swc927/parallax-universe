@@ -90,15 +90,18 @@ function field(d, hue) {
 export function paint(d, kind, s) {
   const { c, w, h, text, line, rect } = d,
     a = s.color;
-  const mode = s.ground
-    ? 'PARKED'
-    : s.orbit
-      ? 'ORBIT'
-      : s.cruise
-        ? 'CRUISE'
-        : s.fast
-          ? 'BOOST'
-          : 'MANUAL';
+  const mode =
+    s.local && !s.cruise
+      ? 'LOCAL'
+      : s.ground
+        ? 'PARKED'
+        : s.orbit
+          ? 'ORBIT'
+          : s.cruise
+            ? 'CRUISE'
+            : s.fast
+              ? 'BOOST'
+              : 'MANUAL';
   field(d, a);
   if (kind === 'pilot' || kind === 'compact') {
     const small = kind === 'compact';
@@ -111,9 +114,15 @@ export function paint(d, kind, s) {
       text(mode, 16, 105, 22, s.orbit || s.cruise ? amber : white);
       text(s.ground ? 'PAD' : '×' + s.gain, 16, 144, 26, a, 90);
       text(heading(s.yaw), 200, 144, 22, white, 93, 'right');
-      text((s.ground ? 'LCL  ' : 'SIM  ') + s.time + '   ' + s.rate, x, 20, 20, a, 230);
+      text((s.ground || s.local ? 'LCL  ' : 'SIM  ') + s.time + '   ' + s.rate, x, 20, 20, a, 230);
     }
-    text(s.ground ? 'SITE' : s.deep ? 'RANGE' : 'ALTITUDE', x, top, small ? 19 : 16, a);
+    text(
+      s.ground ? 'SITE' : s.local ? 'CLEARANCE' : s.deep ? 'RANGE' : 'ALTITUDE',
+      x,
+      top,
+      small ? 19 : 16,
+      a,
+    );
     text(s.ground ? s.site : s.alt, x, top + 32, small ? 31 : 29, white, l, 'left', 700);
     line(x, top + 54, x + l, top + 54, a + '45');
     text(s.ground ? 'CONDITIONS' : 'SPEED', x, top + 74, small ? 19 : 16, a);
@@ -141,11 +150,40 @@ export function paint(d, kind, s) {
       text(s.time, 0, -17, 24, white, 90, 'center');
       text(s.daylight ? 'DAY' : 'NIGHT', 0, 20, 17, amber, 86, 'center');
       c.restore();
+    } else if (s.local) {
+      c.save();
+      c.translate(dx + size / 2, h / 2);
+      c.strokeStyle = a + '60';
+      for (const r of [29, 49, 66]) {
+        c.beginPath();
+        c.arc(0, 0, r, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.save();
+      c.rotate(s.target);
+      c.fillStyle = amber;
+      c.beginPath();
+      c.moveTo(0, -66);
+      c.lineTo(-9, -46);
+      c.lineTo(9, -46);
+      c.fill();
+      c.restore();
+      text('PAD', 0, -10, 14, muted, 78, 'center');
+      text(s.range, 0, 11, 19, white, 85, 'center');
+      c.restore();
     } else c.drawImage(s.radar, dx, dy, size, size);
     if (!small) {
       rect(x, 155, 8, 8, s.cruise || s.orbit ? amber : '#68efcf');
       text(mode, x + 16, 159, 15, white, 83);
-      text(s.ground ? 'LCL' : '×' + s.gain, x + l, 159, 17, s.fast ? amber : a, 80, 'right');
+      text(
+        s.ground || s.local ? 'LCL' : '×' + s.gain,
+        x + l,
+        159,
+        17,
+        s.fast ? amber : a,
+        80,
+        'right',
+      );
     }
   } else if (kind === 'drive') {
     text(ships[s.model][0].toUpperCase(), 14, 21, 23, white, 125, 'left', 800);
@@ -213,7 +251,7 @@ export function paint(d, kind, s) {
     c.fill();
     c.restore();
     line(12, h - 40, w - 12, h - 40, a + '55');
-    text((s.ground ? 'LCL ' : 'UTC ') + s.time, 14, h - 19, 17, white);
+    text((s.ground || s.local ? 'LCL ' : 'UTC ') + s.time, 14, h - 19, 17, white);
     text(s.rate, w - 14, h - 19, 16, a, 110, 'right');
   }
   const glint = c.createLinearGradient(0, 0, 39, h * 0.74);

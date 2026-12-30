@@ -67,6 +67,20 @@ export function landingGear(index) {
       // Kestrel's three hardpoints sit aft of the wing sensors and under the nose keel.
       leg(0, -0.254, -1.088, Math.PI, 0.184);
       for (const s of [-1, 1]) leg(s * 1.283, -0.185, 1.051, s * 0.536, 0.214);
+    } else if (index === 3) {
+      // One hydraulic support just inside each of the three lift rotors.
+      for (let n = 0; n < 3; n++) {
+        const a = Math.PI + (n * Math.PI * 2) / 3;
+        leg(0.85 * Math.sin(a), -0.157, 0.85 * Math.cos(a), a, 0.22);
+      }
+    } else if (index === 4) {
+      leg(0, -0.186, -1.23, Math.PI, 0.22);
+      for (const side of [-1, 1]) leg(side * 0.57, -0.304, 0.82, side * 1.21, 0.255);
+    } else if (index === 5) {
+      for (const side of [-1, 1]) {
+        leg(side * 0.98, -0.419, -0.85, side * 2.24, 0.129);
+        leg(side * 0.98, -0.419, 0.75, side * 0.83, 0.129);
+      }
     } else {
       // Vesper's plate gaps avoid its six downward-facing sensors. Halo rests on the ring.
       const r = index === 0 ? 1.356 : 1.59;

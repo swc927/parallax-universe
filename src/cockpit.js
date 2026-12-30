@@ -14,15 +14,18 @@ const parked = {
   land: 'lift',
   camera: 'exit',
 };
+const lowKeys = { align: 'home', land: 'low', orbit: 'lift', skyrate: 'day' };
 const labels = {
+  home: ['PAD', 'Return to the starting pad (R)'],
+  low: ['LAND', 'Land here (B)'],
   left: ['◀', 'Look left'],
   right: ['▶', 'Look right'],
-  front: ['FRONT', 'Face forward (R)'],
+  front: ['FRONT', 'Face forward'],
   day: ['DAY / N', 'Switch day and night (N)'],
   torch: ['LAMP', 'Toggle the landing light (T)'],
   cycle: ['CYCLE', 'Run or pause local time'],
   weather: ['STORM', 'Toggle local weather'],
-  lift: ['LIFT', 'Take off (L)'],
+  lift: ['LIFT', 'Return to orbit (L)'],
   exit: ['EXIT', 'Step outside (C)'],
   log: ['LOG', 'Visit log (J)'],
   hangar: ['HANGAR', 'Change spacecraft (H)'],
@@ -33,7 +36,7 @@ const labels = {
   cruise: ['CRUISE', 'Hold forward thrust'],
   brake: ['BRAKE', 'All stop (Space)'],
   align: ['ALIGN', 'Turn to face this world'],
-  boost: ['BOOST', 'Toggle sixfold boost'],
+  boost: ['BOOST', 'Toggle boost'],
   orbit: ['ORBIT', 'Toggle automatic orbit (O)'],
   atlas: ['ATLAS', 'Star atlas (M)'],
   land: ['LAND', 'Descend to the landing site (L)'],
@@ -166,7 +169,8 @@ export function cockpit(renderer, reduced, action, input, clickSound) {
     spill.intensity = dim ? 6800 : 50000;
     sun.position.copy(s.light).normalize().applyQuaternion(s.attitude.clone().invert());
     sun.intensity =
-      (dim ? 0.58 : 2.15) * (s.ground ? T.MathUtils.smoothstep(s.light.y, -0.1, 0.14) : 1);
+      (dim ? 0.58 : 2.15) *
+      (s.ground || s.local ? T.MathUtils.smoothstep(s.light.y, -0.1, 0.14) : 1);
     scene.environment = s.map;
     scene.environmentIntensity = dim ? 0.21 : 0.79;
     scene.environmentRotation.setFromQuaternion(s.attitude.clone().invert());
@@ -198,13 +202,15 @@ export function cockpit(renderer, reduced, action, input, clickSound) {
     };
     for (const k of caps) {
       const { d, el, cap } = k;
-      const name = s.ground
-        ? k.name === 'cruise' && !s.air
-          ? 'info'
-          : parked[k.name] || k.name
-        : k.name === 'land' && !s.canLand
-          ? 'info'
-          : k.name;
+      const name = s.local
+        ? lowKeys[k.name] || k.name
+        : s.ground
+          ? k.name === 'cruise' && !s.air
+            ? 'info'
+            : parked[k.name] || k.name
+          : k.name === 'land' && !s.canLand
+            ? 'info'
+            : k.name;
       if (name !== el.dataset.deck) {
         el.removeAttribute('aria-pressed');
         el.dataset.deck = name;
@@ -252,6 +258,7 @@ export function cockpit(renderer, reduced, action, input, clickSound) {
     const state = [
       s.world,
       s.ground,
+      s.local,
       s.condition,
       s.fast,
       s.cruise,

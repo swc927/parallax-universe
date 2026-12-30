@@ -9,7 +9,7 @@ export function stencil(i) {
   const c = sheet.getContext('2d');
   c.fillStyle = '#ccd5d4';
   c.font = 'bold 99px monospace';
-  c.fillText(['VS–01', 'KS–02', 'HL–03'][i], 8, 108);
+  c.fillText(['VS–01', 'KS–02', 'HL–03', 'AU–04', 'PG–05', 'NM–06'][i], 8, 108);
   c.font = 'bold 32px monospace';
   c.fillText('LIFT  /  LOCK', 10, 165);
   for (let j = 0; j < 38; j++) c.fillRect(373 + j * 5, 47, 1 + ((j * 47) % 3), 64);
