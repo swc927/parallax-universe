@@ -17,6 +17,16 @@ npm run build
 
 Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 36 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discovered locations are stored locally when the browser permits.
 
+## Sit in the cockpit · 1.3.0
+
+1. Select **Cockpit** beside the sky clock or press **C**. Switch UFOs with **1 / 2 / 3**. Each cockpit has a different windscreen and lighting. The instruments read the same flight state as the exterior display.
+2. Drag the sky to steer. On wide screens, drag the **left throttle** up or down for forward or reverse thrust. Drag the **right stick** to turn and pitch. Release either grip to centre it. Keyboard and touch steering also work.
+3. Try **Align** to stop and face your current world. Use **−** twice to select ×0.25 for a slow approach. **Cruise** keeps thrust on while you steer. **Boost** toggles sixfold thrust. **Brake** or **Space** stops the ship and cancels automatic orbit and cruise. **Orbit** circles the current world. **Atlas** opens travel destinations.
+4. The centre display shows altitude or range, speed, flight mode, multiplier and radar. The amber pointer on the right points toward your current world. Heading is relative to the simulation axes. The overhead switches change the vehicle, sky clock, panel brightness and cabin sound, or open Help. **View** or **C** returns to the outside camera. For a clear view from the seat, **V** hides or restores the instruments and canopy.
+5. **Land** runs the assisted descent. If seated, you arrive inside the parked craft. Look around, try **Lamp**, switch day or night, run the time cycle and toggle weather where available. **Exit** lets you walk outside. **Board** or **C** takes you back to the seat. **Lift** takes off. Arriving from the outside camera still starts on foot.
+
+The cockpits and controls are original fictional designs. Narrow screens use one combined display with touch steering. The parked view is fixed to the landing spot. Neither manual touchdown nor ground taxiing is modelled.
+
 ## A moving sky in 1.2.0
 
 * Look for a gold satellite and research station around Earth. The Moon moves relative to Earth, the cloud bands drift, moons circle the outer planets and ice travels around Saturn.
@@ -35,8 +45,8 @@ The gunmetal finish uses a generated relief map, variable roughness and reflecte
 
 1. Start in Earth orbit. Drag to look, use **W A S D** to move and **Q / E** to descend or ascend. **Shift** boosts speed. **Space** brakes and **R** restores the arrival view. The scanner shows relative bearings with compressed distance.
 2. Select **Star atlas** or press **M**. Search for a destination and choose its card. **Orbit** moves the camera and craft around the body. Flight controls immediately return you to manual steering.
-3. Use **Hangar** or **1 / 2 / 3** to switch between the balanced Vesper disc, fast Kestrel delta and precision Halo ring. **C** toggles between chase and first-person views in flight.
-4. Select **Land** or press **L** for a short approach to a walkable site. Use the slider to choose the simulated local time. **N** switches between day and night and **T** turns on the torch. Weather is selectable where an atmosphere exists. **To ship** resets your position and **Take off** returns to orbit.
+3. Use **Hangar** or **1 / 2 / 3** to switch between the balanced Vesper disc, fast Kestrel delta and precision Halo ring. **C** switches between the outside view and the cockpit.
+4. Select **Land** or press **L** for a short approach to a walkable site. Use the slider to choose the simulated local time. **N** switches between day and night and **T** turns on the torch. Weather is selectable where an atmosphere exists. **To ship** resets your position on foot and **Take off** returns to orbit.
 5. **J** opens the logbook. **V** hides the controls for photography. **F** toggles full screen. **?** opens the manual. On touch devices, drag to look, steer with the joystick and use the vertical controls in flight.
 
 ## What is measured and what is imagined

@@ -1,3 +1,4 @@
+import { cockpit } from './cockpit.js';
 import { skyGuide } from './companions.js';
 import { landingGear } from './gear.js';
 import { drive, orbitSpeed, ORBIT_RATE } from './drive.js';
@@ -39,7 +40,8 @@ let renderer;
 try {
   renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 } catch (e) {
-  $('#loading small').textContent = 'WebGL 2 is unavailable. Enable hardware acceleration and reopen.';
+  $('#loading small').textContent =
+    'WebGL 2 is unavailable. Enable hardware acceleration and reopen.';
   throw e;
 }
 renderer.domElement.id = 'viewport';
@@ -104,7 +106,24 @@ function notice(s) {
   $('#notice').style.opacity = 1;
   timer = setTimeout(() => ($('#notice').style.opacity = 0), 2300);
 }
-let inspection;
+const controls = { x: 0, y: 0, z: 0 };
+let inspection,
+  cabin,
+  cruise = false,
+  burn = false;
+function disengage() {
+  cruise = burn = false;
+  cabin?.reset();
+}
+function brake() {
+  disengage();
+  if (orbit) orbitToggle();
+  vel.setScalar(0);
+}
+function gearChange(multiplier) {
+  boost = clamp(boost * multiplier, 0.125, 32);
+  notice('Flight speed ×' + boost);
+}
 const gear = [];
 const modelFor = (i) => (fleet[i] ??= makeCraft(i));
 function deploy(t) {
@@ -123,6 +142,7 @@ function inspect() {
   inspection.open(model);
 }
 function choose(i) {
+  disengage();
   if (ship) ship.removeFromParent();
   model = i;
   ship = modelFor(i);
@@ -145,7 +165,7 @@ function choose(i) {
 }
 function resize() {
   cam.aspect = innerWidth / innerHeight;
-  cam.fov = cam.aspect < 0.95 ? 70 : 54;
+  cam.fov = site ? 67 : cam.aspect < 0.95 ? 70 : 54;
   cam.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 }
@@ -159,7 +179,8 @@ function heading(v) {
 }
 function spawn(b) {
   dest = b;
-  orbit = first = false;
+  orbit = false;
+  disengage();
   zoom = 1;
   vel.set(0, 0, 0);
   probeAt = -20;
@@ -199,6 +220,7 @@ function spawn(b) {
   refresh();
 }
 function orbitToggle() {
+  disengage();
   orbit = !orbit;
   vel.set(0, 0, 0);
   if (orbit) heading(dest.pos.clone().sub(pos));
@@ -213,14 +235,17 @@ function refresh() {
         ? 'GALEX · NASA/JPL/California Institute of Technology'
         : '';
   document.body.classList.toggle('landed', !!site);
-  $('[data-a=camera]').title = site ? 'Reset landing view (C)' : 'Switch camera (C)';
+  document.body.classList.toggle('seated', first);
+  $('[data-a=camera]').title = site ? 'Board the spacecraft (C)' : 'Enter the cockpit (C)';
   $('#world').textContent = b.name;
   $('#world').classList.toggle('long', b.name.length > 7);
   $('#sector').textContent = site ? (b.giant ? 'Cloud station' : 'On foot') : b.group;
   $('#class').textContent = site ? b.site + ' · Simulation' : b.type;
   $('#unit').textContent = b.deep ? 'Range' : 'Altitude';
   $('#actions').innerHTML = site
-    ? button('lift', 'Take off', 'lift', 'primary') + button('return', 'To ship', 'ufo')
+    ? button('lift', 'Take off', 'lift', 'primary') +
+      button('seat', 'Board', 'ufo') +
+      button('return', 'To ship')
     : (b.site
         ? button('land', 'Land', 'land', 'primary')
         : button('info', 'Discover', 'info', 'primary')) +
@@ -232,6 +257,7 @@ function refresh() {
           ['Mouse', 'Look'],
           ['Shift', 'Run'],
           ['T', 'Torch'],
+          ['C', 'Board'],
           ['L', 'Take off'],
         ]
       : [
@@ -239,7 +265,7 @@ function refresh() {
           ['Mouse', 'Look'],
           ['Shift', 'Boost'],
           ['Q E', 'Down / up'],
-          ['C', 'Camera'],
+          ['C', 'Cockpit'],
         ],
   );
   $('#aim').style.display = site || first ? 'block' : 'none';
@@ -279,6 +305,7 @@ function timeName(v) {
   return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':');
 }
 function resetKeys() {
+  disengage();
   held.clear();
   stick.setScalar(0);
   drag = null;
@@ -300,7 +327,11 @@ function jump(b, kind = 'warp') {
   resetKeys();
   orbit = false;
   const title =
-    kind === 'land' ? 'Descending to ' + b.site : kind === 'lift' ? 'Returning to orbit' : 'In transit';
+    kind === 'land'
+      ? 'Descending to ' + b.site
+      : kind === 'lift'
+        ? 'Returning to orbit'
+        : 'In transit';
   transition = {
     b,
     kind,
@@ -334,7 +365,8 @@ function advance(now) {
       choose(model);
       record(dest.id, 2);
       yaw = 0;
-      pitch = -0.12;
+      pitch = first ? 0.055 : -0.12;
+      if (first) yaw = 0.15;
       vel.setScalar(0);
       site.env.environmentIntensity = 0.35;
       cam.far = 3600;
@@ -374,6 +406,33 @@ function sonar() {
   ctx.resume();
   sound = !sound;
   audioIcon();
+}
+// Brief mechanical button click through the opt-in cabin audio path.
+let switchNoise;
+function clickSound() {
+  if (!sound || !ctx || document.hidden) return;
+  if (!switchNoise) {
+    const length = Math.floor(ctx.sampleRate * 0.048);
+    switchNoise = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = switchNoise.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      const t = i / ctx.sampleRate;
+      const detent = Math.exp(-t * 365) + (t > 0.015 ? 0.45 * Math.exp(-340 * (t - 0.015)) : 0);
+      data[i] = (Math.random() - 0.5) * 0.17 * detent;
+    }
+  }
+  const src = ctx.createBufferSource(),
+    filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 1650;
+  filter.Q.value = 1.2;
+  src.buffer = switchNoise;
+  src.connect(filter).connect(ctx.destination);
+  src.onended = () => {
+    src.disconnect();
+    filter.disconnect();
+  };
+  src.start();
 }
 function audioIcon() {
   const el = $('[data-a=audio]');
@@ -500,6 +559,7 @@ function telemetry() {
     )
       continue;
     if (v.z > 1 || x < 0.24 || x > 0.82 || y < 0.15 || y > 0.69 || (x < 0.63 && y > 0.49)) continue;
+    if (first && (y > 0.535 || y < 0.21 || x > 0.76)) continue;
     tag.style.left = x * 100 + '%';
     tag.style.top = y * 100 + '%';
     tag.innerHTML =
@@ -640,7 +700,7 @@ function panel(a) {
         ['Boost / run', 'Shift'],
         ['Speed multiplier', '[ ]'],
         ['Brake / reset view', 'Space R'],
-        ['Orbit / first-person view', 'O C'],
+        ['Orbit / cockpit view', 'O C'],
         ['Land / take off', 'L'],
         ['Torch / change local time', 'T N'],
         ['Star atlas / hangar / logbook', 'M H J'],
@@ -651,7 +711,7 @@ function panel(a) {
       ]
         .map(([s, k]) => row(s, keys(k)))
         .join('') +
-      '<p>Drag the sky to steer. Scroll to change your field of view. The scanner shows relative bearings on a compressed distance scale. Jump by choosing a marker or a destination in the atlas. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. Use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
+      '<p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. The scanner shows relative bearings on a compressed distance scale. Jump by choosing a marker or a destination in the atlas. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. Use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
   }
   const pane = $('.panel');
   pane.innerHTML =
@@ -716,7 +776,9 @@ function action(a) {
       if (site) return;
       rate = (rate + 1) % skyRates.length;
       showTime();
-      notice('Sky clock · ' + skyRates[rate][1] + ' · ' + simulationDate().toISOString().slice(0, 10));
+      notice(
+        'Sky clock · ' + skyRates[rate][1] + ' · ' + simulationDate().toISOString().slice(0, 10),
+      );
       return;
     case 'inspect':
       return inspect();
@@ -732,14 +794,59 @@ function action(a) {
         document.documentElement.requestFullscreen().catch(() => notice('Full screen unavailable'));
       else notice('Use browser full screen');
       break;
+    case 'left':
+    case 'right':
+      yaw += ((a === 'left' ? 1 : -1) * pi) / 4;
+      break;
+    case 'front':
+      yaw = 0.15;
+      pitch = 0.055;
+      break;
+    case 'day':
+      site.phase = site.phase < 0.23 || site.phase > 0.77 ? 0.47 : 0.92;
+      site.auto = false;
+      refresh();
+      break;
+    case 'cruise':
+      if (orbit) orbitToggle();
+      cruise = !cruise;
+      if (!cruise) burn = false;
+      break;
+    case 'boost':
+      if (orbit) orbitToggle();
+      burn = !burn;
+      break;
+    case 'steer':
+      if (orbit) orbitToggle();
+      break;
+    case 'manual':
+      if (orbit) orbitToggle();
+      cruise = false;
+      break;
+    case 'brake':
+      resetKeys();
+      brake();
+      break;
+    case 'align':
+      resetKeys();
+      brake();
+      heading(dest.pos.clone().sub(pos));
+      break;
+    case 'plus':
+      return gearChange(2);
+    case 'minus':
+      return gearChange(0.5);
+    case 'seat':
     case 'camera':
+      disengage();
+      first = !first;
       if (site) {
-        action('return');
-        notice('View reset to the landing site');
+        action(first ? 'front' : 'return');
+        refresh();
+        notice(first ? 'Seated · Drag to look around' : 'On foot · C to board');
         break;
       }
-      first = !first;
-      notice(first ? 'First-person view' : 'Chase view');
+      notice(first ? 'Pilot seat · Drag to steer · C for outside view' : 'Chase view');
       refresh();
       break;
     case 'orbit':
@@ -807,9 +914,11 @@ window.addEventListener('keydown', (e) => {
   }
   if (mod === 'hangar' && e.code === 'KeyX') return inspect();
   if (mod || transition || boot) return;
+  if (e.code === 'Enter' && e.target.closest?.('#deck button')) return;
   if (e.target.type === 'range' && e.code.startsWith('Arrow')) return;
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE'].includes(e.code)) cruise = false;
   held.add(e.code);
   const a = {
     KeyX: 'inspect',
@@ -826,11 +935,12 @@ window.addEventListener('keydown', (e) => {
   }[e.code];
   if (a) return action(a);
   if (e.code === 'KeyV') {
+    disengage();
     $('#hud').hidden = hide = !hide;
     if (hide) notice('V to restore controls');
   }
   if (e.code === 'KeyR') {
-    if (site) action('return');
+    if (site) action(first ? 'front' : 'return');
     else {
       boost = 1;
       $('#notice').style.opacity = 0;
@@ -838,23 +948,15 @@ window.addEventListener('keydown', (e) => {
     }
   }
   if (e.code === 'KeyT' && site) action('torch');
-  if (e.code === 'KeyN' && site) {
-    site.phase = site.phase < 0.23 || site.phase > 0.77 ? 0.47 : 0.92;
-    site.auto = false;
-    refresh();
-  }
+  if (e.code === 'KeyN' && site) action('day');
   if (/^Digit[123]$/.test(e.code)) {
     choose(Number(e.code.slice(-1)) - 1);
     notice('Piloting ' + ships[model][0]);
   }
   if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
-    boost = clamp(boost * (e.code === 'BracketLeft' ? 0.5 : 2), 0.125, 32);
-    notice('Flight speed ×' + boost);
+    gearChange(e.code === 'BracketLeft' ? 0.5 : 2);
   }
-  if (e.code === 'Space') {
-    vel.setScalar(0);
-    if (orbit) orbitToggle();
-  }
+  if (e.code === 'Space' && !site) brake();
 });
 window.addEventListener('keyup', (e) => held.delete(e.code));
 window.addEventListener('blur', resetKeys);
@@ -888,6 +990,7 @@ canvas.onwheel = (e) => {
 };
 $('#stick').onpointerdown = (e) => {
   e.currentTarget.setPointerCapture(e.pointerId);
+  cruise = false;
   joystick(e);
 };
 function joystick(e) {
@@ -918,11 +1021,12 @@ function flight(dt, u) {
   const moving = V(
       axis('KeyD', 'KeyA') + stick.x,
       axis('KeyE', 'KeyQ'),
-      axis('KeyS', 'KeyW') + stick.z,
+      axis('KeyS', 'KeyW') + stick.z + controls.z - Number(cruise),
     ).clampLength(0, 1),
-    fast = held.has('ShiftLeft') || held.has('ShiftRight');
-  const turn = axis('ArrowLeft', 'ArrowRight'),
-    rise = axis('ArrowUp', 'ArrowDown');
+    fast = burn || held.has('ShiftLeft') || held.has('ShiftRight');
+  if (held.has('Space')) moving.setScalar(0);
+  const turn = axis('ArrowLeft', 'ArrowRight') - controls.x,
+    rise = axis('ArrowUp', 'ArrowDown') - controls.y;
   if (orbit && (moving.lengthSq() || turn || rise)) orbitToggle();
   yaw += turn * dt * 1.31;
   pitch = clamp(pitch + rise * dt, -1.555, 1.555);
@@ -958,6 +1062,10 @@ function flight(dt, u) {
       bodies: catalog,
       multiplier: (fast ? 6 : 1) * ships[model][4] * boost,
     });
+    if (cruise && dt > 0 && vel.lengthSq() === 0) {
+      brake();
+      notice('Approach limit · Flight stopped');
+    }
     if (close !== dest) {
       dest = close;
       record(close.id);
@@ -1002,27 +1110,68 @@ function flight(dt, u) {
   }
   streaks.visible = intensity > 0.01;
   renderer.render(scene, cam);
+  if (first && !hide) {
+    cabin ??= cockpit(renderer, reduce, action, controls, clickSound);
+    const local = dest.pos.clone().sub(pos).applyQuaternion(cam.quaternion.clone().invert());
+    cabin.draw({
+      dt,
+      t: sim,
+      model,
+      color: ships[model][2],
+      world: dest.name,
+      canLand: !!dest.site,
+      deep: dest.deep,
+      alt: distLabel(Math.max(0, pos.distanceTo(dest.pos) - (dest.deep ? 0 : dest.r))),
+      speed: distLabel(orbit ? orbitSpeed(pos, dest) : vel.length()) + '/s',
+      radar: $('#radar'),
+      pitch,
+      yaw,
+      target: Math.atan2(local.x, -local.z),
+      time: simulationDate().toISOString().slice(11, 16),
+      rate: skyRates[rate][1],
+      drive: moving.length(),
+      x: clamp(moving.x - turn, -1, 1),
+      z: moving.z,
+      stickY: clamp(-rise - moving.y * 0.55 + moving.z * 0.45, -1, 1),
+      audio: sound,
+      fast,
+      cruise,
+      orbit,
+      gain: boost * (fast ? 6 : 1),
+      light: key.position,
+      attitude: cam.quaternion,
+      map: scene.environment,
+    });
+  }
 }
 function walk(dt, u) {
-  yaw += axis('ArrowLeft', 'ArrowRight') * dt * 1.3;
-  pitch = clamp(pitch + axis('ArrowUp', 'ArrowDown') * dt, -1.53, 1.53);
-  const v = V(axis('KeyD', 'KeyA') + stick.x, 0, axis('KeyS', 'KeyW') + stick.z)
-    .clampLength(0, 1)
-    .applyAxisAngle(V(0, 1, 0), yaw);
-  const eye = site.eye,
-    q = eye.clone().addScaledVector(v, dt * (held.has('ShiftLeft') || held.has('ShiftRight') ? 9 : 3.6));
-  const r = Math.hypot(q.x, q.z);
-  if (r > 2.03 && r < (dest.giant ? 26.4 : 315) && !(dest.i === 0 && site.H(q.x, q.z) < -1.35)) {
-    eye.x = q.x;
-    eye.z = q.z;
+  if (first) {
+    yaw += (axis('ArrowLeft', 'ArrowRight') - controls.x) * dt * 1.3;
+    pitch = clamp(pitch + (axis('ArrowUp', 'ArrowDown') - controls.y) * dt, -1.25, 1.25);
+  } else {
+    yaw += axis('ArrowLeft', 'ArrowRight') * dt * 1.3;
+    pitch = clamp(pitch + axis('ArrowUp', 'ArrowDown') * dt, -1.53, 1.53);
+    const v = V(axis('KeyD', 'KeyA') + stick.x, 0, axis('KeyS', 'KeyW') + stick.z)
+      .clampLength(0, 1)
+      .applyAxisAngle(V(0, 1, 0), yaw);
+    const eye = site.eye,
+      q = eye
+        .clone()
+        .addScaledVector(v, dt * (held.has('ShiftLeft') || held.has('ShiftRight') ? 9 : 3.6));
+    const r = Math.hypot(q.x, q.z);
+    if (r > 2.03 && r < (dest.giant ? 26.4 : 315) && !(dest.i === 0 && site.H(q.x, q.z) < -1.35)) {
+      eye.x = q.x;
+      eye.z = q.z;
+    }
+    eye.y = T.MathUtils.lerp(eye.y, site.H(eye.x, eye.z) + 1.67, 1 - Math.exp(-dt * 18));
+    cam.position.copy(eye);
   }
-  eye.y = T.MathUtils.lerp(eye.y, site.H(eye.x, eye.z) + 1.67, 1 - Math.exp(-dt * 18));
-  cam.position.copy(eye);
+  if (first) cam.position.set(0, [0.97, 1.04, 1.07][model], 0);
   cam.rotation.set(pitch, yaw, 0, 'YXZ');
   if (transition && !reduce) {
     const s = transition.kind === 'land' ? clamp((1 - u) * 2, 0, 1) : clamp(u * 2, 0, 1);
     cam.position.y += s * s * 33;
-    cam.rotation.x -= 0.95 * s;
+    cam.rotation.x -= (first ? 0.42 : 0.95) * s;
     ship.position.y = 0.61 + s * s * 22;
     deploy(1 - T.MathUtils.smoothstep(s, 0.06, 0.32));
   } else {
@@ -1031,13 +1180,49 @@ function walk(dt, u) {
   }
   site.update(dt, sim, cam);
   site.reflect(renderer, ship);
+  ship.visible = !first;
   renderer.render(site.env, cam);
+  if (first && !hide) {
+    cabin ??= cockpit(renderer, reduce, action, controls, clickSound);
+    const local = site.sun.clone().applyQuaternion(cam.quaternion.clone().invert());
+    cabin.draw({
+      dt,
+      t: sim,
+      model,
+      color: ships[model][2],
+      world: dest.name,
+      ground: true,
+      condition: dest.weather === 'Vacuum' ? 'Airless' : site.weather ? dest.weather : 'Clear',
+      site: dest.site,
+      daylight: site.sun.y > 0,
+      phase: site.phase,
+      torch: site.torch,
+      auto: site.auto,
+      weather: site.weather,
+      air: dest.weather !== 'Vacuum',
+      pitch,
+      yaw,
+      target: Math.atan2(local.x, -local.z),
+      time: timeName(site.phase),
+      rate: site.auto ? 'Cycle' : 'Hold',
+      audio: sound,
+      drive: 0,
+      x: controls.x,
+      z: 0,
+      stickY: controls.y,
+      fast: false,
+      light: site.sun,
+      attitude: cam.quaternion,
+      map: site.env.environment,
+    });
+  }
 }
 let last = 0,
   readAt = -1,
   boot = true;
 function frame(now) {
-  let dt = last && !document.hidden ? Math.min(site ? 0.08 : 0.25, Math.max(0, (now - last) / 1000)) : 0;
+  let dt =
+    last && !document.hidden ? Math.min(site ? 0.08 : 0.25, Math.max(0, (now - last) / 1000)) : 0;
   last = now;
   if (mod || boot) dt = 0;
   sim += dt;

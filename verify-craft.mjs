@@ -145,7 +145,10 @@ try {
   await checkFleet('flight');
   await page.keyboard.press('c');
   await page.locator('#aim').waitFor({ state: 'visible' });
+  // Isolate the exterior lights from the illuminated instrument panel.
+  await page.keyboard.press('v');
   const empty = await capture('first-person');
+  await page.keyboard.press('v');
   if (empty.bright >= 50) errors.push('Craft lights remain in the first-person view');
   await page.keyboard.press('c');
   await page.keyboard.press('l');

@@ -659,6 +659,7 @@ export function siteScene(b, ship) {
     u.light.value = day;
     u.time.value = t;
     u.sun.value.copy(sun);
+    state.sun=sun;
     u.overcast.value = stormy;
     env.fog.color.copy(low);
     env.fog.density = empty

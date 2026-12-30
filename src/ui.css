@@ -1135,3 +1135,139 @@ body.landed #ephemeris {
     gap: 6px;
   }
 }
+
+/* Seat view uses the glass instruments and projected controls in the cabin. */
+#deck,
+.seated #hud header,
+.seated #hud #telemetry,
+.seated #craft,
+.seated #scanner,
+.seated #hints {
+  display: none;
+}
+.seated #hud {
+  background: none;
+}
+.seated #deck {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#deck button {
+  position: absolute;
+  border-radius: 5px;
+  touch-action: none;
+  transition: none;
+}
+#deck button:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 1px;
+}
+#deck [data-axis] {
+  cursor: grab;
+}
+#deck [data-axis]:active {
+  cursor: grabbing;
+}
+.seated #notice {
+  bottom: auto;
+  top: 15%;
+  font-size: 13px;
+}
+.seated #touch {
+  bottom: calc(var(--deck-height) + 18px);
+}
+.seated #credit {
+  top: 14%;
+  bottom: auto;
+  left: 17%;
+  width: 35%;
+  font-size: 10px;
+}
+.seated #aim {
+  border-color: #b8faff;
+  box-shadow: 0 0 4px #15212d;
+}
+.seated #aim::before,
+.seated #aim::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  height: 11px;
+  width: 12px;
+  border-top: 2px solid #c5f9ffcb;
+  filter: drop-shadow(0 1px 1px #091324);
+}
+.seated #aim::before {
+  right: 10px;
+  transform: skew(25deg);
+  border-right: 2px solid #c5f9ffcb;
+}
+.seated #aim::after {
+  left: 10px;
+  transform: skew(-25deg);
+  border-left: 2px solid #c5f9ffcb;
+}
+#seat-entry {
+  display: inline-flex;
+  gap: 6px;
+  margin: 6px 0 0 8px;
+  align-items: center;
+  padding: 6px 10px;
+  color: var(--a);
+  border: var(--line);
+  border-radius: 24px;
+  background: #08121db5;
+  font-size: 12px;
+}
+#seat-entry i svg {
+  width: 16px;
+  height: 16px;
+}
+body.landed #seat-entry {
+  display: none;
+}
+#seat-entry:hover {
+  background: #1c3347;
+}
+@media (max-width: 720px), (max-height: 580px) {
+  #seat-entry {
+    margin: 0 0 0 2px;
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  #seat-entry i {
+    display: none;
+  }
+  .seated #stick {
+    width: 76px;
+    height: 76px;
+  }
+  .seated #notice {
+    font-size: 11px;
+    padding: 9px 12px;
+  }
+  .seated #touch {
+    left: 10px;
+    right: 10px;
+  }
+  .seated #credit {
+    left: 12%;
+    max-width: 76%;
+    width: 76%;
+    font-size: 9px;
+  }
+}
+body.seated.landed #hud {
+  background: none;
+}
+body.seated.landed #site,
+body.seated.landed #touch {
+  display: none;
+}
+@media (max-height: 580px) {
+  body.landed #actions {
+    flex-wrap: wrap;
+  }
+}

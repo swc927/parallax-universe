@@ -12,7 +12,7 @@
 <div id="class"></div>
 <div id="readings"><div><small id="unit">Altitude</small><strong id="alt"></strong></div><div><small>Speed</small><strong id="speed"></strong></div></div>
 <div id="actions" class="row"></div>
-<button data-a="skyrate" id="ephemeris" aria-label="Change sky clock speed"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg><span id="skyTime"></span><b id="skyRate"></b><span aria-hidden="true">»</span></button>
+<div class="row"><button data-a="skyrate" id="ephemeris" aria-label="Change sky clock speed"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg><span id="skyTime"></span><b id="skyRate"></b><span aria-hidden="true">»</span></button><button data-a="seat" id="seat-entry" title="Enter the cockpit (C)"><i data-icon="cam"></i>Cockpit</button></div>
 </section>
 <div id="credit"></div><div id="site" class="glass"></div>
 <button id="tag" data-a="next"></button>
@@ -20,7 +20,7 @@
 <div id="hints"></div>
 <button id="scanner" data-a="atlas" aria-label="Radar · Open star atlas" title="Contact bearings · Star atlas"><canvas width="300" height="300" id="radar"></canvas></button>
 <div id="touch"><div id="stick"><b></b></div><div class="rocker"><button class="circle glass" data-key="KeyE">↑</button><button class="circle glass" data-key="KeyQ">↓</button></div></div>
-<div id="aim"></div>
+<div id="aim"></div><div id="deck" role="group" aria-label="Cockpit controls"></div>
 </div>
 <div id="inspection" hidden></div>
 <div id="notice" role="status"></div>
