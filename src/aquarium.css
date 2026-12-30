@@ -500,3 +500,119 @@ body.seated #sea-world {
     font-size: 11px;
   }
 }
+
+#sea-pair {
+  position: absolute;
+  top: 174px;
+  right: var(--ocean-margin);
+  display: grid;
+  gap: 5px;
+  width: max-content;
+  min-width: 250px;
+  color: #f2fdff;
+  background: linear-gradient(126deg, #031c30e6, #061427cb);
+  border: 1px solid #94f3df52;
+  border-radius: 18px;
+  backdrop-filter: blur(16px);
+  padding: 13px 16px;
+  pointer-events: auto;
+}
+#sea-pair div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#pair-stage {
+  font-size: 15px;
+  color: #90ffec;
+}
+#pair-gap {
+  font: 11px Plex;
+  color: #b2e8f2;
+}
+#pair-move {
+  font-size: 12px;
+  color: #b1d7e9;
+}
+#sea-pair button {
+  margin-top: 3px;
+  min-height: 33px;
+  border-radius: 24px;
+  flex: 1;
+  font-size: 12px;
+  background: #72d2ef1c;
+}
+#sea-pair button:hover {
+  background: #9af6ef39;
+}
+#sea-pair #pair-watch {
+  background: #90ffec;
+  color: #00213a;
+}
+body.seated #sea-pair {
+  top: calc(19% + 56px);
+  right: 6%;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  #sea-pair,
+  body.seated #sea-pair {
+    top: 261px;
+    right: 50%;
+    transform: translateX(50%);
+    padding: 8px 11px;
+    gap: 2px;
+    min-width: min(290px, 94vw);
+  }
+  body.in-trench #sea-pair {
+    top: 287px;
+  }
+  #sea-pair button {
+    min-height: 30px;
+  }
+  #pair-stage {
+    font-size: 13px;
+  }
+  #pair-names {
+    font-size: 12px;
+  }
+  #pair-move {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  #sea-pair {
+    top: 232px;
+  }
+  body.in-trench #sea-pair {
+    top: 253px;
+  }
+  body.seated #sea-pair,
+  body.seated.in-trench #sea-pair {
+    top: 274px;
+  }
+}
+@media (max-height: 540px) {
+  #sea-pair,
+  body.seated #sea-pair,
+  body.in-trench #sea-pair,
+  body.seated.in-trench #sea-pair {
+    top: 100px;
+    right: 12px;
+    transform: none;
+    padding: 7px 9px;
+    min-width: 216px;
+  }
+  #pair-stage {
+    font-size: 12px;
+  }
+  #pair-move {
+    display: none;
+  }
+}
+/* When switching to portrait the transfer control changes anchors immediately. */
+#trench-link {
+  transition:
+    background 0.2s,
+    color 0.2s;
+}

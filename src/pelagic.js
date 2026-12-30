@@ -1,4 +1,5 @@
 import { Group, Vector3, MathUtils } from 'three';
+import { incidentLight } from './deep-life.js';
 import { marineRig } from './marine-rigs.js';
 
 const { sin, cos, hypot, abs, atan2, min, max, PI } = Math;
@@ -157,7 +158,7 @@ export function pelagic(scene, floor) {
       ship.z + cos(heading) * forward + sin(heading) * right,
     );
     a.yaw = wrap(heading - bearing);
-    a.pitch = a.turn = a.alert = 0;
+    a.pitch = a.turn = a.alert = a.exposure = 0;
     if (!first) {
       for (let k = 0; k < 8; k++) {
         const crowded = animals.some(
@@ -292,6 +293,27 @@ export function pelagic(scene, floor) {
       }
       desired.lerp(delta.normalize(), response);
     }
+    if (a.encounter) {
+      const { goal, speed: pace, message } = a.encounter;
+      const blend = smoothstep(distance, safe + 0.25, safe + 2.1);
+      desired.lerp(delta.subVectors(goal, p).setY(0).normalize(), blend);
+      targetY = lerp(targetY, goal.y, blend);
+      speed = lerp(speed, pace, blend);
+      if (blend > 0.55) a.reaction = message;
+    }
+    if (a.exposure > 0.04) {
+      const alarm = smoothstep(a.exposure, 0.04, 0.7);
+      // Turn across the cone first, then dive beneath it. Keep hull
+      // clearance and the terrain checks active during the escape.
+      delta.subVectors(p, pilot).setY(0).normalize();
+      const lateral = delta.x;
+      delta.x += hand * delta.z;
+      delta.z -= hand * lateral;
+      desired.lerp(delta.normalize(), alarm);
+      targetY = lerp(targetY, p.y - (whale ? 3 : 1.4), alarm);
+      speed = lerp(speed, spec.sprint * 0.77, alarm);
+      if (a.exposure > 0.1) a.reaction = 'Turning from the beam';
+    }
     // Body separation and clearance are resolved before the next stroke.
     const look = a.span + max(1, a.speed) * 1.15;
     const aheadBed = floor(p.x + a.tangent.x * look, p.z + a.tangent.z * look);
@@ -342,7 +364,7 @@ export function pelagic(scene, floor) {
     a.position.z += nz * step;
   }
 
-  function update(dt, t, ship, velocity = still, forward) {
+  function update(dt, t, ship, velocity = still, forward, beam = null) {
     if (!started || ship.distanceToSquared(prior) > 120 ** 2) {
       const heading = forward ? atan2(forward.x, forward.z) : PI;
       animals.forEach((a, i) => place(a, i, ship, heading, true));
@@ -355,6 +377,8 @@ export function pelagic(scene, floor) {
       course.x ** 2 + course.z ** 2 < 1e-6
         ? atan2(forward?.x ?? 0, forward?.z ?? -1)
         : atan2(course.x, course.z);
+    for (const a of animals)
+      a.exposure = damp(a.exposure, incidentLight(a.position, beam, floor), 6, dt);
     const steps = max(1, Math.ceil(dt * 24));
     for (let s = 0; s < steps; s++) {
       pilot.lerpVectors(prior, ship, (s + 1) / steps);

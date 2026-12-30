@@ -5,6 +5,12 @@ import { oceanDrive } from './src/ocean-drive.js';
 import { visitorMotion } from './src/other-seas.js';
 
 const lengths = {
+  veilray: 4.7,
+  glassfin: 2.5,
+  crown: 3.2,
+  sail: 4.4,
+  ember: 3.6,
+  orchid: 2.1,
   whale: 13,
   dolphin: 2.7,
   turtle: 1.15,
@@ -129,5 +135,5 @@ for (let i = 0; i < 120; i++) {
   if (i > 10) assert.ok(guests.get(1).position.distanceTo(guests.get(2).position) > 0.78);
 }
 console.log(
-  'PASS · 16 swimmers, 3 oceans, acclimation, beam recovery, automatic follow and separation',
+  'PASS · 22 swimmers, 3 oceans, acclimation, beam recovery, automatic follow and separation',
 );

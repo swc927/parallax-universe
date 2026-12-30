@@ -231,8 +231,8 @@ export function seaTransfer(world, { body, frame, era, log, notify, chosen, arri
   // Spread larger bodies first. Sample along the whole body, then reserve
   // a clear radius at each site before committing anything to storage.
   function drop(r, yaw, placed) {
-    const span = Math.max(0.65, 0.55 * r.length),
-      height = 0.36 + r.length * 0.18;
+    const span = Math.max(0.65, (r.kind === 'veilray' ? 0.68 : 0.55) * r.length);
+    const height = 0.36 + r.length * ({ veilray: 0.4, crown: 0.44, sail: 0.4 }[r.kind] ?? 0.18);
     for (let i = 0; i < 190; i++) {
       const ring = Math.floor(Math.sqrt(i));
       const angle =

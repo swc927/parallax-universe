@@ -185,7 +185,8 @@ try {
   await click('#aq-trappiste');
   await skip();
   await log('ice');
-  assert.equal(await wet(), false);
+  assert(await wet());
+  assert.match(await read('#sea-name'), /Aurora veilray|Prism glassfin|Crown glider/);
   await open();
   await frames(6, 80);
   await log('ice-deck');

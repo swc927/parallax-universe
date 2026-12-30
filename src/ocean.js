@@ -1,3 +1,6 @@
+import { alienSchool } from './alien-school.js';
+import { encounters } from './encounters.js';
+import { swimmer } from './tank-life.js';
 import { seaTransfer } from './sea-transfer.js';
 import { alienSea } from './other-seas.js';
 import { deepLife } from './deep-life.js';
@@ -343,7 +346,10 @@ export function oceanWorld(initial, seed = 1, trench = false, trip = null) {
   scene.add(surface);
   const bed = trench ? hadal(terrain, seed) : seabed(terrain, seed);
   if (!trench) scene.add(terrain);
-  const wild = foreign ? null : pelagic(surface, bed.floor);
+  const wild = foreign
+    ? alienSchool(surface, trip.body.id, bed.floor, swimmer)
+    : pelagic(surface, bed.floor);
+  const meetings = trip ? encounters(bed.floor) : null;
   const shoal = foreign ? null : reefFish(surface);
   const little = shoal?.fish || [];
   for (const fish of little) fish.scale.multiplyScalar(1.5);
@@ -371,6 +377,7 @@ export function oceanWorld(initial, seed = 1, trench = false, trip = null) {
     deep?.shift(dx, dz);
     wild?.shift(dx, dz);
     world.transport?.shift(dx, dz);
+    meetings?.shift(dx, dz);
   }
   const drive = oceanDrive(bed.floor, shift, initial, trench);
   const forward = new T.Vector3();
@@ -394,8 +401,8 @@ export function oceanWorld(initial, seed = 1, trench = false, trip = null) {
       if (terrain.visible) bed.update(dt, t, p);
       forward.set(-sin(yaw), 0, -cos(yaw));
       surface.visible = !trench || p.y > -65;
+      if (surface.visible) wild.update(dt, t, p, velocity, forward, beam);
       if (surface.visible && !foreign) {
-        wild.update(dt, t, p, velocity, forward);
         shoal.update(dt, t);
         // Local schools circulate around fixed water columns. Recycle them
         // on the far side of the visibility radius as the ship travels.
@@ -423,6 +430,7 @@ export function oceanWorld(initial, seed = 1, trench = false, trip = null) {
       alien?.update(dt, t, p, offset);
       world.transport?.update(dt, t, beam);
       const active = world.animals;
+      meetings?.update(active, dt, p, world.target);
       if (world.target && !active.includes(world.target)) world.target = null;
       if (world.kind && !active.some((a) => a.kind === world.kind)) world.kind = null;
     },
@@ -445,7 +453,7 @@ export function oceanWorld(initial, seed = 1, trench = false, trip = null) {
       const ray = new T.Raycaster();
       ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (2 * y) / innerHeight), cam);
       const hit = ray.intersectObjects(
-        world.animals.map((a) => a.root),
+        world.animals.filter((a) => !world.watch?.omitted?.has(a)).map((a) => a.root),
         true,
       )[0];
       if (!hit || hit.distance > 50) return null;
@@ -455,6 +463,7 @@ export function oceanWorld(initial, seed = 1, trench = false, trip = null) {
       }
     },
     dispose() {
+      meetings?.dispose();
       world.transport?.dispose();
       alien?.dispose();
       light.dispose();

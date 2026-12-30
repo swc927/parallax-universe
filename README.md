@@ -6,12 +6,25 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Aquarium deck · 1.17.0
+## Alien ocean encounters · 1.18.0
+
+| Aquarium → Oceans | Native swimmers |
+| --- | --- |
+| TRAPPIST-1 e · Ice shelf | Aurora veilray, Prism glassfin, Crown glider |
+| Proxima b · Twilight sea | Solar sailfish, Ember eel, Orchid dart |
+
+1. On Earth press **Shift + O**. Click a dolphin or cycle the animal name until you find one. Choose **Absorb**. Open **Aquarium → Oceans → TRAPPIST-1 e** and let the ship dive.
+2. Open **Aquarium → Release one**. Follow the dolphin. When a neighbour approaches, choose **Watch pair**. The readout tracks their separation. Try the flashlight to break formation. **Ship view** returns to the UFO.
+3. Choose **Switch** to select the other swimmer. Check the name and choose **Absorb**. Open **Aquarium → Oceans → Earth**. After diving, release the alien into the Pacific and watch for a new encounter. You can also visit either alien ocean with an empty tank via **Shift + I → Oceans**.
+
+Encounters follow the swimmers' paths. Dolphins trade the lead, smaller partners ride a humpback's wake and luminous animals exchange pulses. A shark can trigger a flash and retreat. Other pairs circle. Small reef fish scatter when an alien passes. The two off-world dive sites, their six species and these behaviours are fictional.
+
+## Aquarium deck
 
 1. **Collect swimmers.** On Earth, press **Shift + O** for ocean flight or **Shift + M** for the trench. Click a swimming animal or tap the species name. Select **Absorb** when it has a clear path within 42 m. **Absorb all** or **Shift + T** locks every clear contact within 25 m, including fish behind the ship. Wait for the light columns to retract. **Cancel** leaves everyone where they started.
 2. **Walk aboard.** Choose **Aquarium**, press **Shift + I**, or use **Habitat → Aquarium**. Walk with **W A S D** or the touch stick, hold **Shift** to run and drag to look. Scroll to zoom. Pick a swimmer through the glass, open the name list or use **[ ]**. **F** tracks it, **N** dims the water, **V** hides the controls and **Esc** returns to your ship. The 62 m viewing wall shows up to 18 animals at once. Any other individual can be brought forward from the list.
 3. **Try another world.** In the aquarium open **Oceans** and choose **TRAPPIST-1 e** for ice or **Proxima b** for warm currents. These are imagined dive sites. The ship descends and dives automatically. Open **Aquarium** again underwater and choose **Release one** or **Release all**. Any animals without clear space remain aboard. The camera follows the first arrival. Watch a humpback dive under the ice or rise in the warm sea. The flashlight button beside Follow lets you test its response to the light.
-4. **Revisit.** Open **Aquarium → Oceans** and select a released tag to return to that area. Reabsorbing it preserves its tag, appearance and origin. The 16 animal types include five reef fish, four large ocean animals and seven trench creatures. The glow drifter, mixed-depth life support and extraterrestrial reactions are fictional. Keep the same browser profile and player location for saves. If local storage is unavailable the aquarium works for the session.
+4. **Revisit.** Open **Aquarium → Oceans** and select a released tag to return to that area. Reabsorbing it preserves its tag, appearance and origin. The 22 animal types include five reef fish, four large ocean animals, seven trench creatures and six alien species. The glow drifter, mixed-depth life support and extraterrestrial reactions are fictional. Keep the same browser profile and player location for saves. If local storage is unavailable the aquarium works for the session.
 
 ## Mariana Trench · 1.16.0
 

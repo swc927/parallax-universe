@@ -2,6 +2,7 @@ import { aquariumView } from './aquarium.js';
 import { swimmerKinds } from './tank-life.js';
 import { marineLog, oceans, serial } from './marine-log.js';
 import { CHALLENGER, BASIN, STOPS, zone } from './trench.js';
+import { pairView } from './pair-view.js';
 import { oceanWorld } from './ocean.js';
 import { reefView } from './reef.js';
 import { lifeLedger } from './life-ledger.js';
@@ -951,12 +952,23 @@ function instruments() {
     $('#sea-contact').classList.toggle('in-light', !!a && a.exposure > 0.04);
     $('#sea-shine').hidden = d.depth < 65;
   } else {
-    $('#sea-shine').hidden = !a?.id;
+    $('#sea-shine').hidden = !a || a.small;
     $('#sea-contact').classList.toggle('in-light', !!a && a.exposure > 0.04);
     $('#trench-link').classList.toggle('near-bed', d.clearance < 3);
   }
   const transport = ocean.transport;
   const busy = transport.busy;
+  const pair = a?.encounter?.pair;
+  $('#sea-pair').hidden = busy || !pair;
+  if (pair && !busy) {
+    $('#pair-stage').textContent = pair.label;
+    $('#pair-names').textContent = pair.a.name + '  ×  ' + pair.b.name;
+    $('#pair-move').textContent = pair.verb;
+    $('#pair-gap').textContent = pair.gap.toFixed(1) + ' m apart';
+    $('#pair-watch').textContent = ocean.watch ? 'Ship view' : 'Watch pair';
+    $('#pair-watch').setAttribute('aria-pressed', String(!!ocean.watch));
+    $('#pair-swap').title = 'Select ' + a.encounter.other.name;
+  }
   $('#sea-contact').hidden = !a || busy;
   $('#sea-absorb').hidden = $('#sea-all').hidden = !a || busy;
   $('#sea-cancel').hidden = !busy;
@@ -1087,7 +1099,7 @@ function underwater(dt, fast, turn, rise) {
     reduced: reduce,
   });
   ocean.update(dt, sim, yaw, clamp(0.24 + site.sun.y, 0, 1), true, light);
-  renderer.render(ocean.scene, cam);
+  pairView(ocean, cam, ship, dt, renderer);
   const marker = $('#sea-marker');
   marker.hidden = !ocean.target;
   if (ocean.target) {
@@ -1739,7 +1751,7 @@ function panel(a) {
         .map(([s, k]) => row(s, keys(k)))
         .join('') +
       '<p>Land with L or fly into a planet. Watch your altitude fall as the gear extends. Press Space to skip. At Earth, choose U → Early Cretaceous and fly low to startle the dinosaurs. Other landable worlds have their own fictional species. Switch Imagined life off to hide them.</p>' +
-      '<p>While piloting underwater, click a swimmer or cycle species, then Absorb within 42 m. Absorb all or Shift + T takes every clear contact within 25 m. Cancel reverses a transfer. Open Aquarium or press Shift + I to walk along the glass, select an animal with the brackets and press F to focus. N dims the tank. Choose Oceans to fly to Earth, the Mariana Trench or an imagined ocean on Proxima b or TRAPPIST-1 e. Open Aquarium underwater and select Release one or Release all. The ship follows the first swimmer. Oceans also lists tagged animals to revisit. Their life support and responses are fictional.</p>' +
+      '<p>While piloting underwater, click a swimmer or cycle species, then Absorb within 42 m. Absorb all or Shift + T takes every clear contact within 25 m. Cancel reverses a transfer. Open Aquarium or press Shift + I to walk along the glass, select an animal with the brackets and press F to focus. N dims the tank. Choose Oceans to fly to Earth, the Mariana Trench or an imagined ocean on Proxima b or TRAPPIST-1 e. Open Aquarium underwater and select Release one or Release all. The ship follows the first swimmer. When swimmers from different worlds meet, choose Watch pair for a close view. Switch selects the other animal for following or absorption. Bring an alien swimmer to Earth the same way. Oceans also lists tagged animals to revisit. Their life support and responses are fictional.</p>' +
       '<p>Press Shift + H or open J → Visit habitat. Visit People, Wildlife or Cargo. Walk with W A S D, drag to look and press F to focus. Browse with the bracket keys. Park on clear ground or hover below 35 m. Release one or use Release all to send people and wildlife together. Cargo stays aboard. A life-support field protects visitors on foreign worlds. Open J to observe those nearby again. Capture them with the same tractor beam.</p>' +
       '<p>Lift off with B and press T. Absorb all or Shift + T brings aboard every visible, reachable person, animal, loose object and small stone within 60 m in any direction. The number shows how many are in reach. Buildings and hills block the beam. For one subject, click it or choose Next, then One. Press T again before arrival to cancel the whole lift. Open J for animals, passengers and cargo. Drag to leave the tracking view.</p>' +
       '<p>Use T for the craft searchlight or your handheld torch on foot. Brightness and Beam size are independent. Adjust them with the sliders or use comma and period for power. Add Shift for size. In exterior flight near the ground, select Look down to see the pool of light. Click the heading to fold the panel. F2 operates the ship light even on foot.</p><p>Click a local target to fire in flight or from the pilot seat. With the tractor beam on, clicks select objects. Right-click still fires. Hold Enter or Fire to shoot ahead, or hold the right mouse button to aim at a point. In local flight, strike a building to bring it down. Repeated shots widen a crater on land. Aim at a lake or ocean for a water plume. Damage resets when you leave the scene. Select Drones or press 0 for three moving targets. Hold a target bracket to focus your fire. The mint brackets show the assisted lock. Three hits destroy a drone. Press 0 again to recall the group. Travel and landing clear the encounter. The searchlight and cannon operate separately.</p><p>The corner compass names the nearest bearing or your first projected encounter. Its angle is measured from travel, or the nose while stationary. The arrow is relative to your view. Click the bearing to follow it to arrival. Scroll out or press Z to see planets, then select one to fly there. Drag the map to pan. Press G in space to plan a course. Press P or Fly to for an assisted trip, or hold W to follow a lock. When a nearby bearing is within 20° of your nose, holding W engages approach guidance. Steer to take over. Press Space to brake. During assisted flight, Shift shortens travel time. Press T on board for the belly searchlight or use Beam. Aim the ship’s beam with the circular pad or hold K and press an arrow key. K + 0 centres it. On foot T toggles your personal torch and F2 switches the ship’s beam. Passing fragments and research probes exaggerate nearby motion. The sky itself is distant.</p><p>At Earth, use Earth eras or U to land in a historical or prehistoric scene. B flies locally on any landing map. Steer, use Q and E for altitude and B for level ground. Press G or hold E through the top of local flight for a globe view, then select a point or steer with WASD. G again descends there. R returns to the original pad. C switches views in the air. L returns to orbit.</p><p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. During local flight it points back to your pad. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. Fly into any landable globe or click its visible surface to approach it. Clear land and giant-planet platforms allow automatic touchdown. Over water hold Q or use Dive here to go underwater. Shift + O on Earth starts a dive from open water. Steer with W A S D, descend with Q and rise with E. B resurfaces automatically. Click an animal or choose a species and press Follow. Steer or brake to cancel. Underwater the beam lights the seabed and the weapons stay stowed. Hold Q over level terrain to settle. Choose Mariana Trench or press Shift + M for an accelerated dive. Pick a depth from the zone display. Hold or Space brakes, Q and E give manual control, Shift boosts and B surfaces. T lights the water. Use the flashlight icon next to Follow to track and illuminate one animal. K and the arrow keys take over the aim. Below 1,000 m all daylight is gone. The terrain and animal reactions are simulated. Glow drifters are imagined. The scanner shows relative bearings on a compressed distance scale. Markers start a flight. The atlas offers immediate jumps. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Press Y for surface weather. Earth cycles through clear, rain and snow. Skim land or water at 2–6 m to see the effects of the engines. Airless worlds have no weather. Off-world explorers and alien wildlife are fictional. Toggle Imagined life to hide them.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. In space, use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
@@ -1977,6 +1989,14 @@ function action(a) {
           : CHALLENGER,
     );
   }
+  if ((a === 'pair-watch' || a === 'pair-swap') && ocean) {
+    const animal = ocean.target || ocean.nearest(ocean.kind) || ocean.nearest();
+    if (!animal?.encounter) return instruments();
+    if (a === 'pair-swap') return follow(animal.encounter.other);
+    if (first) action('camera');
+    ocean.watch = ocean.watch ? null : {};
+    return follow(animal);
+  }
   if (a === 'illuminate' && ocean) {
     const animal = ocean.target || ocean.nearest(ocean.kind) || ocean.nearest();
     if (animal) {
@@ -2149,6 +2169,7 @@ function action(a) {
       return gearChange(0.5);
     case 'seat':
     case 'camera':
+      if (ocean) ocean.watch = null;
       disengage();
       first = !first;
       if (flying()) {

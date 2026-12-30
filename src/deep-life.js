@@ -253,6 +253,12 @@ export function deepLife(scene, floor) {
     const level = a.benthic ? p.y : home.y + (upright ? 1.15 : 0.61) * sin(drift);
     desired.y = clamp((level - p.y) * 0.73, -0.79, 0.79);
     let speed = (a.benthic ? 0.2 : a.cruise) * (1 + 0.18 * sin(drift * 3.4));
+    if (a.encounter) {
+      const { goal, speed: pace, message } = a.encounter;
+      desired.subVectors(goal, p).normalize();
+      speed = min(a.sprint, pace);
+      if (urgency < 0.3) a.reaction = message;
+    }
     if (urgency > 0) {
       steering.subVectors(p, beam?.origin || ship).normalize();
       // Clear the optical axis sideways, even directly underneath the lens.
@@ -349,7 +355,8 @@ export function deepLife(scene, floor) {
         }
       for (const a of animals) move(a, dt / steps, t - dt + ((s + 1) * dt) / steps, current, beam);
     }
-    for (const a of animals) a.rig.animate(dt, t, a);
+    for (const a of animals)
+      a.rig.animate(dt, t, a.encounter ? { ...a, exposure: max(a.exposure, 0.7 * a.social) } : a);
     prior.copy(ship);
   }
 

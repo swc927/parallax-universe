@@ -3,7 +3,7 @@ import { Scene, Box3, Vector3 } from 'three';
 import { tankLife, swimmer, swimmerKinds } from './src/tank-life.js';
 import { reefKinds } from './src/reef-fish.js';
 
-assert.equal(new Set(swimmerKinds).size, 16);
+assert.equal(new Set(swimmerKinds).size, 22);
 assert(reefKinds.every((k) => swimmerKinds.includes(k)));
 assert.throws(() => swimmer({ kind: 'stone' }), /species/);
 const records = swimmerKinds

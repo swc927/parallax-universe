@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three';
+import { alienSpecies, homeSea } from './xeno.js';
 import { incidentLight } from './deep-life.js';
 
 const { sin, cos, atan2, min, max } = Math;
@@ -8,6 +9,47 @@ const wrap = (angle) => atan2(sin(angle), cos(angle));
 // Game responses, not observed off-world behaviour. Swimming speed, depth
 // preference in cold water (+ is up), in warm water, then activity labels.
 const behaviour = {
+  veilray: [
+    1.08,
+    -2.4,
+    -4.4,
+    'Gliding under ice',
+    'Seeking cooler depths',
+    'Fanning luminous wings',
+  ],
+  glassfin: [
+    1.47,
+    2.6,
+    -2.1,
+    'Riding the cold front',
+    'Avoiding warm shallows',
+    'Rippling through the reef',
+  ],
+  crown: [
+    0.72,
+    3.2,
+    -2.8,
+    'Opening its crown',
+    'Folding below the swell',
+    'Turning in the current',
+  ],
+  sail: [
+    1.34,
+    -4.6,
+    3.2,
+    'Diving below the shelf',
+    'Spreading solar fins',
+    'Coasting on warm currents',
+  ],
+  ember: [
+    0.94,
+    -3.6,
+    1.8,
+    'Curling near the seabed',
+    'Surfing a warm plume',
+    'Undulating over the sand',
+  ],
+  orchid: [1.67, -2.5, 2.3, 'Hiding beneath ice', 'Flashing in the sun', 'Skimming the reef'],
   whale: [1.38, -5, 3.4, 'Sounding below the ice', 'Rising in warm water', 'Gliding in broad arcs'],
   dolphin: [
     2.15,
@@ -128,6 +170,11 @@ function extent(a, n) {
   const yaw = a.yaw ?? a.root.rotation.y;
   const pitch = a.pitch || 0;
   const dot = (n.x * sin(yaw) + n.z * cos(yaw)) * cos(pitch) + n.y * sin(pitch);
+  if (a.kind === 'veilray') {
+    const lateral = n.x * cos(yaw) - n.z * sin(yaw);
+    return a.length * Math.sqrt(0.14 + 0.1 * dot * dot + 0.25 * lateral * lateral);
+  }
+  if (a.kind === 'crown' || a.kind === 'sail') return a.length * 0.44;
   const width = a.kind === 'whale' ? 0.17 : a.length > 2 ? 0.22 : 0.33;
   return a.length * Math.sqrt(width * width + (0.25 - width * width) * dot * dot);
 }
@@ -156,6 +203,8 @@ export function visitorMotion(a, world, dt, t, ship, floor, beam, visitors) {
   const [cruise, cold, warm, iceAction, sunAction, settled] = behaviour[kind];
   const ice = world === 'trappiste',
     red = world === 'proximab';
+  const alien = alienSpecies[kind],
+    native = homeSea(a) === world;
   const upright = kind === 'jelly' || kind === 'drifter';
   const whale = kind === 'whale';
   const phase = a.seed * 2.39996;
@@ -189,13 +238,23 @@ export function visitorMotion(a, world, dt, t, ship, floor, beam, visitors) {
             ? 'Testing icy currents'
             : red
               ? 'Sensing a warm updraft'
-              : 'Back in home waters'
+              : alien
+                ? 'Testing Earth currents'
+                : 'Back in home waters'
           : adapt > 0.12
             ? ice
               ? iceAction
               : sunAction
             : settled;
 
+  const meeting = a.encounter;
+  const bond = meeting ? smoothstep(age, 0.65, 2.6) * (1 - escape) : 0;
+  if (escape < 0.12) {
+    if (age > 4 && meeting) a.reaction = meeting.message;
+    else if (alien && native && age < 1.25) a.reaction = 'Back in home waters';
+    else if (alien && world === 'earth' && age > 1.25 && age < 4)
+      a.reaction = alien.world === 'trappiste' ? 'Diving for cool water' : 'Rising toward sunlight';
+  }
   const drift = phase + age * (kind === 'dolphin' ? 1.3 : 0.63);
   const radius = clamp(2.3 + cruise * 2 + length * 0.48, 2.4, 9.7);
   const radial = fromHome.subVectors(p, home).setY(0).length();
@@ -207,6 +266,10 @@ export function visitorMotion(a, world, dt, t, ship, floor, beam, visitors) {
     course
       .set(hand * fromHome.z + bias * fromHome.x, 0, -hand * fromHome.x + bias * fromHome.z)
       .normalize();
+  if (bond > 0) {
+    course.lerp(fromHome.subVectors(meeting.goal, p).setY(0).normalize(), bond);
+    fromHome.subVectors(p, home).setY(0);
+  }
   if (escape > 0.01) {
     course.x += escape * (2.4 * away.x + hand * away.z);
     course.z += escape * (2.4 * away.z - hand * away.x);
@@ -219,13 +282,25 @@ export function visitorMotion(a, world, dt, t, ship, floor, beam, visitors) {
   a.yaw = wrap(a.yaw + rate * dt);
   a.turn = damp(a.turn || 0, rate / limit, 5, dt);
   const adaptation = ice ? cold : red ? warm : 0;
+  const earthDrift =
+    world === 'earth' && alien
+      ? (alien.world === 'trappiste' ? -3.7 : 2.4) * (1 - smoothstep(age, 5, 11))
+      : 0;
   const wave = (kind === 'dolphin' ? 1.65 : upright ? 0.89 : 0.55) * sin(drift);
-  const height = upright ? length * 0.55 + 0.14 : whale ? 1.84 : max(0.21, length * 0.245);
+  const height = alien
+    ? length * ({ veilray: 0.4, crown: 0.44, sail: 0.4 }[kind] ?? 0.32)
+    : upright
+      ? length * 0.55 + 0.14
+      : whale
+        ? 1.84
+        : max(0.21, length * 0.245);
   const ahead = length * 0.5 + cruise * 1.3;
   const slope = floor(p.x + sin(a.yaw) * ahead, p.z + cos(a.yaw) * ahead);
   const targetY = max(
     slope + height + 0.4,
-    home.y + adaptation * adapt + wave + (upright ? 1 : -1) * escape + clamp(course.y, -1, 1),
+    lerp(home.y + earthDrift + adaptation * adapt + wave, meeting?.goal.y ?? p.y, bond * 0.9) +
+      (upright ? 1 : -1) * escape +
+      clamp(course.y, -1, 1),
   );
   const pitch = clamp(
     (targetY - p.y) / max(1.5, cruise * 1.2),
@@ -234,7 +309,11 @@ export function visitorMotion(a, world, dt, t, ship, floor, beam, visitors) {
   );
   a.pitch = damp(a.pitch || 0, pitch * (1 - 0.6 * inspect), 2.5, dt);
   const advance = cruise * (1 + 0.16 * sin(drift * 2) + adapt * (red ? 1.08 : 0.65));
-  const speed = lerp(advance * (1 - 0.62 * inspect), cruise * 2.55, escape);
+  const speed = lerp(
+    lerp(advance * (1 - 0.62 * inspect), meeting?.speed ?? advance, bond),
+    cruise * 2.55,
+    escape,
+  );
   a.speed = damp(a.speed || 0, speed, 2.6, dt);
   const step = dt * a.speed;
   const dx = sin(a.yaw),
@@ -253,11 +332,17 @@ export function visitorMotion(a, world, dt, t, ship, floor, beam, visitors) {
       ground = max(ground, floor(p.x + dx * f * length, p.z + dz * f * length));
     }
   }
+  if (kind === 'veilray') {
+    for (const f of [-0.6, -0.3, 0.3, 0.6])
+      ground = max(ground, floor(p.x + dz * f * length, p.z - dx * f * length));
+  }
   const room = max(0, min(-height - p.y, p.y - ground - height));
   const tilt = Math.asin(min(1, room / (length * 0.5)));
   a.pitch = clamp(a.pitch, -tilt, tilt);
   p.y = clamp(p.y, ground + height, -height);
   const roll = kind === 'cucumber' ? 0.88 : upright ? 0.14 : 0.32;
   a.root.rotation.set(upright ? 0.1 * sin(drift) : -a.pitch, a.yaw, roll * a.turn, 'YXZ');
-  a.rig.animate(dt, t, a);
+  if (meeting && ['jelly', 'lanternfish', 'squid', 'drifter', 'angler'].includes(kind)) {
+    a.rig.animate(dt, t, { ...a, exposure: max(a.exposure, a.social * 0.7) });
+  } else a.rig.animate(dt, t, a);
 }

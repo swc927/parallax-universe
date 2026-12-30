@@ -92,3 +92,7 @@ All creature geometry and skin patterns are original. No reference photographs w
 The existing Earth reef, open ocean and trench references above informed the 16 animated animal types. The gallery, light shafts, water treatments, luminous gardens and transfer fields are original procedural models and shaders. The tank has a 62 m viewing wall, and its capacity and pressure control are science fiction. A life-support field allows animals from different depths and seas to share it.
 
 The oceans offered for Proxima b and TRAPPIST-1 e are imagined settings. Their currents, ice, organisms, colours, mapped dive sites and the reactions to the ship are fictional. The exoplanet references under Distributed assets cover the astronomical targets only.
+
+## Alien ocean encounters · 1.18
+
+The Aurora veilray, Prism glassfin, Crown glider, Solar sailfish, Ember eel and Orchid dart are original fictional species. Their articulated shapes, moving membranes, markings and luminous organs are generated locally. All interactions, responses to light and changes in behaviour after transport are invented for this game. No new third-party assets were used.

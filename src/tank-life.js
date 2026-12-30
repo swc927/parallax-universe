@@ -1,3 +1,6 @@
+import { iceSwimmer } from './ice-swimmers.js';
+import { sunSwimmer } from './sun-swimmers.js';
+import { alienSpecies } from './xeno.js';
 import { Vector3, MathUtils } from 'three';
 import { marineRig } from './marine-rigs.js';
 import { deepRig } from './deep-rigs.js';
@@ -15,11 +18,21 @@ const lengths = {
   amphipod: 1.08,
   drifter: 3.22,
 };
-export const swimmerKinds = [...pelagicKinds, ...Object.keys(lengths), ...reefKinds];
+export const swimmerKinds = [
+  ...pelagicKinds,
+  ...Object.keys(lengths),
+  ...reefKinds,
+  ...Object.keys(alienSpecies),
+];
 
 // Records carry the encounter's size and seed. Keep scale on the rig and
 // orient all snouts along +Z so the same poses work on both sides of a release.
 export function swimmer({ kind, seed = 0, length }) {
+  if (Object.hasOwn(alienSpecies, kind)) {
+    const spec = alienSpecies[kind];
+    const build = spec.world === 'trappiste' ? iceSwimmer : sunSwimmer;
+    return build(kind, seed, length ?? spec.length);
+  }
   if (pelagicKinds.includes(kind)) {
     const rig = marineRig(kind, seed);
     if (length > 0 && length !== rig.length) {
@@ -69,7 +82,7 @@ function occupant(record, scene) {
     position: root.position,
     upright: kind === 'jelly' || kind === 'drifter',
     phase: (seed * 2.39996) % (PI * 2),
-    pace: cruise[kind] ?? 0.12 + length * 0.43,
+    pace: alienSpecies[kind]?.pace ?? cruise[kind] ?? 0.12 + length * 0.43,
     angle: 0,
     speed: 0,
     yaw: 0,
@@ -99,7 +112,7 @@ function lane(a, slot) {
   if (!slot) {
     a.radius = min(17, 0.96 + 2.05 * L);
     a.breadth = min(7.4, 0.46 + 0.78 * L);
-    a.front = large ? 7.8 : 2.06 + 0.25 * L;
+    a.front = large ? 7.8 : a.kind === 'veilray' ? 5 : 2.06 + 0.25 * L;
     a.mid = 0;
     a.level = large ? 4.65 : 1.94 + 0.34 * L;
     a.angle = -0.14;
@@ -187,6 +200,8 @@ function pose(a, others, index, dt, t) {
   a.position.copy(p);
   a.root.rotation.set(a.upright ? 0.09 * sin(t + a.phase) : -a.pitch, a.yaw, 0.17 * a.turn, 'YXZ');
   a.exposure = (a.slot ? 0.28 : 0.58) * (0.77 + 0.23 * sin(a.phase + t * 1.67));
+  if (alienSpecies[a.kind])
+    a.social = (a.slot === 0 ? 0.7 : 0.32) * (0.74 + 0.26 * sin(t * 2.65 + a.phase));
   a.rig.animate(dt, t, a);
 }
 

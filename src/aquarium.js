@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { aquariumRoom } from './aquarium-room.js';
+import { alienSpecies } from './xeno.js';
 import { tankLife } from './tank-life.js';
 import { oceans, seaNames, serial } from './marine-log.js';
 
@@ -58,7 +59,7 @@ export function aquariumView({
  ${Object.keys(oceans)
    .map(
      (id) =>
-       `<button id="aq-${id}"><span>${seaNames[id]}<small>${oceans[id][2]}${id === 'earth' ? '' : ' · Imagined'}</small></span>${icon('right')}</button>`,
+       `<button id="aq-${id}"><span>${seaNames[id]}<small>${oceans[id][2]}${id === 'earth' ? '' : ' · 3 alien species · Imagined'}</small></span>${icon('right')}</button>`,
    )
    .join('')}
  <button id="aq-trench"><span>Mariana Trench<small>Earth · Challenger Deep</small></span>${icon('right')}</button>
@@ -167,12 +168,12 @@ export function aquariumView({
       : 'Collection';
     el('name').textContent = r ? r.name : 'No animals aboard';
     el('source').textContent = r
-      ? (r.kind === 'drifter' ? 'Imagined · ' : '') +
+      ? (alienSpecies[r.kind] ? 'Alien · ' : r.kind === 'drifter' ? 'Imagined · ' : '') +
         seaNames[r.source.world] +
         ' · ' +
         r.source.depth.toFixed(1) +
         ' m'
-      : 'Dive on Earth and select Absorb';
+      : 'Choose a sea and select Absorb';
     if (r) {
       choose(r.id);
       picker.selectedIndex = index;
