@@ -1,3 +1,4 @@
+import { CHALLENGER, transitSpeed } from './trench.js';
 import { Vector3, MathUtils } from 'three';
 const { sin, cos, atan2, hypot, min, max, abs, PI } = Math;
 const { clamp, damp } = MathUtils;
@@ -9,14 +10,19 @@ const hull = Array.from({ length: 8 }, (_, i) => [
 
 // Local coordinates stay small enough for single-precision mesh and shadow
 // transforms. Keep total displacement in JS doubles for the surface chart.
-export function oceanDrive(floor, shift, initial = new Vector3()) {
+export function oceanDrive(floor, shift, initial = new Vector3(), trench = false) {
   const position = new Vector3(0, -0.38, 0);
   const offset = new Vector3(),
     velocity = initial.clone(),
     command = new Vector3(),
     desired = new Vector3();
   velocity.y = -3.3;
-  let chase = 0;
+  let chase = 0,
+    depthGoal = null,
+    held = 0,
+    sense = 0,
+    center = false,
+    onBed = false;
   let dive = true,
     ascending = false,
     path = 0;
@@ -43,13 +49,28 @@ export function oceanDrive(floor, shift, initial = new Vector3()) {
     get clearance() {
       return position.y - floor(position.x, position.z);
     },
+    get goal() {
+      return depthGoal;
+    },
+    get onBed() {
+      return onBed;
+    },
+    goDepth(depth) {
+      if (!trench || !Number.isFinite(depth)) return;
+      pilot.brake();
+      depthGoal = clamp(depth, 1, CHALLENGER);
+      center = depthGoal === CHALLENGER && hypot(position.x + offset.x, position.z + offset.z) < 80;
+    },
     surface() {
+      depthGoal = null;
       ascending = true;
       dive = false;
     },
     brake() {
       velocity.setScalar(0);
       command.setScalar(0);
+      depthGoal = null;
+      held = 0;
       dive = ascending = false;
     },
     step(seconds, yaw, axes, fast, gain = 1, track = null) {
@@ -60,6 +81,10 @@ export function oceanDrive(floor, shift, initial = new Vector3()) {
       if (axes.y > 0) dive = false;
       if (axes.y < 0) ascending = false;
       if (position.y < -5.1) dive = false;
+      if (axes.y || track) depthGoal = null;
+      if (sense !== Math.sign(axes.y)) held = 0;
+      sense = Math.sign(axes.y);
+      held = sense ? held + seconds : 0;
       command.copy(axes).clampLength(0, 1);
       desired.copy(command).multiplyScalar(pace).applyAxisAngle(up, yaw);
       desired.y *= 0.58;
@@ -72,14 +97,50 @@ export function oceanDrive(floor, shift, initial = new Vector3()) {
         const paceTo = clamp((dist - trail) * 1.55, 0, pace);
         desired.set(
           (delta.x / max(0.01, dist)) * paceTo,
-          clamp((delta.y + 0.55) * 1.25, -5, 5),
+          clamp((delta.y + (trench && pilot.depth > 52 ? 2.85 : 0.55)) * 1.25, -5, 5),
           (delta.z / max(0.01, dist)) * paceTo,
         );
         command.z = -paceTo / pace;
       }
       if (ascending) desired.y = clamp(3 - position.y, 3.9, 13);
       if (dive) desired.y = min(desired.y, -4.45);
-      const n = max(1, Math.ceil((max(velocity.length(), desired.length()) * seconds) / 0.5));
+      if (trench) {
+        // Use full depth in metres. Ramp for long transits and slow at
+        // each endpoint. Tapping E/Q retains fine control near wildlife.
+        const depth = pilot.depth;
+        if (ascending) desired.y = transitSpeed(depth, depth + 3, true);
+        else if (depthGoal !== null) {
+          // Rejoin the surveyed channel after a short wildlife detour.
+          // Manual strafing overrides the return and lands in place.
+          if (axes.x || axes.z) center = false;
+          if (center) {
+            const x = position.x + offset.x,
+              z = position.z + offset.z;
+            const gain = Math.min(2.5, 16 / Math.max(0.01, hypot(x, z)));
+            desired.x = -x * gain;
+            desired.z = -z * gain;
+          }
+          desired.y = transitSpeed(depth, depth - depthGoal, fast);
+          if (depthGoal === CHALLENGER && !fast) {
+            const pass = abs(depth - 710);
+            desired.y = max(desired.y, -(23 + pass * 0.64));
+          }
+        } else if (sense && held > 0.48) {
+          const ramp = MathUtils.smoothstep(held, 0.48, fast ? 1.6 : 3);
+          const speed = min(fast ? 665 : 150, 16 + depth * 1.19);
+          desired.y = MathUtils.lerp(desired.y, sense * speed, ramp);
+        }
+        if (desired.y < 0) desired.y = max(desired.y, -max(2.1, (pilot.clearance - 1.12) * 1.85));
+        if (desired.y > 0) desired.y = min(desired.y, max(4, depth * 1.9));
+      }
+      // Only horizontal travel can cross a new floor cell. Pure vertical
+      // flight is clamped analytically, including at maximum dive speed.
+      const n = max(
+        1,
+        Math.ceil(
+          (max(hypot(velocity.x, velocity.z), hypot(desired.x, desired.z)) * seconds) / 0.5,
+        ),
+      );
       const dt = seconds / n;
       for (let k = 0; k < n; k++) {
         velocity.lerp(desired, 1 - Math.exp(-dt * 5.6));
@@ -90,9 +151,22 @@ export function oceanDrive(floor, shift, initial = new Vector3()) {
         let bottom = floor(x, z);
         for (const [a, b] of hull) bottom = max(bottom, floor(x + a, z + b));
         const rise = bottom + 1.12;
-        const target = position.y + velocity.y * dt;
+        let target = position.y + velocity.y * dt;
+        if (depthGoal !== null) {
+          const stop = max(rise, -depthGoal);
+          if (
+            (!center || hypot(x + offset.x, z + offset.z) < 0.08) &&
+            (abs(stop - position.y) < 0.04 || (position.y - stop) * (target - stop) <= 0)
+          ) {
+            target = stop;
+            velocity.y = 0;
+            depthGoal = null;
+            desired.y = 0;
+          }
+        }
         if (target < rise) velocity.y = max(0, velocity.y);
         position.y = min(0.23, max(target, rise));
+        onBed = position.y - rise < 0.09;
         position.x = x;
         position.z = z;
         path += hypot(dx, dz);
@@ -109,7 +183,7 @@ export function oceanDrive(floor, shift, initial = new Vector3()) {
       if (velocity.lengthSq() < 0.0001) velocity.setScalar(0);
       return yaw;
     },
-    pose(ship, cam, yaw, pitch, first, t, model, dt, zoom = 1, track = null) {
+    pose(ship, cam, yaw, pitch, first, t, model, dt, zoom = 1, track = null, lighting = false) {
       const p = position;
       ship.position.copy(p);
       ship.rotation.set(
@@ -119,7 +193,7 @@ export function oceanDrive(floor, shift, initial = new Vector3()) {
         'YXZ',
       );
       ship.visible = !first;
-      chase = damp(chase, track ? 1 : 0, 4.6, dt);
+      chase = damp(chase, track ? 1 : lighting ? 0.83 : 0, 4.6, dt);
       cam.rotation.set(pitch, yaw, 0, 'YXZ');
       if (first) {
         cam.position.copy(p);

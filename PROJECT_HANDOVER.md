@@ -1,6 +1,16 @@
-# Parallax handover · 1.15.0
+# Parallax handover · 1.16.0
 
 Public recovery repository [swc927/parallax-universe](https://github.com/swc927/parallax-universe), branch **main**. The release is the portable Parallax.html in the root. No web service, sign-in, server or external runtime is required. No live site deployment.
+
+## Challenger Deep · 1.16.0
+
+**Route.** Open Parallax.html offline in Chrome with WebGL 2. On Earth use Shift + M or Mariana Trench. From the regular ocean use the underwater transfer. Choose a zone name to select a stop. Try 720 m, the flashlight icon next to Follow, then C for the cockpit. Space holds position, Q and E give manual control and B ascends. At the reference floor, compare the 10,933.9 m centre depth and 1.1 m clearance with the 10,935 m sounding. Try Rise 10 m and aim back at the sediment.
+
+**Implementation.** src/trench.js owns the survey fix, depth stops, light curve and assisted transit speeds. src/app.js handles approach, transfer, focus and the live instruments. src/ocean-drive.js moves continuously with bottom avoidance. For a guided arrival within 80 m of the sounding it centres the ship over the channel unless you steer. Outside that radius it descends to the local bottom. src/hadal.js provides streamed sediment, fractured rock and collision heights. src/ocean.js handles daylight, instrument fill, scattering, marine snow and population changes. src/shiplight.js caps the trench beam and passes the optical axis and cone to src/deep-life.js. Behaviour responds to exposure, occlusion, brightness and time. src/deep-rigs.js and src/deep-skin.js share animated geometry and implement membranes, photophores and luminous lures. No new save schema or live data service is required.
+
+**Verification.** Use Node 22+ and Chromium installed for Playwright. Run `npm ci`, `npm run check`, `npm run build`, then `node verify-trench.mjs dist/index.html`. An optional second argument saves frames to a directory. The checks cover depth stops at four frame rates, daylight falloff, creature animation, light and dark comparisons, occlusion, recovery, collision and terrain continuity. The browser route measures the rendered water, exercises both entry paths, depth controls, aimed light, cockpit, bottom, ascent, planet coordinates and phone-size layout. Recheck the shallow ocean, reef and deck using verify-ocean.mjs, verify-reef.mjs and verify-deck.mjs. Compare the portable player with a clean source rebuild before sharing.
+
+**Trade-offs and next check.** The sounding and light zones follow published references. Local bathymetry and encounters are illustrative. The glow drifter is invented and the reactions to the UFO are game behaviours. A trip from another ocean is a transfer to the survey area. The guided descent is intentionally accelerated. During rapid vertical passages, nearby animals pass at up to 22 apparent m/s so the viewer can see them. Stopping restores ordinary relative motion. Check touch aiming, shader startup and sustained frame rates on physical mobile devices. Phone tests so far use browser emulation.
 
 ## Ocean flight · 1.15.0
 

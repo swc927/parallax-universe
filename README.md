@@ -6,6 +6,15 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
+## Mariana Trench · 1.16.0
+
+1. **Start from Earth.** Select **Mariana Trench** or press **Shift + M**. From a shallow dive, the same button transfers you underwater to the western Pacific. The ship starts a guided descent to Challenger Deep. You can also descend from the surface near the basin coordinates.
+2. **Choose where to stop.** Click the zone name to pick a depth, such as **Twilight · 720 m**. Choose **Hold** or press **Space** to brake. Use **Q / E** for manual descent or ascent. Tap for small corrections or hold to accelerate. **Shift** boosts. **B** returns to the surface.
+3. **See the light response.** Press **T** and aim by dragging the beam control or holding **K** and pressing the arrow keys. Change brightness and width independently. Tap the animal name to cycle species and use the flashlight icon to follow and light that animal. **C** gives a cockpit view. Switch the light off to watch recovery.
+4. **Reach the bottom.** Choose **Challenger Deep**. The depth gauge measures the ship centre. At the reference point it reads 10,933.9 m with 1.1 m of clearance above the 10,935 m floor. **Rise 10 m** gives you room to light the terrain. Manual steering can take you to shallower ridges.
+
+The original 66 m figure came from the shallow reef terrain. It still has a solid bed. The trench is a separate open-water route. Sunlight disappears by 1,000 m and the remaining light comes from the vehicle, animal displays and a faint rendering fill. The game speeds up vertical travel and enlarges wildlife for visibility. Lanternfish, black seadevils, Atolla jellies, vampire squid, swimming sea cucumbers and amphipods are inspired by real animals. The glow drifter is fictional. See [sources and simulation limits](CREDITS.md#mariana-trench-dive--116).
+
 ## Ocean flight · 1.15.0
 
 1. **Take your ship underwater.** In Earth orbit, click **Ocean flight** or press **Shift + O**. The ship descends over the Pacific, hovers briefly and dives. Already flying above water on Earth? Hold **Q** or select **Dive here** to go straight through the surface. The onscreen down arrow also works. On land, the same controls retain the landing checks.
@@ -14,7 +23,7 @@
 4. **Surface anywhere.** Hold **E** to cross the waterline yourself or select **Surface** (**B**) for an automatic ascent. **G** opens planet view, **R** returns to the pad and **L** returns to orbit.
 5. **Swim without the ship.** Use **Shift + U** and **Free swim**. Swim out of the small reef to explore open water. Select an animal for its name, range and activity. **F** returns to the reef from open water. **Fly ship** switches to ocean flight.
 
-New seabed tiles and encounters load as you travel, with no horizontal stop. The sea surface and the local seabed bound the depth, down to roughly 66 m. This is a simulated ocean with original animal models and illustrative reactions. It is available in all Earth eras, including at lakes. A long dive can carry you beyond the starting coastline. In that case you surface in generated water at the projected coordinates. Underwater terrain, animal locations and their behaviour do not reproduce real-world surveys.
+New seabed tiles and encounters load as you travel, with no horizontal stop. The shallow reef shelf reaches about 66 m. Choose **Mariana Trench** for deep water. This is a simulated ocean with original animal models and illustrative reactions. It is available in all Earth eras, including at lakes. A long dive can carry you beyond the starting coastline. In that case you surface in generated water at the projected coordinates. Underwater terrain, animal locations and their behaviour do not reproduce real-world surveys.
 
 ## Passenger deck and reef dive · 1.14.0
 

@@ -3,6 +3,15 @@
 <div id="hud">
 <div id="waterline"></div>
 <section id="ocean-hud" hidden aria-label="Ocean flight">
+  <button class="glass" id="trench-link" data-a="trench" title="Transfer to Challenger Deep (Shift + M)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5q2-2 5 0t5 0 5 0 5 0M12 8v12m-5-5 5 5 5-5"/></svg> Mariana Trench <small>10,935 m</small></button>
+  <div id="section-depth" hidden>
+    <div class="depth-strip">
+      <button data-a="depths" id="depth-open" title="Choose a depth" aria-controls="depth-list"><strong id="depth-zone"></strong><span id="depth-course"></span></button>
+      <button data-a="hold" id="depth-hold">Hold</button>
+    </div>
+    <div class="depth-track"><div id="depth-progress"></div></div>
+    <div id="depth-list" hidden></div>
+  </div>
   <i id="sea-marker" hidden aria-hidden="true"></i>
   <div id="sea-gauges">
     <div><small>Depth</small><b id="sea-depth"></b></div>
@@ -13,7 +22,7 @@
   <div id="sea-contact">
     <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="18" cy="18" r="16" opacity=".68" stroke-dasharray="1 2"/><circle cx="18" cy="18" r="10" opacity=".4"/><path id="sea-arrow" fill="currentColor" d="M18 5l-5 18 5-3 5 3Z"/></svg>
     <div><button data-a="species" id="sea-select" title="Next species"><b id="sea-name"></b> ›</button><span id="sea-range"></span><div id="sea-response"></div></div>
-    <button id="sea-follow" data-a="follow"></button>
+    <button id="sea-shine" hidden data-a="illuminate" aria-label="Follow and illuminate this animal" title="Follow and illuminate this animal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17l6-6 4 4-6 6zM9 11l1-3 6 6-3 1M15 7l4-4M18 10l4-1M12 4l1-2"/></svg></button><button id="sea-follow" data-a="follow"></button>
   </div>
   <div id="sea-controls"><button id="sea-rise" data-a="surface" title="Surface (B)">Surface</button><button id="sea-camera" data-a="camera" title="Change view (C)">Cockpit</button><button id="sea-beam" data-a="beam" title="Searchlight (T)">Beam</button><button data-a="hangar" id="sea-fleet">Ships</button></div>
   <div id="sea-help"><kbd>WASD</kbd> Fly &nbsp; <kbd>Q</kbd> Dive &nbsp; <kbd>E</kbd> Rise &nbsp; <kbd>Shift</kbd> Boost &nbsp; <kbd>Space</kbd> Brake</div>

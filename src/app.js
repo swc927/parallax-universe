@@ -1,3 +1,4 @@
+import { CHALLENGER, BASIN, STOPS, zone } from './trench.js';
 import { oceanWorld } from './ocean.js';
 import { reefView } from './reef.js';
 import { lifeLedger } from './life-ledger.js';
@@ -288,6 +289,10 @@ function disengage() {
 function brake() {
   plunge = false;
   if (ocean) {
+    if (ocean.transfer) {
+      ocean.transfer = 0;
+      $('#waterline').style.opacity = 0;
+    }
     ocean.target = null;
     ocean.drive.brake();
   }
@@ -427,6 +432,11 @@ function refresh() {
   const hand = !!(site && !flying() && !first && site.torch);
   aimBeam.show(searchlight || hand, hand && !searchlight);
   document.body.classList.toggle('submerged', !!ocean);
+  document.body.classList.toggle('in-trench', !!ocean?.trench);
+  $('#trench-link').hidden = !!ocean?.trench;
+  $('#section-depth').hidden = !ocean?.trench;
+  $('#depth-list').hidden = true;
+  $('#depth-open').setAttribute('aria-expanded', 'false');
   $('#ocean-hud').hidden = !ocean;
   guns.enable(
     !ocean && !transition && !guided && !diving && !globe.active && (!site || first || flying()),
@@ -497,6 +507,7 @@ function refresh() {
         ledger.occupants.length +
         '</b></button>',
     );
+  $('#trench-entry')?.remove();
   $('#ocean-entry')?.remove();
   $('#reef-inline')?.remove();
   $('#era-inline')?.remove();
@@ -507,7 +518,7 @@ function refresh() {
         icon('book') +
         'Earth eras · ' +
         (site ? era.zh : '地球時代') +
-        '</button><button id="reef-inline" data-a="reef" class="glass" title="Explore the coral reef (Shift + U)">Reef dive</button><button id="ocean-entry" data-a="ocean" class="glass" title="Pilot your ship underwater (Shift + O)">Ocean flight</button>',
+        '</button><button id="reef-inline" data-a="reef" class="glass" title="Explore the coral reef (Shift + U)">Reef dive</button><button id="ocean-entry" data-a="ocean" class="glass" title="Pilot your ship underwater (Shift + O)">Ocean flight</button><button id="trench-entry" class="glass" data-a="trench" title="Dive to Challenger Deep (Shift + M)">Mariana Trench</button>',
     );
   $('#hints').innerHTML = hints(
     flying()
@@ -695,6 +706,64 @@ function overWater() {
   const { x, z } = site.local.anchor;
   return site.isWater(x, z);
 }
+// The reef and Challenger Deep are separate destinations. A ship
+// already in the water can transfer through the blue without relaunching.
+$('#depth-list').innerHTML = STOPS.map(
+  ([name, depth]) =>
+    '<button data-depth="' +
+    depth +
+    '" id="depth-' +
+    depth +
+    '"><i></i>' +
+    name +
+    '<small>' +
+    depth.toLocaleString('en-US') +
+    ' m</small></button>',
+).join('');
+function diveTo(goal) {
+  if (!ocean?.trench) return;
+  resetKeys();
+  $('#depth-list').hidden = true;
+  $('#depth-open').setAttribute('aria-expanded', 'false');
+  ocean.target = ocean.kind = null;
+  ocean.drive.goDepth(goal);
+  ocean.resume = goal;
+  pitch = -0.28;
+  instruments();
+}
+function trenchLaunch() {
+  if (dest.id !== 'earth' || guided || transition) return;
+  if (mod) closePanel();
+  if (globe.active) togglePlanet();
+  if (ocean?.trench) return diveTo(CHALLENGER);
+  if (site?.tractor.busy) return notice('Finish the lift first');
+  if (ocean) {
+    if (ocean.transfer) return;
+    resetKeys();
+    ocean.drive.brake();
+    ocean.target = null;
+    ocean.transfer = 0.001;
+    notice('Transferring to the Mariana Trench');
+    return;
+  }
+  jump(dest, 'land');
+  transition.impact = { frame: BASIN, phase: 0.45 };
+  transition.ocean = transition.trench = true;
+  $('#arrival').textContent = 'Mariana Trench';
+  $('#travel').textContent = 'Descending to Challenger Deep';
+}
+function startPassage() {
+  const depth = ocean.drive.depth;
+  endDive();
+  loadRegion({ ...BASIN, passage: true, trench: true });
+  site.local.start();
+  site.phase = 0.45;
+  site.local.anchor.set(0, -1.53, 0);
+  yaw = site.local.hdg = 0;
+  enterOcean();
+  ocean.drive.position.y = -Math.max(1, depth);
+  wash();
+}
 function oceanLaunch() {
   if (dest.id !== 'earth' || guided || transition) return;
   if (mod) closePanel();
@@ -729,13 +798,20 @@ function enterOcean() {
     origin.passage && Math.hypot(site.local.anchor.x, site.local.anchor.z) < 0.5
       ? 1
       : 1 + Math.abs(Math.round(here.lat * 1013 + here.lon * 1807));
-  ocean = oceanWorld(site.local.velocity, seed);
+  const closeToBasin = Math.hypot(here.lat - BASIN.lat, here.lon - BASIN.lon) < 0.015;
+  ocean = oceanWorld(site.local.velocity, seed, !!origin.trench || closeToBasin);
+  if (ocean.trench) {
+    ocean.aimRevision = aimBeam.revision;
+    ocean.previousAim = { ...aimBeam.vector };
+    ocean.drive.goDepth(CHALLENGER);
+    ocean.resume = CHALLENGER;
+  }
   $('#notice').style.opacity = 0;
   $('#notice').textContent = '';
   site.local.stop();
   ocean.scene.add(ship);
   deploy(0);
-  pitch = -0.12;
+  pitch = ocean.trench ? -0.28 : -0.12;
   readAt = -1000;
   refresh();
 }
@@ -743,7 +819,9 @@ function endDive(rise = false) {
   plunge = false;
   crossing = 0;
   if (!ocean) return;
+  if (ocean.transfer) $('#waterline').style.opacity = 0;
   const { drive } = ocean;
+  if (ocean.trench && ocean.aimRevision === aimBeam.revision) aimBeam.pointAt(ocean.previousAim, 0);
   const location = locationNow();
   let x = site.local.anchor.x + drive.position.x + drive.offset.x;
   let z = site.local.anchor.z + drive.position.z + drive.offset.z;
@@ -782,12 +860,47 @@ function follow(a) {
   resetKeys();
   ocean.drive.brake();
   ocean.target = a;
+  if (ocean.trench) {
+    ocean.aimRevision = aimBeam.revision;
+    if (!a) pitch = -0.28;
+  }
   ocean.kind = a?.kind || null;
   instruments();
 }
 function instruments() {
   const { drive: d, target, kind } = ocean;
-  const a = target || ocean.nearest(kind);
+  const a = target || ocean.nearest(kind) || ocean.nearest();
+  if (ocean.trench) {
+    const floor = d.depth + d.clearance;
+    const bottom = d.onBed;
+    const steering = d.goal !== null || d.ascending;
+    const fmt = (x) => Math.round(x).toLocaleString('en-US') + ' m';
+    const layer = zone(d.depth);
+    $('#depth-zone').textContent = bottom && floor > 10934.95 ? 'Challenger Deep' : layer + ' zone';
+    $('#depth-course').textContent = bottom
+      ? 'Seafloor · ' + fmt(floor)
+      : steering
+        ? d.ascending
+          ? 'Surfacing'
+          : (d.goal > d.depth ? 'Descending' : 'Rising') + ' · ' + fmt(d.goal)
+        : (d.depth >= 1000 ? 'No sunlight' : 'Mariana Trench') + ' · ' + fmt(d.depth);
+    $('#depth-progress').style.transform = 'scaleX(' + d.depth / CHALLENGER + ')';
+    $('#depth-hold').textContent = steering
+      ? 'Hold'
+      : bottom
+        ? 'Rise 10 m'
+        : ocean.resume !== CHALLENGER && Math.abs(d.depth - ocean.resume) > 1
+          ? 'Resume'
+          : 'Dive to floor';
+    $('#depth-hold').classList.toggle('steering', steering);
+    $('#sea-contact').classList.toggle('in-light', !!a && a.exposure > 0.04);
+    $('#sea-shine').hidden = d.depth < 65;
+  } else {
+    $('#sea-shine').hidden = true;
+    $('#trench-link').classList.toggle('near-bed', d.clearance < 3);
+  }
+  $('#sea-contact').hidden = !a;
+  if (!a) return;
   const range = a.position.distanceTo(d.position);
   $('#sea-depth').textContent = d.depth.toFixed(1) + ' m';
   $('#sea-floor').textContent = d.clearance.toFixed(1) + ' m';
@@ -807,6 +920,14 @@ function instruments() {
   $('#sea-arrow').style.transform = 'rotate(' + angle + 'rad)';
 }
 function underwater(dt, fast, turn, rise) {
+  if (ocean.transfer) {
+    ocean.transfer += dt;
+    $('#waterline').style.opacity = T.MathUtils.smoothstep(ocean.transfer, 0.05, 0.65);
+    if (ocean.transfer >= 0.65) {
+      startPassage();
+      $('#waterline').style.opacity = 0;
+    }
+  }
   const { drive: d } = ocean,
     pilot = site.local;
   const axes = V(
@@ -824,8 +945,22 @@ function underwater(dt, fast, turn, rise) {
   pilot.hdg = yaw;
   if (site.auto) site.phase = (site.phase + dt / 330) % 1;
   const solar = (site.phase - 0.25) * 2 * pi;
-  site.sun.set(Math.cos(solar), Math.sin(solar), 0.3).normalize();
-  ocean.update(dt, sim, yaw, clamp(0.24 + site.sun.y, 0, 1));
+  // A direct underwater transfer skips the first surface lighting tick.
+  site.sun ??= V();
+  site.sun.set(-Math.cos(solar), Math.sin(solar), -0.73).normalize();
+  const isDeep = ocean.trench && d.depth >= 65;
+  if (isDeep && ocean.aimRevision === aimBeam.revision) {
+    // Automatic aim yields to a manual gimbal change until the next lock.
+    if (ocean.target)
+      aimBeam.pointAt(
+        ocean.target.position
+          .clone()
+          .sub(d.position)
+          .add(V(0, 0.34, 0)),
+        yaw,
+      );
+    else aimBeam.pointAt(V(0, -1, d.clearance < 4 ? -3.9 : -0.97), 0);
+  }
   if (ocean.target) {
     const delta = ocean.target.position.clone().sub(d.position);
     pitch = T.MathUtils.damp(
@@ -835,9 +970,21 @@ function underwater(dt, fast, turn, rise) {
       dt,
     );
   }
-  d.pose(ship, cam, yaw, pitch, first, sim, model, dt, ocean.zoom, ocean.target);
+  d.pose(
+    ship,
+    cam,
+    yaw,
+    pitch,
+    first,
+    sim,
+    model,
+    dt,
+    ocean.zoom,
+    ocean.target,
+    isDeep && searchlight,
+  );
   if (searchlight && !first) aimBeam.pitch(pitch);
-  shipLights.draw({
+  const light = shipLights.draw({
     scene: ocean.scene,
     ship,
     index: model,
@@ -851,6 +998,7 @@ function underwater(dt, fast, turn, rise) {
     boost: fast,
     reduced: reduce,
   });
+  ocean.update(dt, sim, yaw, clamp(0.24 + site.sun.y, 0, 1), true, light);
   renderer.render(ocean.scene, cam);
   const marker = $('#sea-marker');
   marker.hidden = !ocean.target;
@@ -1031,6 +1179,7 @@ function advance(now) {
         if (j.ocean || dest.giant || Math.hypot(landing.x, landing.z) > 5000) {
           region = origin = { lat: frame.lat, lon: frame.lon, heading: 0 };
           if (j.ocean) region.passage = true;
+          if (j.trench) region.trench = true;
           landing = relativeFrame(dest, origin, frame);
         }
       }
@@ -1354,7 +1503,7 @@ function panel(a) {
     sub = 'Earth · Explore through time';
     html =
       (dest.id === 'earth'
-        ? '<button data-a="reef" id="reef-entry">Dive into the reef <span>Indo-Pacific · Shift + U</span></button><button data-a="ocean" class="ocean-link">Ocean flight <span>Take the ship underwater · Shift + O</span></button>'
+        ? '<button data-a="reef" id="reef-entry">Dive into the reef <span>Indo-Pacific · Shift + U</span></button><button data-a="ocean" class="ocean-link">Ocean flight <span>Take the ship underwater · Shift + O</span></button><button class="ocean-link" data-a="trench">Mariana Trench <span>10,935 m · Shift + M</span></button>'
         : '') + eraMenu(era.id);
   }
   if (a === 'course') {
@@ -1482,6 +1631,7 @@ function panel(a) {
         ['Walk inside the habitat', 'Shift+H'],
         ['Skip descent', 'Space'],
         ['Earth eras', 'U'],
+        ['Mariana Trench on Earth', 'Shift+M'],
         ['Ocean flight on Earth', 'Shift+O'],
         ['Reef dive on Earth', 'Shift+U'],
         ['Local flight / touch down', 'B'],
@@ -1494,7 +1644,7 @@ function panel(a) {
       '<p>Land with L or fly into a planet. Watch your altitude fall as the gear extends. Press Space to skip. At Earth, choose U → Early Cretaceous and fly low to startle the dinosaurs. Other landable worlds have their own fictional species. Switch Imagined life off to hide them.</p>' +
       '<p>Press Shift + H or open J → Visit habitat. Visit People, Wildlife or Cargo. Walk with W A S D, drag to look and press F to focus. Browse with the bracket keys. Park on clear ground or hover below 35 m. Release one or use Release all to send people and wildlife together. Cargo stays aboard. A life-support field protects visitors on foreign worlds. Open J to observe those nearby again. Capture them with the same tractor beam.</p>' +
       '<p>Lift off with B and press T. Absorb all or Shift + T brings aboard every visible, reachable person, animal, loose object and small stone within 60 m in any direction. The number shows how many are in reach. Buildings and hills block the beam. For one subject, click it or choose Next, then One. Press T again before arrival to cancel the whole lift. Open J for animals, passengers and cargo. Drag to leave the tracking view.</p>' +
-      '<p>Use T for the craft searchlight or your handheld torch on foot. Brightness and Beam size are independent. Adjust them with the sliders or use comma and period for power. Add Shift for size. In exterior flight near the ground, select Look down to see the pool of light. Click the heading to fold the panel. F2 operates the ship light even on foot.</p><p>Click a local target to fire in flight or from the pilot seat. With the tractor beam on, clicks select objects. Right-click still fires. Hold Enter or Fire to shoot ahead, or hold the right mouse button to aim at a point. In local flight, strike a building to bring it down. Repeated shots widen a crater on land. Aim at a lake or ocean for a water plume. Damage resets when you leave the scene. Select Drones or press 0 for three moving targets. Hold a target bracket to focus your fire. The mint brackets show the assisted lock. Three hits destroy a drone. Press 0 again to recall the group. Travel and landing clear the encounter. The searchlight and cannon operate separately.</p><p>The corner compass names the nearest bearing or your first projected encounter. Its angle is measured from travel, or the nose while stationary. The arrow is relative to your view. Click the bearing to follow it to arrival. Scroll out or press Z to see planets, then select one to fly there. Drag the map to pan. Press G in space to plan a course. Press P or Fly to for an assisted trip, or hold W to follow a lock. When a nearby bearing is within 20° of your nose, holding W engages approach guidance. Steer to take over. Press Space to brake. During assisted flight, Shift shortens travel time. Press T on board for the belly searchlight or use Beam. Aim the ship’s beam with the circular pad or hold K and press an arrow key. K + 0 centres it. On foot T toggles your personal torch and F2 switches the ship’s beam. Passing fragments and research probes exaggerate nearby motion. The sky itself is distant.</p><p>At Earth, use Earth eras or U to land in a historical or prehistoric scene. B flies locally on any landing map. Steer, use Q and E for altitude and B for level ground. Press G or hold E through the top of local flight for a globe view, then select a point or steer with WASD. G again descends there. R returns to the original pad. C switches views in the air. L returns to orbit.</p><p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. During local flight it points back to your pad. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. Fly into any landable globe or click its visible surface to approach it. Clear land and giant-planet platforms allow automatic touchdown. Over water hold Q or use Dive here to go underwater. Shift + O on Earth starts a dive from open water. Steer with W A S D, descend with Q and rise with E. B resurfaces automatically. Click an animal or choose a species and press Follow. Steer or brake to cancel. Underwater the beam lights the seabed and the weapons and tractor are stowed. Hold Q over level terrain to settle. The scanner shows relative bearings on a compressed distance scale. Markers start a flight. The atlas offers immediate jumps. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Press Y for surface weather. Earth cycles through clear, rain and snow. Skim land or water at 2–6 m to see the effects of the engines. Airless worlds have no weather. Off-world explorers and alien wildlife are fictional. Toggle Imagined life to hide them.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. In space, use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
+      '<p>Use T for the craft searchlight or your handheld torch on foot. Brightness and Beam size are independent. Adjust them with the sliders or use comma and period for power. Add Shift for size. In exterior flight near the ground, select Look down to see the pool of light. Click the heading to fold the panel. F2 operates the ship light even on foot.</p><p>Click a local target to fire in flight or from the pilot seat. With the tractor beam on, clicks select objects. Right-click still fires. Hold Enter or Fire to shoot ahead, or hold the right mouse button to aim at a point. In local flight, strike a building to bring it down. Repeated shots widen a crater on land. Aim at a lake or ocean for a water plume. Damage resets when you leave the scene. Select Drones or press 0 for three moving targets. Hold a target bracket to focus your fire. The mint brackets show the assisted lock. Three hits destroy a drone. Press 0 again to recall the group. Travel and landing clear the encounter. The searchlight and cannon operate separately.</p><p>The corner compass names the nearest bearing or your first projected encounter. Its angle is measured from travel, or the nose while stationary. The arrow is relative to your view. Click the bearing to follow it to arrival. Scroll out or press Z to see planets, then select one to fly there. Drag the map to pan. Press G in space to plan a course. Press P or Fly to for an assisted trip, or hold W to follow a lock. When a nearby bearing is within 20° of your nose, holding W engages approach guidance. Steer to take over. Press Space to brake. During assisted flight, Shift shortens travel time. Press T on board for the belly searchlight or use Beam. Aim the ship’s beam with the circular pad or hold K and press an arrow key. K + 0 centres it. On foot T toggles your personal torch and F2 switches the ship’s beam. Passing fragments and research probes exaggerate nearby motion. The sky itself is distant.</p><p>At Earth, use Earth eras or U to land in a historical or prehistoric scene. B flies locally on any landing map. Steer, use Q and E for altitude and B for level ground. Press G or hold E through the top of local flight for a globe view, then select a point or steer with WASD. G again descends there. R returns to the original pad. C switches views in the air. L returns to orbit.</p><p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. During local flight it points back to your pad. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. Fly into any landable globe or click its visible surface to approach it. Clear land and giant-planet platforms allow automatic touchdown. Over water hold Q or use Dive here to go underwater. Shift + O on Earth starts a dive from open water. Steer with W A S D, descend with Q and rise with E. B resurfaces automatically. Click an animal or choose a species and press Follow. Steer or brake to cancel. Underwater the beam lights the seabed and the weapons and tractor are stowed. Hold Q over level terrain to settle. Choose Mariana Trench or press Shift + M for an accelerated dive. Pick a depth from the zone display. Hold or Space brakes, Q and E give manual control, Shift boosts and B surfaces. T lights the water. Use the flashlight icon next to Follow to track and illuminate one animal. K and the arrow keys take over the aim. Below 1,000 m all daylight is gone. The terrain and animal reactions are simulated. Glow drifters are imagined. The scanner shows relative bearings on a compressed distance scale. Markers start a flight. The atlas offers immediate jumps. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Press Y for surface weather. Earth cycles through clear, rain and snow. Skim land or water at 2–6 m to see the effects of the engines. Airless worlds have no weather. Off-world explorers and alien wildlife are fictional. Toggle Imagined life to hide them.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. In space, use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
   }
   const pane = $('.panel');
   pane.innerHTML =
@@ -1656,11 +1806,44 @@ function action(a) {
     brake();
     if (a === 'cruise') return;
   }
+  if (a === 'trench') return trenchLaunch();
+  if (a === 'depths' && ocean?.trench) {
+    $('#depth-list').hidden = !$('#depth-list').hidden;
+    $('#depth-open').setAttribute('aria-expanded', String(!$('#depth-list').hidden));
+    return;
+  }
+  if (a === 'hold' && ocean?.trench) {
+    const d = ocean.drive;
+    if (d.goal !== null || d.ascending) {
+      brake();
+      instruments();
+      return;
+    }
+    return diveTo(
+      d.onBed
+        ? d.depth - 10
+        : ocean.resume !== CHALLENGER && Math.abs(d.depth - ocean.resume) > 1
+          ? ocean.resume
+          : CHALLENGER,
+    );
+  }
+  if (a === 'illuminate' && ocean?.trench) {
+    const animal = ocean.target || ocean.nearest(ocean.kind) || ocean.nearest();
+    if (animal) {
+      follow(animal);
+      if (!searchlight) action('beam');
+    }
+    return;
+  }
   if (a === 'ocean') return oceanLaunch();
   if (a === 'surface' || a === 'dive') return lowToggle();
   if (a === 'follow' && ocean) return follow(ocean.target ? null : ocean.nearest(ocean.kind));
   if (a === 'species' && ocean) {
-    const kinds = ['shark', 'whale', 'dolphin', 'turtle'];
+    const kinds =
+      ocean.trench && ocean.drive.depth >= 65
+        ? [...new Set(ocean.animals.map((a) => a.kind))]
+        : ['shark', 'whale', 'dolphin', 'turtle'];
+    if (!kinds.length) return;
     const current = ocean.kind || ocean.nearest().kind;
     ocean.kind = kinds[(kinds.indexOf(current) + 1) % 4];
     if (ocean.target) follow(ocean.nearest(ocean.kind));
@@ -1715,6 +1898,7 @@ function action(a) {
     case 'beam':
       searchlight = !searchlight;
       refresh();
+      if (ocean?.trench) return;
       return notice(
         searchlight
           ? ocean
@@ -1869,6 +2053,7 @@ document.addEventListener('click', (e) => {
   if (e.target === $('#modal')) closePanel();
   if (!el || transition) return;
   const { a, go, model: i } = el.dataset;
+  if (el.dataset.depth) return diveTo(Number(el.dataset.depth));
   if (el.dataset.watch) return openHabitat(el.dataset.watch);
   if (el.dataset.era) {
     era = eras.find((k) => k.id === el.dataset.era);
@@ -1919,6 +2104,11 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (overview.active) {
     if (!e.repeat) overview.key(e);
+    return;
+  }
+  if (ocean && !mod && e.code === 'Escape' && !$('#depth-list').hidden) {
+    $('#depth-list').hidden = true;
+    $('#depth-open').setAttribute('aria-expanded', 'false');
     return;
   }
   if (globe.active && !mod && e.code === 'Escape') return togglePlanet();
@@ -1989,7 +2179,7 @@ window.addEventListener('keydown', (e) => {
     KeyU: e.shiftKey && dest.id === 'earth' ? 'reef' : 'eras',
     KeyX: 'inspect',
     KeyY: globe.active ? null : site ? 'weather' : 'skyrate',
-    KeyM: 'atlas',
+    KeyM: e.shiftKey && dest.id === 'earth' ? 'trench' : 'atlas',
     KeyH: 'hangar',
     KeyJ: 'log',
     KeyF: 'fullscreen',

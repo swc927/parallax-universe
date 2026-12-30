@@ -279,7 +279,14 @@ export function lights() {
     if (local) axis.applyAxisAngle(up, ship.rotation.y);
     else axis.applyQuaternion(ship.quaternion);
     lamp.quaternion.setFromUnitVectors(down, axis);
-    const distance = local ? reach(local, lamp.position, axis) : 11;
+    const trench = local?.trench;
+    // In deep water extinction, not the infinitely distant floor, sets
+    // optical range. Use the same cone for the spotlight and wildlife.
+    const distance = trench
+      ? Math.min(42, reach(local, lamp.position, axis))
+      : local
+        ? reach(local, lamp.position, axis)
+        : 11;
     const air = local && local.b.weather !== 'Vacuum';
     const range = local ? Math.min(900, 1.46 * distance + 0.25) : 11;
     const optics = beamOptics(aim, distance);
@@ -293,7 +300,8 @@ export function lights() {
       const values = item.material.uniforms;
       values.range.value = range;
       values.spread.value = spread * (item === cone ? 1.015 : 0.48);
-      values.alpha.value = glow * (air ? 1.16 : 0.68) * (item === cone ? 0.89 : 0.78);
+      values.alpha.value =
+        glow * (trench ? 0.45 : air ? 1.16 : 0.68) * (item === cone ? 0.89 : 0.78);
       values.air.value = air ? 1 : 0;
     }
     if (local) {
@@ -307,6 +315,7 @@ export function lights() {
       const gain = optics.gain * (local.b.weather === 'Sea' ? 0.083 : 1);
       const slope = 0.58 + 0.42 * T.MathUtils.smoothstep(-aim.y, 0.22, 0.98);
       spot.intensity = gain * Math.min(4e7, 14 + distance * distance * 238 * slope);
+      if (trench) spot.intensity = optics.gain * Math.min(435, 28 + distance * distance * 11);
       bounce.position.copy(lamp.position).addScaledVector(axis, Math.min(distance * 0.27, 0.54));
       bounce.intensity = 6 * gain;
 
@@ -318,7 +327,14 @@ export function lights() {
       reflected.position.y += lift;
       reflected.distance = 1 + radius * 2.6;
       reflected.intensity = gain * (2.8 + radius * radius * 1.75);
-      return { origin: spot.position, direction: axis, range: distance, angle: width };
+      if (trench) reflected.intensity *= 0.12;
+      return {
+        origin: spot.position,
+        direction: axis,
+        range: trench ? Math.min(42, spot.distance) : distance,
+        angle: width,
+        brightness: level,
+      };
     }
   }
   function conceal() {

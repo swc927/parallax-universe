@@ -77,3 +77,12 @@ The new meshes, skin patterns and animations were built procedurally. These phot
 * [NOAA Fisheries marine turtle photographs](https://www.fisheries.noaa.gov/west-coast/science-data/marine-turtle-genetics-research) informed shell patterns and flipper proportions.
 
 Responses to a fictional spacecraft, encounter rates and animal placement are artistic choices.
+
+## Mariana Trench dive · 1.16
+
+* The [National Ocean Service depth reference](https://oceanservice.noaa.gov/facts/oceandepth.html) and [Greenaway et al. submersible survey](https://repository.library.noaa.gov/view/noaa/33477/noaa_33477_DS1.pdf#page=9) supply the approximate deepest sounding, 10,935 m, and the eastern basin fix at 11°22.4′ N, 142°35.6′ E. The survey reports uncertainty of several metres. The player uses metres relative to a simulated sea surface.
+* [NOAA Ocean Exploration on light distribution](https://oceanexplorer.noaa.gov/ocean-fact/light-distributed/) informs the depth zones and disappearance of daylight. The visual curve is tuned for screens. Instrument fill, backscatter and the speed of descent are artistic choices.
+* [IUGS Geological Heritage, site 296](https://iugs-geoheritage.org/publications-dl/IUGS-THIRD-100-SITES-WEB-BOOK.pdf#page=135) informed the sediment and fractured rocks. The surrounding terrain is procedurally generated.
+* [MBARI on bioluminescence](https://www.mbari.org/know-your-ocean/bioluminescence/), [crown jellies](https://www.mbari.org/animal/deep-sea-crown-jelly/), [black seadevils](https://www.mbari.org/news/amazing-black-sea-devil-anglerfish-observed-in-monterey-bay/), [vampire squid](https://www.mbari.org/animal/vampire-squid/) and [swimming sea cucumbers](https://annualreport.mbari.org/2019/story/swimming-sea-cucumbers) informed the anatomical and light-organ designs. See also [WHOI on deep-sea life](https://www.whoi.edu/ocean-learning-hub/ocean-facts/the-deep-ocean-is-more-dynamic-than-you-think/).
+
+All creature geometry and skin patterns are original. No reference photographs were bundled. Animal size, abundance, encounter bands, light displays and responses to a fictional ship have been adapted for play. The glow drifter is invented. The species mix is illustrative and does not represent a verified survey of Mariana fauna.

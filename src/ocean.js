@@ -1,3 +1,6 @@
+import { deepLife } from './deep-life.js';
+import { hadal } from './hadal.js';
+import { daylight } from './trench.js';
 import * as T from 'three';
 import { seabed } from './seabed.js';
 import { pelagic } from './pelagic.js';
@@ -8,7 +11,79 @@ import { rippleMap, surfaceCode, caustics } from './reef-light.js';
 const { max, sin, cos } = Math;
 const { clamp, euclideanModulo: mod } = T.MathUtils;
 
-function oceanLight(scene) {
+// Flecks backscatter the beam, with occasional cyan pulses as the hull
+// disturbs the water. Integrating the optical offset prevents flicker
+// when an accelerated descent moves many metres per rendered frame.
+function marineSnow(scene, uniforms, random) {
+  const geo = new T.BufferGeometry();
+  const offset = new T.Vector3(),
+    previous = new T.Vector3(),
+    step = new T.Vector3();
+  geo.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(Array.from({ length: 3 * 4600 }, random), 3),
+  );
+  const m = new T.ShaderMaterial({
+    uniforms: { ...uniforms, waterShift: { value: offset } },
+    depthWrite: false,
+    transparent: true,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+    vertexShader: `
+     uniform vec3 waterShift,torch,gimbal,cone,pilot;
+     uniform float tide,light,thrust;
+     varying vec3 fleck;
+     varying float strength;
+     void main(){
+       vec3 r=position;
+       float phase=90.*r.z;
+       vec3 loop=vec3(.37*sin(phase+.24*tide),-tide*(.053+.16*r.y),.24*cos(phase+tide*.33));
+       vec3 p=mod(30.*r+loop-waterShift+15.,30.)-15.;
+       vec3 view=p+pilot-cameraPosition;
+       vec3 beamRay=pilot+p-torch;
+       float range=length(beamRay);
+       float lit=smoothstep(cone.x-.12,cone.x,dot(normalize(beamRay),gimbal))*cone.y;
+       lit*=1.-smoothstep(.45*cone.z,cone.z+.001,range);
+       float edge=1.-smoothstep(9.,15.,length(p));
+       float excitation=.25+thrust*(1.-smoothstep(2.,6.,length(p)));
+       float blink=pow(.5+.5*sin(phase+tide*(.6+r.x*.7)),8.);
+       float sparkle=step(.88,r.z)*blink;
+       fleck=mix(vec3(.25,.65,.96),vec3(.25,1.,.87),step(.88,r.z));
+       fleck=mix(fleck,vec3(.89,.97,1.),lit);
+       float radius=1.25+3.5*r.x*r.x+sparkle*6.;
+       vec4 eye=vec4(mat3(viewMatrix)*view,1.);
+       strength=edge*(.08+.22*r.y+1.9*lit+sparkle*excitation*4.);
+       strength*=smoothstep(.5,1.5,-eye.z)*(.84-.5*light);
+       gl_PointSize=clamp(radius*6./max(.15,-eye.z),1.,14.);
+       gl_Position=projectionMatrix*eye;
+     }`,
+    fragmentShader: `varying vec3 fleck;varying float strength;
+     void main(){
+       vec2 p=gl_PointCoord-.5;
+       float d=dot(p,p);
+       gl_FragColor=vec4(fleck,clamp(strength*(.25*exp(-16.*d)+.88*exp(-110.*d)),0.,1.));
+     }`,
+  });
+  const points = new T.Points(geo, m);
+  points.frustumCulled = false;
+  scene.add(points);
+  let last = null;
+  return {
+    update(t, p) {
+      step.subVectors(p, previous).clampLength(0, Math.max(0, t - (last ?? t)) * 17);
+      offset.add(step);
+      previous.copy(p);
+      last = t;
+    },
+    dispose() {
+      points.removeFromParent();
+      geo.dispose();
+      m.dispose();
+    },
+  };
+}
+
+function oceanLight(scene, trench) {
   let state = 50187;
   const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
   const sun = new T.DirectionalLight(0xe2fbff, 2.8);
@@ -71,7 +146,11 @@ function oceanLight(scene) {
     pilot: { value: new T.Vector3() },
     drift: { value: new T.Vector3() },
     thrust: { value: 0 },
+    torch: { value: new T.Vector3() },
+    gimbal: { value: new T.Vector3(0, -1, 0) },
+    cone: { value: new T.Vector3(1, 0, 0) },
   };
+  const snow = trench ? marineSnow(scene, uniforms, random) : null;
   // Intersect the view ray with the surface. An oblique ray travels
   // farther through the column so its surface image fades into the blue.
   const dome = new T.Mesh(
@@ -123,7 +202,7 @@ function oceanLight(scene) {
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
-      vertexShader: `uniform vec3 pilot,drift; uniform float tide,thrust,light;
+      vertexShader: `uniform vec3 pilot,drift,torch,gimbal,cone; uniform float tide,thrust,light;
  varying float alpha,wake;
  void main(){
  vec3 p=position;
@@ -132,6 +211,11 @@ function oceanLight(scene) {
  float theta=p.z*6.283;
  vec3 v=mod(p*32.-cameraPosition+vec3(.12,.054,.03)*tide,32.)-16.;
  alpha=.62*smoothstep(0.,.44,p.z)*(1.-smoothstep(5.,15.,length(v)))*(.36+.64*light);
+ // Marine snow is brightest in the exact volume lit by the pilot.
+ vec3 ray=cameraPosition+v-torch;
+ float beam=smoothstep(cone.x-.09,cone.x,dot(normalize(ray),gimbal))*cone.y;
+ beam*=1.-smoothstep(cone.z*.48,cone.z+.01,length(ray));
+ alpha+=beam*.82*smoothstep(0.,.3,p.z)*(1.-smoothstep(10.,16.,length(v)));
  if(wake>.5){
    v=pilot-cameraPosition+vec3(cos(theta),0.,sin(theta))*(1.23+age*.88)-drift*age*.77;
    v.y+=age*(.42+p.x*1.5)+p.x-.85;
@@ -192,9 +276,11 @@ function oceanLight(scene) {
   scene.add(shafts);
   scene.add(dome, motes);
   const tint = new T.Color(0x075f87);
+  const dark = new T.Color(0x010817);
+  const abyss = new T.Color(0x000108);
   return {
-    update(t, p, velocity, day) {
-      const light = (0.069 + 0.931 * day) * Math.exp(0.032 * p.y);
+    update(t, p, velocity, day, beam) {
+      const light = trench ? daylight(-p.y, day) : (0.069 + 0.931 * day) * Math.exp(0.032 * p.y);
       fog.color.copy(tint).multiplyScalar(light);
       sun.intensity = 3.16 * light;
       sky.intensity = 0.45 + 1.28 * light;
@@ -202,14 +288,32 @@ function oceanLight(scene) {
       sun.target.position.copy(p);
       sun.position.set(-19, 50, -13).add(p);
       scene.environmentIntensity = 0.28 + 0.77 * light;
+      snow?.update(t, p);
+      if (trench) {
+        // Sky contribution is gone by 1,000 m. The remaining soft blue
+        // fill represents reflected instrument light from the vessel.
+        fog.color.add(dark.clone().lerp(abyss, clamp((-p.y - 950) / 9700, 0, 1)));
+        fog.density = 0.036 + 0.004 * clamp(-p.y / 10500, 0, 1);
+        sky.intensity = 0.045 + 1.58 * light;
+        rim.intensity = 0.12 + 1.19 * light;
+        scene.environmentIntensity = 0.055 + 0.98 * light;
+        shafts.visible = p.y > -410;
+        sun.castShadow = p.y > -950;
+      }
+      if (beam) {
+        uniforms.torch.value.copy(beam.origin);
+        uniforms.gimbal.value.copy(beam.direction);
+        uniforms.cone.value.set(Math.cos(beam.angle), beam.brightness, beam.range);
+      } else uniforms.cone.value.y = 0;
       scene.environmentRotation.y = 0.1 * sin(t * 0.39);
       uniforms.light.value = light;
       lights.tide.value = t;
       uniforms.pilot.value.copy(p);
-      uniforms.drift.value.copy(velocity);
+      uniforms.drift.value.copy(velocity).clampLength(0, 20);
       uniforms.thrust.value = clamp(velocity.length() * 0.105, 0, 1);
     },
     dispose() {
+      snow?.dispose();
       shafts.dispose();
       for (const obj of [dome, motes, shafts]) {
         obj.geometry.dispose();
@@ -222,56 +326,83 @@ function oceanLight(scene) {
   };
 }
 
-export function oceanWorld(initial, seed = 1) {
+export function oceanWorld(initial, seed = 1, trench = false) {
   const scene = new T.Scene();
-  const bed = seabed(scene, seed),
-    wild = pelagic(scene, bed.floor);
-  const shoal = reefFish(scene);
+  const terrain = new T.Group(),
+    surface = new T.Group();
+  scene.add(surface);
+  const bed = trench ? hadal(terrain, seed) : seabed(terrain, seed);
+  if (!trench) scene.add(terrain);
+  const wild = pelagic(surface, bed.floor);
+  const shoal = reefFish(surface);
   const little = shoal.fish;
   for (const fish of little) fish.scale.multiplyScalar(1.5);
-  const light = oceanLight(scene);
+  const light = oceanLight(scene, trench);
+  if (trench) scene.add(terrain);
+  let deep = null;
+  const pelagicZone = new T.Group();
+  if (trench) scene.add(pelagicZone);
   function shift(dx, dz) {
     bed.shift(dx, dz);
+    deep?.shift(dx, dz);
     wild.shift(dx, dz);
   }
-  const drive = oceanDrive(bed.floor, shift, initial);
+  const drive = oceanDrive(bed.floor, shift, initial, trench);
   const forward = new T.Vector3();
-  const local = { H: bed.floor, b: { weather: 'Sea', i: -1 } };
+  const local = { trench, H: bed.floor, b: { weather: 'Sea', i: -1 } };
   const world = {
     scene,
     local,
     drive,
     shift,
-    animals: wild.animals,
+    trench,
+    get animals() {
+      return deep && drive.depth >= 65 ? deep.animals : wild.animals;
+    },
     zoom: 1,
     target: null,
-    update(dt, t, yaw, day = 1, wake = true) {
+    update(dt, t, yaw, day = 1, wake = true, beam = null) {
       const { position: p, velocity, offset } = drive;
-      bed.update(dt, t, p);
+      terrain.visible = !trench || p.y < -10600;
+      if (terrain.visible) bed.update(dt, t, p);
       forward.set(-sin(yaw), 0, -cos(yaw));
-      wild.update(dt, t, p, velocity, forward);
-      shoal.update(dt, t);
-      // Local schools circulate around fixed water columns. Recycle them
-      // on the far side of the visibility radius as the ship travels.
-      for (const [i, o] of little.entries()) {
-        const v = o.position;
-        v.x = p.x + mod(v.x * 4.6 + 22 - p.x - offset.x, 44) - 22;
-        v.z = p.z + mod(v.z * 4.6 + 17 - p.z - offset.z, 44) - 22;
-        const bottom = bed.floor(v.x, v.z);
-        v.y = clamp(-11 + v.y * 2.3 + (i > 27 ? -4 : 0), bottom + 0.43, -0.36);
-        const d = v.distanceTo(p);
-        if (d < 4.7) {
-          v.addScaledVector(v.clone().sub(p), ((4.7 - d) * 0.42) / max(d, 0.01));
-          v.y = clamp(v.y, bottom + 0.23, -0.24);
+      surface.visible = !trench || p.y > -65;
+      if (surface.visible) {
+        wild.update(dt, t, p, velocity, forward);
+        shoal.update(dt, t);
+        // Local schools circulate around fixed water columns. Recycle them
+        // on the far side of the visibility radius as the ship travels.
+        for (const [i, o] of little.entries()) {
+          const v = o.position;
+          v.x = p.x + mod(v.x * 4.6 + 22 - p.x - offset.x, 44) - 22;
+          v.z = p.z + mod(v.z * 4.6 + 17 - p.z - offset.z, 44) - 22;
+          const bottom = bed.floor(v.x, v.z);
+          v.y = clamp(-11 + v.y * 2.3 + (i > 27 ? -4 : 0), bottom + 0.43, -0.36);
+          const d = v.distanceTo(p);
+          if (d < 4.7) {
+            v.addScaledVector(v.clone().sub(p), ((4.7 - d) * 0.42) / max(d, 0.01));
+            v.y = clamp(v.y, bottom + 0.23, -0.24);
+          }
         }
       }
-      light.update(t, p, wake ? velocity : forward.setScalar(0), day);
+      if (trench) {
+        pelagicZone.visible = !surface.visible;
+        if (pelagicZone.visible) {
+          deep ??= deepLife(pelagicZone, bed.floor);
+          deep.update(dt, t, p, velocity, forward, beam);
+        }
+        if (world.target && !world.animals.includes(world.target)) world.target = null;
+        if (world.kind && !world.animals.some((a) => a.kind === world.kind)) world.kind = null;
+      }
+      light.update(t, p, wake ? velocity : forward.setScalar(0), day, beam);
     },
     nearest(kind) {
       let best = Infinity,
         choice = null;
-      for (const a of wild.animals) {
-        const d = a.position.distanceTo(drive.position);
+      for (const a of world.animals) {
+        const d =
+          a.position.distanceTo(drive.position) -
+          (!kind && a.exposure > 0.045 ? Math.min(16, a.exposure * 48) : 0);
         if ((!kind || a.kind === kind) && d < best) {
           best = d;
           choice = a;
@@ -283,18 +414,19 @@ export function oceanWorld(initial, seed = 1) {
       const ray = new T.Raycaster();
       ray.setFromCamera(new T.Vector2((x / innerWidth) * 2 - 1, 1 - (2 * y) / innerHeight), cam);
       const hit = ray.intersectObjects(
-        wild.animals.map((a) => a.root),
+        world.animals.map((a) => a.root),
         true,
       )[0];
       if (!hit || hit.distance > 50) return null;
       for (let o = hit.object; o; o = o.parent) {
-        const a = wild.animals.find((a) => a.root === o);
+        const a = world.animals.find((a) => a.root === o);
         if (a) return a;
       }
     },
     dispose() {
       light.dispose();
       wild.dispose();
+      deep?.dispose();
       shoal.dispose();
       bed.dispose();
       scene.clear();

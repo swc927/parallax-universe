@@ -298,3 +298,271 @@ body.submerged #sea-help {
     display: none;
   }
 }
+
+/* The sounding and depth controls remain available in both flight views. */
+#trench-entry {
+  padding: 8px 12px;
+  margin: 8px 0 0 5px;
+  border-radius: 24px;
+  white-space: nowrap;
+  color: #b2ffef;
+  font-size: 12px;
+}
+#trench-link,
+#section-depth {
+  position: absolute;
+  left: var(--ocean-margin);
+  top: 112px;
+  padding: 12px 17px;
+  color: #c3fff6;
+  background: linear-gradient(120deg, #031929cb, #041428a6);
+  border: 1px solid #97f6ec47;
+  box-shadow: 0 3px 20px #00132122;
+  border-radius: 20px;
+  backdrop-filter: blur(13px);
+}
+#trench-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#trench-link small {
+  font-size: 11px;
+  color: #b8cad8;
+}
+#trench-link:hover,
+#trench-link.near-bed,
+#trench-entry:hover {
+  border-color: #82ffebbd;
+  background: #0b3848;
+}
+#section-depth {
+  width: 283px;
+  padding: 11px 15px 13px;
+  z-index: 2;
+  border-radius: 17px;
+}
+.depth-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+#depth-open {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: 0;
+  text-align: left;
+  gap: 3px;
+}
+#depth-zone {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ecffff;
+}
+#depth-zone:after {
+  content: '⌄';
+  margin-left: 7px;
+  color: #8af8e8;
+}
+#depth-open:hover #depth-zone {
+  color: #97ffed;
+}
+#depth-course {
+  font:
+    11px Plex,
+    monospace;
+  white-space: nowrap;
+  color: #b1ccdc;
+}
+#depth-hold,
+#sea-shine {
+  border-radius: 22px;
+  padding: 9px 13px;
+  white-space: nowrap;
+  background: #8cfbe7;
+  color: #062430;
+  font-size: 12px;
+}
+#depth-hold.steering,
+#sea-shine {
+  background: #97edde12;
+  color: #a1ffee;
+  border: 1px solid #82ffec49;
+}
+#depth-hold:hover,
+#sea-shine:hover {
+  background: #d9fff7;
+  color: #081d26;
+}
+#sea-shine {
+  padding: 8px;
+  margin-right: -8px;
+}
+#sea-contact.in-light {
+  border-color: #fff5b77a;
+}
+#sea-contact.in-light #sea-response {
+  color: #ffedb3;
+}
+.depth-track {
+  overflow: hidden;
+  margin-top: 11px;
+  height: 3px;
+  border-radius: 5px;
+  background: #7de6f02b;
+}
+#depth-progress {
+  height: 100%;
+  background: #8ff8e6;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+#depth-list {
+  margin-top: 10px;
+}
+#depth-list button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: white;
+  width: 100%;
+  font-size: 13px;
+  padding: 9px 6px;
+  border-radius: 8px;
+}
+#depth-list button:hover {
+  background: #6ef0ea27;
+}
+#depth-list small {
+  color: #c2dfef;
+  margin-left: auto;
+}
+#depth-list i {
+  border-radius: 99px;
+  background: #e9feff;
+  height: 8px;
+  width: 8px;
+  box-shadow: 0 0 12px #84ecfd91;
+}
+#depth-list button:nth-child(2) i {
+  background: #4ee2fc;
+}
+#depth-list button:nth-child(3) i {
+  background: #69aaff;
+}
+#depth-list button:nth-child(4) i {
+  background: #796aff;
+}
+#depth-list button:nth-child(5) i {
+  background: #cb85fd;
+}
+#depth-list button:nth-child(6) i {
+  background: #ffad7b;
+}
+body.in-trench:not(.seated) #hud {
+  background: linear-gradient(#00071348, transparent 20%, transparent 75%, #00081695);
+}
+body.in-trench #sea-gauges {
+  gap: 18px;
+}
+body.seated #trench-link,
+body.seated #section-depth {
+  top: 16%;
+  left: 6%;
+}
+@media (max-width: 1100px) {
+  #trench-entry {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  #trench-link,
+  #section-depth,
+  body.seated #trench-link,
+  body.seated #section-depth {
+    top: 219px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  #section-depth {
+    padding: 7px 12px 9px;
+  }
+  #trench-link {
+    padding: 8px 15px;
+  }
+  .depth-track {
+    margin-top: 6px;
+  }
+  body.seated #trench-link,
+  body.seated #section-depth {
+    top: 145px;
+  }
+  #sea-shine {
+    margin-right: 0;
+  }
+}
+@media (max-width: 720px) {
+  #trench-entry {
+    margin: 3px 0 0 3px;
+    padding: 6px;
+    font-size: 10px;
+  }
+  #trench-link,
+  #section-depth {
+    top: 190px;
+  }
+  #sea-gauges {
+    font-size: 12px;
+  }
+  body.in-trench #sea-gauges {
+    gap: 11px;
+  }
+  body.in-trench #sea-gauges b {
+    font-size: 13px;
+  }
+  body.in-trench #sea-contact {
+    gap: 5px;
+    padding: 5px 8px;
+  }
+  #sea-shine {
+    padding: 6px;
+  }
+}
+@media (max-height: 540px) {
+  #trench-link,
+  #section-depth {
+    top: 120px;
+    left: 16px;
+    transform: none;
+  }
+  #depth-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+  }
+  #depth-list button {
+    display: grid;
+    grid-template-columns: 1fr;
+    padding: 4px;
+    gap: 0;
+    text-align: left;
+  }
+  #depth-list small {
+    margin: 0;
+  }
+  #depth-list i {
+    display: none;
+  }
+  body.seated #section-depth,
+  body.seated #trench-link {
+    top: 65px;
+    left: 15px;
+    transform: none;
+  }
+}
