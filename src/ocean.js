@@ -1,3 +1,5 @@
+import { seaTransfer } from './sea-transfer.js';
+import { alienSea } from './other-seas.js';
 import { deepLife } from './deep-life.js';
 import { hadal } from './hadal.js';
 import { daylight } from './trench.js';
@@ -279,6 +281,13 @@ function oceanLight(scene, trench) {
   const dark = new T.Color(0x010817);
   const abyss = new T.Color(0x000108);
   return {
+    sun,
+    sky,
+    rim,
+    dome,
+    shafts,
+    motes,
+    uniforms,
     update(t, p, velocity, day, beam) {
       const light = trench ? daylight(-p.y, day) : (0.069 + 0.931 * day) * Math.exp(0.032 * p.y);
       fog.color.copy(tint).multiplyScalar(light);
@@ -326,18 +335,33 @@ function oceanLight(scene, trench) {
   };
 }
 
-export function oceanWorld(initial, seed = 1, trench = false) {
+export function oceanWorld(initial, seed = 1, trench = false, trip = null) {
+  const foreign = trip && trip.body.id !== 'earth';
   const scene = new T.Scene();
   const terrain = new T.Group(),
     surface = new T.Group();
   scene.add(surface);
   const bed = trench ? hadal(terrain, seed) : seabed(terrain, seed);
   if (!trench) scene.add(terrain);
-  const wild = pelagic(surface, bed.floor);
-  const shoal = reefFish(surface);
-  const little = shoal.fish;
+  const wild = foreign ? null : pelagic(surface, bed.floor);
+  const shoal = foreign ? null : reefFish(surface);
+  const little = shoal?.fish || [];
   for (const fish of little) fish.scale.multiplyScalar(1.5);
+  const small = trip
+    ? little.map((root, i) => ({
+        root,
+        kind: root.userData.kind,
+        name: root.name,
+        length: root.scale.x,
+        position: root.position,
+        seed: 803 + i * 113,
+        small: true,
+        reaction: 'Swimming with the shoal',
+        alert: 0,
+      }))
+    : [];
   const light = oceanLight(scene, trench);
+  const alien = foreign ? alienSea(scene, trip.body.id, bed.floor, light) : null;
   if (trench) scene.add(terrain);
   let deep = null;
   const pelagicZone = new T.Group();
@@ -345,7 +369,8 @@ export function oceanWorld(initial, seed = 1, trench = false) {
   function shift(dx, dz) {
     bed.shift(dx, dz);
     deep?.shift(dx, dz);
-    wild.shift(dx, dz);
+    wild?.shift(dx, dz);
+    world.transport?.shift(dx, dz);
   }
   const drive = oceanDrive(bed.floor, shift, initial, trench);
   const forward = new T.Vector3();
@@ -357,7 +382,9 @@ export function oceanWorld(initial, seed = 1, trench = false) {
     shift,
     trench,
     get animals() {
-      return deep && drive.depth >= 65 ? deep.animals : wild.animals;
+      const local = deep && drive.depth >= 65 ? deep.animals : [...(wild?.animals || []), ...small];
+      if (!world.transport) return local;
+      return [...world.transport.guests, ...world.transport.showNative(local)];
     },
     zoom: 1,
     target: null,
@@ -367,7 +394,7 @@ export function oceanWorld(initial, seed = 1, trench = false) {
       if (terrain.visible) bed.update(dt, t, p);
       forward.set(-sin(yaw), 0, -cos(yaw));
       surface.visible = !trench || p.y > -65;
-      if (surface.visible) {
+      if (surface.visible && !foreign) {
         wild.update(dt, t, p, velocity, forward);
         shoal.update(dt, t);
         // Local schools circulate around fixed water columns. Recycle them
@@ -391,17 +418,21 @@ export function oceanWorld(initial, seed = 1, trench = false) {
           deep ??= deepLife(pelagicZone, bed.floor);
           deep.update(dt, t, p, velocity, forward, beam);
         }
-        if (world.target && !world.animals.includes(world.target)) world.target = null;
-        if (world.kind && !world.animals.some((a) => a.kind === world.kind)) world.kind = null;
       }
       light.update(t, p, wake ? velocity : forward.setScalar(0), day, beam);
+      alien?.update(dt, t, p, offset);
+      world.transport?.update(dt, t, beam);
+      const active = world.animals;
+      if (world.target && !active.includes(world.target)) world.target = null;
+      if (world.kind && !active.some((a) => a.kind === world.kind)) world.kind = null;
     },
     nearest(kind) {
       let best = Infinity,
         choice = null;
       for (const a of world.animals) {
         const d =
-          a.position.distanceTo(drive.position) -
+          a.position.distanceTo(drive.position) +
+          (a.small && !kind ? 32 : 0) -
           (!kind && a.exposure > 0.045 ? Math.min(16, a.exposure * 48) : 0);
         if ((!kind || a.kind === kind) && d < best) {
           best = d;
@@ -424,13 +455,16 @@ export function oceanWorld(initial, seed = 1, trench = false) {
       }
     },
     dispose() {
+      world.transport?.dispose();
+      alien?.dispose();
       light.dispose();
-      wild.dispose();
+      wild?.dispose();
       deep?.dispose();
-      shoal.dispose();
+      shoal?.dispose();
       bed.dispose();
       scene.clear();
     },
   };
+  if (trip) world.transport = seaTransfer(world, trip);
   return world;
 }

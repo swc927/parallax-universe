@@ -1,0 +1,502 @@
+#sea-lift,
+#aq-console,
+#aq-sites,
+.aq-links,
+#aq-message:not(:empty) {
+  background: linear-gradient(115deg, #02192bed, #061327db);
+  border: 1px solid #b5f3ff3d;
+  box-shadow: 0 9px 32px #00132e3d;
+  border-radius: 19px;
+  backdrop-filter: blur(17px);
+}
+#sea-lift {
+  position: absolute;
+  right: var(--ocean-margin);
+  top: 112px;
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  gap: 3px;
+  border-radius: 30px;
+  pointer-events: auto;
+}
+#sea-lift button,
+#aquarium button {
+  min-height: 37px;
+  padding: 0 13px;
+  border-radius: 24px;
+  color: #e7fcff;
+  font-size: 13px;
+  gap: 6px;
+}
+#sea-lift button:hover,
+#aquarium button:hover,
+#aquarium button[aria-pressed='true'],
+#aquarium button[aria-expanded='true'] {
+  background: #a0fdff24;
+  color: #a9fff6;
+}
+#sea-lift #sea-absorb,
+#aquarium #aq-release,
+#aquarium #aq-dive {
+  color: #032337;
+  background: #90ffec;
+}
+#sea-lift b {
+  font: 500 12px Plex;
+  color: #90ffec;
+}
+#sea-lift #sea-cancel {
+  color: #ffcf94;
+}
+#sea-world {
+  position: absolute;
+  left: var(--ocean-margin);
+  top: 116px;
+  display: grid;
+  gap: 4px;
+  text-shadow: 1px 1px 6px #00121a;
+  pointer-events: none;
+}
+#sea-world strong {
+  font-size: 19px;
+}
+#sea-world small {
+  font: 12px Plex;
+  color: #cafffa;
+}
+body.seated #sea-lift,
+body.seated #sea-world {
+  top: 19%;
+  right: 6%;
+}
+#sea-lift button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+#aq-log {
+  margin: 8px 0 18px;
+  padding: 12px 17px;
+  color: var(--a);
+  border: var(--line);
+  border-radius: 18px;
+}
+#sea-lift #sea-aquarium {
+  background: #5fadc32b;
+}
+#sea-help {
+  font-size: 11px;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  #sea-lift,
+  body.seated #sea-lift {
+    top: auto;
+    bottom: 67px;
+    right: 50%;
+    transform: translateX(50%);
+    white-space: nowrap;
+  }
+  body.seated #sea-lift {
+    bottom: auto;
+    top: 221px;
+  }
+  body.submerged.flying:not(.seated) #touch {
+    bottom: 135px;
+  }
+  body.submerged.flying:not(.seated) #beam-controls {
+    bottom: 270px;
+  }
+  #sea-world,
+  body.seated #sea-world {
+    top: 196px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    width: fit-content;
+    white-space: nowrap;
+  }
+  #sea-lift button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 520px) {
+  #sea-lift button {
+    padding: 0 8px;
+    min-height: 32px;
+    font-size: 11px;
+  }
+  #sea-world,
+  body.seated #sea-world {
+    top: 182px;
+  }
+  #sea-world strong {
+    font-size: 15px;
+  }
+  #sea-contact {
+    max-width: calc(100vw - 14px);
+  }
+  #sea-name {
+    display: inline-block;
+    max-width: 40vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+  #sea-response {
+    max-width: 52vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #sea-range {
+    font-size: 10px;
+  }
+  #habitat #bay-tabs button {
+    font-size: 11px;
+    padding: 0 7px;
+  }
+}
+@media (max-height: 540px) {
+  #sea-lift,
+  body.seated #sea-lift {
+    top: 118px;
+    bottom: auto;
+    right: 14px;
+    transform: none;
+  }
+  #sea-lift button {
+    min-height: 28px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  #sea-world,
+  body.seated #sea-world {
+    top: 116px;
+    left: 14px;
+    transform: none;
+    text-align: left;
+  }
+  body.submerged.flying:not(.seated) #touch {
+    bottom: 62px;
+  }
+  body.submerged.flying:not(.seated) #beam-controls {
+    bottom: 36px;
+  }
+}
+#aquarium {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  cursor: grab;
+  touch-action: none;
+  background: linear-gradient(#000e21a3, transparent 19%, transparent 71%, #01091899);
+}
+#aquarium:active {
+  cursor: grabbing;
+}
+#aquarium.aq-hide {
+  background: none;
+}
+#aquarium.aq-hide > * {
+  display: none;
+}
+.aq-top,
+.aq-links,
+.aq-heading,
+#aq-console,
+#aq-readout,
+#aq-actions {
+  display: flex;
+  align-items: center;
+}
+.aq-top {
+  position: absolute;
+  top: 4%;
+  left: var(--edge);
+  right: var(--edge);
+  justify-content: space-between;
+}
+.aq-heading {
+  gap: 14px;
+  text-shadow: 0 1px 6px #00142f;
+}
+.aq-heading > svg {
+  color: var(--a);
+}
+#aquarium small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 1.65px;
+  font: 500 10px Plex;
+  color: #96f8eb;
+}
+.aq-heading strong {
+  font-size: 26px;
+  letter-spacing: -0.85px;
+}
+.aq-links {
+  padding: 5px;
+  border-radius: 32px;
+}
+#aquarium #aq-exit {
+  border: 1px solid #99ddff36;
+  background: #99ddff18;
+}
+#aq-foot {
+  position: absolute;
+  bottom: 3.6%;
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+#aq-foot button,
+#aq-console {
+  pointer-events: auto;
+}
+#aq-console {
+  padding: 13px;
+  gap: 20px;
+}
+#aq-readout {
+  gap: 12px;
+  text-align: left;
+}
+#aq-readout > div {
+  min-width: 202px;
+  padding: 0 5px;
+}
+#aq-name {
+  display: block;
+  font-size: 18px;
+  font-weight: 650;
+  margin: 2px 0;
+}
+#aq-source {
+  font-size: 12px;
+  color: #c6e0ea;
+}
+#aquarium #aq-prev,
+#aquarium #aq-next {
+  padding: 0;
+  width: 36px;
+  border: 1px solid #dcffff3a;
+}
+#aq-actions {
+  gap: 7px;
+}
+#aquarium :is(#aq-focus, #aq-all) {
+  border: 1px solid #bdfffd36;
+}
+#aquarium #aq-all {
+  color: #aefff3;
+}
+#aq-help {
+  font-size: 12px;
+  text-shadow: 0 1px 4px #001527;
+  color: #e6faff;
+}
+#aq-message:not(:empty) {
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #cafffb;
+}
+#aq-message:empty {
+  display: none;
+}
+#aq-sites {
+  position: absolute;
+  top: calc(4% + 62px);
+  right: var(--edge);
+  width: min(328px, 94vw);
+  padding: 20px 10px 12px;
+  max-height: calc(90% - 73px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  z-index: 2;
+  cursor: default;
+}
+#aq-sites > small,
+#aq-field > small {
+  margin: 0 12px 10px;
+}
+#aq-field {
+  padding-top: 12px;
+  border-top: var(--line);
+  margin-top: 6px;
+}
+#aquarium #aq-sites button {
+  padding: 10px 12px;
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  border-radius: 11px;
+}
+#aquarium #aq-sites button small {
+  letter-spacing: 0;
+  font: 500 12px Manrope;
+  color: #bcdce9;
+  text-transform: none;
+  margin-top: 3px;
+}
+#aq-walk {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 800px) {
+  #aq-help {
+    display: none;
+  }
+  #aq-walk {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    bottom: 220px;
+    left: 24px;
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    border: 1px solid #caffff80;
+    background: #0118334f;
+  }
+  #aq-walk i {
+    width: 33px;
+    height: 33px;
+    background: #befff1b8;
+    border-radius: 50%;
+  }
+}
+@media (max-width: 740px) {
+  #aq-console {
+    flex-direction: column;
+    gap: 10px;
+    padding: 11px;
+  }
+  .aq-heading > svg,
+  #aq-habitat {
+    display: none;
+  }
+  #aq-name {
+    font-size: 16px;
+  }
+  #aquarium button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .aq-top {
+    left: 12px;
+    right: 12px;
+    top: 17px;
+  }
+  .aq-heading strong {
+    font-size: 19px;
+  }
+  #aquarium small {
+    letter-spacing: 0.7px;
+    font-size: 9px;
+  }
+  #aq-foot {
+    bottom: 18px;
+    gap: 6px;
+  }
+  .aq-links {
+    padding: 3px;
+  }
+  #aq-readout {
+    gap: 3px;
+  }
+  #aq-readout > div {
+    text-align: center;
+  }
+  #aquarium #aq-night {
+    padding: 0;
+    width: 33px;
+  }
+  #aq-night span {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  #aquarium button {
+    font-size: 11px;
+    padding: 0 7px;
+  }
+  #aq-readout > div {
+    min-width: 172px;
+  }
+  #aq-actions {
+    gap: 3px;
+  }
+  .aq-links svg {
+    display: none;
+  }
+  #aq-night svg {
+    display: block;
+  }
+}
+@media (max-height: 530px) {
+  #aq-walk {
+    left: 15px;
+    bottom: 116px;
+  }
+  #aq-foot {
+    bottom: 8px;
+  }
+  #aq-console {
+    flex-direction: row;
+    gap: 6px;
+    padding: 6px;
+  }
+  #aq-name {
+    font-size: 14px;
+  }
+  #aq-readout > div {
+    min-width: 140px;
+  }
+  #aquarium button {
+    padding: 0 6px;
+    font-size: 11px;
+    min-height: 30px;
+  }
+  #aq-readout,
+  #aq-actions {
+    gap: 3px;
+  }
+  #aq-help {
+    display: none;
+  }
+}
+#aq-readout > div {
+  position: relative;
+}
+#aq-readout:has(select:not([hidden])) #aq-name:after {
+  content: '⌄';
+  margin-left: 8px;
+  color: #99ffec;
+}
+#aq-choose {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  color: #0b2837;
+  background: #eefffe;
+}
+#aq-readout > div:has(select:focus-visible) {
+  outline: 2px solid #91f8eb;
+  border-radius: 5px;
+}
+#aq-readout > div:has(select:not([hidden])):hover #aq-name {
+  color: #91f8eb;
+}
+@media (max-width: 390px) {
+  #aq-name {
+    font-size: 14px;
+  }
+  #aq-actions button {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+}

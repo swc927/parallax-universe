@@ -41,6 +41,11 @@ export function regionInfo(b, frame, tex) {
     p.cloud = (r << 16) + (g << 8) + bl;
     return p;
   }
+  if (frame.passage && ['trappiste', 'proximab'].includes(b.id)) {
+    p.water = true;
+    p.name = b.id === 'trappiste' ? 'Ice shelf · Imagined ocean' : 'Twilight sea · Imagined ocean';
+    return p;
+  }
   if (b.i !== 0) {
     const polar = b.i === 4 && abs(lat) > 72;
     const themes = {

@@ -116,6 +116,7 @@ export function deepLife(scene, floor) {
     return {
       kind,
       name,
+      seed: 4147 + 281 * index,
       rig,
       root,
       benthic,

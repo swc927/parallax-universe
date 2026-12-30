@@ -656,7 +656,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   move(0, 0);
   let water, normals, foliage;
   const bank = b.giant ? billows(env, b, rand, region) : null;
-  if (earth) {
+  if (earth || openWater) {
     if (region?.broadleaf) groundCover(env, H, rand);
     else if (!region || region.trees) foliage = plants(env, H, rand, remember, !city && !early);
     const buf = new Uint8Array(256 * 256 * 4);
@@ -739,15 +739,18 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     : early
       ? cretaceous(env, H, random(830))
       : null;
-  const { wildlife, fly, species } = !earth
-    ? alienLife(env, b, H, rand)
-    : early || region
-      ? { wildlife: new T.Group(), fly: () => {} }
-      : birds(env);
+  const { wildlife, fly, species } =
+    !earth && !openWater
+      ? alienLife(env, b, H, rand)
+      : early || region
+        ? { wildlife: new T.Group(), fly: () => {} }
+        : birds(env);
   const air = atmosphere(env, b, region, water);
   const splashes = water ? waterImpacts(env, water) : null;
   const shelf =
-    water && (openWater || region?.shore) && abs(frame.lat) <= 30 ? shallows(env, water, H) : null;
+    earth && water && (openWater || region?.shore) && abs(frame.lat) <= 30
+      ? shallows(env, water, H)
+      : null;
   const blasts = blastField(env, b);
   // A pair of lights illuminates the real landing surface below the emitters.
   const spill = [-1, 1].map(() => new T.PointLight(0xffffff, 2.45, 4.3, 2));
@@ -827,7 +830,8 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     city,
     era,
     regionName: region?.name,
-    isWater: (x, z) => earth && H(x, z) < -1.15,
+    openWater,
+    isWater: (x, z) => (earth || openWater) && H(x, z) < -1.15,
     prepare(x, z) {
       move(x, z);
       regions?.update(x, z, 1);
@@ -947,7 +951,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     // the pilot; aiming at the airborne camera loses all surface shadows.
     const below = b.giant
       ? 0
-      : Math.max(earth ? -1.15 : -Infinity, H(cam.position.x, cam.position.z));
+      : Math.max(earth || openWater ? -1.15 : -Infinity, H(cam.position.x, cam.position.z));
     const altitude = Math.max(0, cam.position.y - below);
     const extent = altitude > 70 ? 157 : altitude > 32 ? 106 : altitude > 9 ? 68 : 32;
     if (key.shadow.camera.right !== extent) {
@@ -1034,7 +1038,9 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
       shelf?.update(dt, t, cam, day);
       m.time.value = t;
       m.sunDirection.value.copy(sun);
-      m.waterColor.value.set(openWater ? 0x08597e : 0x0f7392).multiplyScalar(0.03 + day);
+      m.waterColor.value
+        .set(!earth ? (b.i === 11 ? 0xa34539 : 0x298ab0) : openWater ? 0x08597e : 0x0f7392)
+        .multiplyScalar(0.03 + day);
       m.sunColor.value.copy(key.color).multiplyScalar(day);
     }
     air(dt, state, cam, day);

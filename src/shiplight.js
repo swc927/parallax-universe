@@ -165,7 +165,7 @@ function shaft() {
 // first terrain (or water) intersection for the range and exposure. Objects
 // inside that distance are lit at their actual fragment positions by Three.
 function reach(site, origin, axis) {
-  const earth = site.b.i === 0;
+  const earth = site.b.i === 0 || site.openWater;
   const ground = (r) =>
     site.b.giant
       ? 0
@@ -279,7 +279,7 @@ export function lights() {
     if (local) axis.applyAxisAngle(up, ship.rotation.y);
     else axis.applyQuaternion(ship.quaternion);
     lamp.quaternion.setFromUnitVectors(down, axis);
-    const trench = local?.trench;
+    const trench = local?.trench || local?.tracking;
     // In deep water extinction, not the infinitely distant floor, sets
     // optical range. Use the same cone for the spotlight and wildlife.
     const distance = trench

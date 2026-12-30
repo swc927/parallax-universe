@@ -17,7 +17,7 @@ export function localPilot(site) {
       ? Math.hypot(x - 480 * Math.round(x / 480), z - 480 * Math.round(z / 480))
       : Math.hypot(x, z);
   const floor = (x, z) =>
-    site.b.giant ? 0 : Math.max(site.b.i === 0 ? -1.15 : -Infinity, site.H(x, z));
+    site.b.giant ? 0 : Math.max(site.b.i === 0 || site.openWater ? -1.15 : -Infinity, site.H(x, z));
   const roof = (x, z) => floor(x, z) + site.clearance(x, z);
   const prior = new Vector3();
   const airborne = {
@@ -53,7 +53,7 @@ export function localPilot(site) {
     canStand(x, z) {
       return (
         (!site.b.giant || padDistance(x, z) < 26.4) &&
-        !(site.b.i === 0 && site.H(x, z) < -1.3) &&
+        !((site.b.i === 0 || site.openWater) && site.H(x, z) < -1.3) &&
         site.clearance(x, z) < 0.62
       );
     },
@@ -85,7 +85,7 @@ export function localPilot(site) {
         if (
           site.clearance(q, r) > 0.28 ||
           Math.abs(floor(q, r) - floor(x, z)) > 0.43 ||
-          (site.b.i === 0 && site.H(q, r) < -0.98)
+          ((site.b.i === 0 || site.openWater) && site.H(q, r) < -0.98)
         )
           return 'Find clear, level ground · R for the pad';
       }

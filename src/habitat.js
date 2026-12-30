@@ -86,6 +86,7 @@ export function habitatView({
   observe,
   atlas,
   existing,
+  aquarium,
 }) {
   const cam = new T.PerspectiveCamera(61, innerWidth / innerHeight, 0.045, 400);
   const shadow = renderer.shadowMap.enabled;
@@ -99,7 +100,7 @@ export function habitatView({
     <button id="bay-exit" class="glass">Return <kbd>Esc</kbd></button>
   </div>
   <div id="bay-tabs" class="glass" role="group" aria-label="Ship decks">
-    <button id="bay-people">People</button><button id="bay-wildlife">Wildlife</button><button id="bay-cargo">Cargo</button>
+    <button id="bay-people">People</button><button id="bay-wildlife">Wildlife</button><button id="bay-cargo">Cargo</button><button id="bay-aquarium">Aquarium</button>
   </div>
   <div id="bay-warn" role="status" hidden></div>
   <div class="bay-bottom">
@@ -457,6 +458,7 @@ export function habitatView({
     pitch = clamp(pitch + dy, field ? -0.16 : -1.24, 1.16);
   }
   el('bay-exit').onclick = exit;
+  el('bay-aquarium').onclick = aquarium;
   function browse(direction) {
     if (!field) return show(index + direction);
     if (group.length < 2) return;

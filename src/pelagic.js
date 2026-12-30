@@ -80,6 +80,7 @@ export function pelagic(scene, floor) {
     return {
       kind,
       name: spec.name,
+      seed: 7403 + i * 137,
       root,
       length,
       rig,

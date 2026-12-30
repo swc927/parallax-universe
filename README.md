@@ -6,6 +6,13 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
+## Aquarium deck · 1.17.0
+
+1. **Collect swimmers.** On Earth, press **Shift + O** for ocean flight or **Shift + M** for the trench. Click a swimming animal or tap the species name. Select **Absorb** when it has a clear path within 42 m. **Absorb all** or **Shift + T** locks every clear contact within 25 m, including fish behind the ship. Wait for the light columns to retract. **Cancel** leaves everyone where they started.
+2. **Walk aboard.** Choose **Aquarium**, press **Shift + I**, or use **Habitat → Aquarium**. Walk with **W A S D** or the touch stick, hold **Shift** to run and drag to look. Scroll to zoom. Pick a swimmer through the glass, open the name list or use **[ ]**. **F** tracks it, **N** dims the water, **V** hides the controls and **Esc** returns to your ship. The 62 m viewing wall shows up to 18 animals at once. Any other individual can be brought forward from the list.
+3. **Try another world.** In the aquarium open **Oceans** and choose **TRAPPIST-1 e** for ice or **Proxima b** for warm currents. These are imagined dive sites. The ship descends and dives automatically. Open **Aquarium** again underwater and choose **Release one** or **Release all**. Any animals without clear space remain aboard. The camera follows the first arrival. Watch a humpback dive under the ice or rise in the warm sea. The flashlight button beside Follow lets you test its response to the light.
+4. **Revisit.** Open **Aquarium → Oceans** and select a released tag to return to that area. Reabsorbing it preserves its tag, appearance and origin. The 16 animal types include five reef fish, four large ocean animals and seven trench creatures. The glow drifter, mixed-depth life support and extraterrestrial reactions are fictional. Keep the same browser profile and player location for saves. If local storage is unavailable the aquarium works for the session.
+
 ## Mariana Trench · 1.16.0
 
 1. **Start from Earth.** Select **Mariana Trench** or press **Shift + M**. From a shallow dive, the same button transfers you underwater to the western Pacific. The ship starts a guided descent to Challenger Deep. You can also descend from the surface near the basin coordinates.
@@ -19,7 +26,7 @@ The original 66 m figure came from the shallow reef terrain. It still has a soli
 
 1. **Take your ship underwater.** In Earth orbit, click **Ocean flight** or press **Shift + O**. The ship descends over the Pacific, hovers briefly and dives. Already flying above water on Earth? Hold **Q** or select **Dive here** to go straight through the surface. The onscreen down arrow also works. On land, the same controls retain the landing checks.
 2. **Fly in any direction.** Drag to look, use **W A S D** to steer, **Q / E** to descend or rise, **Shift** to boost and **Space** to brake. Watch depth below the surface, clearance under the centre of the ship and horizontal trip distance. Press **C** for a cockpit, **1–6** to switch ships or **T** to light the seabed. Scroll in chase view to change camera distance.
-3. **Watch an animal react.** Select a shark, whale, dolphin or turtle in the water. You can also tap the animal name to cycle species and select **Follow** to approach the closest individual of that species. Watch its movement and the activity text. Steering, dragging or braking ends tracking. The cannon, tractor and passenger release stay off underwater.
+3. **Watch an animal react.** Select a shark, whale, dolphin or turtle in the water. You can also tap the animal name to cycle species and select **Follow** to approach the closest individual of that species. Watch its movement and the activity text. Steering, dragging or braking ends tracking. The cannon and land passenger release stay off underwater. The marine tractor is available in ship flight.
 4. **Surface anywhere.** Hold **E** to cross the waterline yourself or select **Surface** (**B**) for an automatic ascent. **G** opens planet view, **R** returns to the pad and **L** returns to orbit.
 5. **Swim without the ship.** Use **Shift + U** and **Free swim**. Swim out of the small reef to explore open water. Select an animal for its name, range and activity. **F** returns to the reef from open water. **Fly ship** switches to ocean flight.
 
@@ -132,7 +139,7 @@ npm run check
 npm run build
 ```
 
-Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 47 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discoveries, cargo counts and light preferences are saved locally when the browser permits.
+Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 47 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discoveries, tagged animals, cargo counts and light preferences are saved locally when the browser permits.
 
 ## Sit in the cockpit
 

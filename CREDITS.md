@@ -86,3 +86,9 @@ Responses to a fictional spacecraft, encounter rates and animal placement are ar
 * [MBARI on bioluminescence](https://www.mbari.org/know-your-ocean/bioluminescence/), [crown jellies](https://www.mbari.org/animal/deep-sea-crown-jelly/), [black seadevils](https://www.mbari.org/news/amazing-black-sea-devil-anglerfish-observed-in-monterey-bay/), [vampire squid](https://www.mbari.org/animal/vampire-squid/) and [swimming sea cucumbers](https://annualreport.mbari.org/2019/story/swimming-sea-cucumbers) informed the anatomical and light-organ designs. See also [WHOI on deep-sea life](https://www.whoi.edu/ocean-learning-hub/ocean-facts/the-deep-ocean-is-more-dynamic-than-you-think/).
 
 All creature geometry and skin patterns are original. No reference photographs were bundled. Animal size, abundance, encounter bands, light displays and responses to a fictional ship have been adapted for play. The glow drifter is invented. The species mix is illustrative and does not represent a verified survey of Mariana fauna.
+
+## Aquarium deck and imagined seas · 1.17
+
+The existing Earth reef, open ocean and trench references above informed the 16 animated animal types. The gallery, light shafts, water treatments, luminous gardens and transfer fields are original procedural models and shaders. The tank has a 62 m viewing wall, and its capacity and pressure control are science fiction. A life-support field allows animals from different depths and seas to share it.
+
+The oceans offered for Proxima b and TRAPPIST-1 e are imagined settings. Their currents, ice, organisms, colours, mapped dive sites and the reactions to the ship are fictional. The exoplanet references under Distributed assets cover the astronomical targets only.

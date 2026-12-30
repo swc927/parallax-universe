@@ -97,7 +97,14 @@ export function oceanDrive(floor, shift, initial = new Vector3(), trench = false
         const paceTo = clamp((dist - trail) * 1.55, 0, pace);
         desired.set(
           (delta.x / max(0.01, dist)) * paceTo,
-          clamp((delta.y + (trench && pilot.depth > 52 ? 2.85 : 0.55)) * 1.25, -5, 5),
+          // Leave a margin at the surface when following a tiny reef fish.
+          clamp(
+            (min(-0.54, track.position.y + (trench && pilot.depth > 52 ? 2.85 : 0.55)) -
+              position.y) *
+              1.25,
+            -5,
+            5,
+          ),
           (delta.z / max(0.01, dist)) * paceTo,
         );
         command.z = -paceTo / pace;

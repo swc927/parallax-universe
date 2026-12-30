@@ -470,6 +470,54 @@ function model(species, index, low = false) {
   return { geo, flex };
 }
 
+export const reefKinds = ['clownfish', 'bluetang', 'butterflyfish', 'yellowtang', 'anthias'];
+
+// In the aquarium and at a release site, each fish needs its own fin motion.
+// Keep the painted scales and relief maps shared across members of a species.
+const skins = new Map();
+export function reefRig(kind, seed = 0, length) {
+  const i = reefKinds.indexOf(kind);
+  if (i < 0) throw new Error('Unknown reef fish');
+  const spec = reef[i];
+  length ??= spec.length;
+  if (!skins.has(i)) skins.set(i, { material: paint(spec, i), users: 0 });
+  const skin = skins.get(i);
+  skin.users++;
+  const { geo, flex } = model(spec, i);
+  const root = new T.Group();
+  // Keep each scene’s caustic uniforms separate from the cached textures.
+  const body = new T.Mesh(geo, skin.material.clone());
+  body.castShadow = body.receiveShadow = true;
+  body.rotation.y = -PI * 0.5; // Turn the reef's +X snout onto the flight rigs' +Z axis.
+  root.add(body);
+  root.scale.setScalar(length);
+  root.name = spec.name;
+  let phase = (seed * 2.39996) % tau,
+    disposed = false;
+  flex(phase);
+  return {
+    root,
+    length,
+    animate(dt, t, { speed = 0, alert = 0 } = {}) {
+      phase += dt * (5.2 + 0.43 * i + 4 * min(2, speed / length) + 3 * alert);
+      flex(phase);
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      root.removeFromParent();
+      geo.dispose();
+      body.material.dispose();
+      if (!--skin.users) {
+        skin.material.map.dispose();
+        skin.material.bumpMap.dispose();
+        skin.material.dispose();
+        skins.delete(i);
+      }
+    },
+  };
+}
+
 export function reefFish(scene) {
   const group = new T.Group(),
     targets = [],
@@ -482,6 +530,7 @@ export function reefFish(scene) {
     const species = reef[i];
     const root = new T.Mesh(body.geo, materials[i]);
     root.name = species.name;
+    root.userData.kind = reefKinds[i];
     root.castShadow = featured;
     root.receiveShadow = true;
     root.scale.setScalar(length);

@@ -89,7 +89,9 @@ export function planetfall(site, x, z, heading, fromContact, reduced, seconds) {
   // A mapped landing uses the designated, level pad. A free approach
   // retains the original safety check for water, slopes and obstructions.
   const touchdown = !fromContact || arrival.landing;
-  const ground = site.b.giant ? 0 : max(site.b.i === 0 ? -1.15 : -Infinity, site.H(x, z));
+  const ground = site.b.giant
+    ? 0
+    : max(site.b.i === 0 || site.openWater ? -1.15 : -Infinity, site.H(x, z));
   const end = new T.Vector3(x, ground + 0.61, z);
   site.arrivalAnchor = end;
   const back = new T.Vector3(sin(heading), 0, cos(heading));
@@ -173,7 +175,9 @@ export function planetfall(site, x, z, heading, fromContact, reduced, seconds) {
         cam.position.lerp(eye, blend);
         const cx = cam.position.x,
           cz = cam.position.z;
-        const floor = site.b.giant ? 0 : max(site.b.i === 0 ? -1.15 : -Infinity, site.H(cx, cz));
+        const floor = site.b.giant
+          ? 0
+          : max(site.b.i === 0 || site.openWater ? -1.15 : -Infinity, site.H(cx, cz));
         cam.position.y = max(cam.position.y, floor + site.clearance(cx, cz) + 0.55);
         cam.lookAt(ship.position.x, ship.position.y + 0.29, ship.position.z);
       }

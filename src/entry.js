@@ -38,7 +38,9 @@ export function beginDescent(site, x, z, heading, reduced) {
   const pilot = site.local;
   site.prepare(x, z);
   const water = site.isWater(x, z);
-  const floor = site.b.giant ? 0 : Math.max(site.b.i === 0 ? -1.15 : -Infinity, site.H(x, z));
+  const floor = site.b.giant
+    ? 0
+    : Math.max(site.b.i === 0 || site.openWater ? -1.15 : -Infinity, site.H(x, z));
   const height = (reduced ? 8 : 49) + site.clearance(x, z);
   pilot.anchor.set(x, floor + 0.61 + height, z);
   pilot.start();
