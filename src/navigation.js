@@ -67,7 +67,9 @@ export function coursePanel() {
     range.textContent =
       systemOf(body) + ' · ' + distLabel(Math.max(0, distance - (body.deep ? 0 : body.r)));
     panel.title =
-      'Fly to ' + body.name + ' · ' +
+      'Fly to ' +
+      body.name +
+      ' · ' +
       (dir.z > 0 ? 'Behind you' : Math.round((bearing * 180) / Math.PI) + '° from nose');
     panel.dataset.target = body.id;
     panel.setAttribute('aria-label', 'Fly to ' + body.name + ' on this bearing');
@@ -94,6 +96,7 @@ export function passingField(scene) {
   root.visible = false;
   const rand = random(34043),
     offset = V(),
+    hull = V(),
     motion = V(),
     last = V();
   const positions = [],
@@ -114,20 +117,30 @@ export function passingField(scene) {
   g.setAttribute('tail', new T.Float32BufferAttribute(ends, 1));
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   const field = new T.ShaderMaterial({
-    uniforms: { offset: { value: offset }, direction: { value: motion }, gain: { value: 0 } },
+    uniforms: {
+      offset: { value: offset },
+      direction: { value: motion },
+      gain: { value: 0 },
+      hull: { value: hull },
+      drift: { value: 0 },
+    },
     vertexColors: true,
     blending: T.AdditiveBlending,
     transparent: true,
     depthWrite: false,
-    vertexShader: `uniform vec3 offset,direction;uniform float gain;
+    vertexShader: `uniform vec3 offset,direction,hull;uniform float gain,drift;
     attribute float tail; varying vec4 tint;
     void main(){
-      vec3 p=mod(position-offset+64.,128.)-64.;
+      vec3 flow=vec3(.2,-.23,-.62)+fract(position.yzx*1.72)*vec3(.87,.66,.61);
+      vec3 p=mod(position-offset+drift*flow+64.,128.)-64.;
+      vec3 delta=p-hull;
+      float field=1.-smoothstep(1.,8.,length(delta));
+      p+=field*normalize(delta+vec3(.0001))*(1.48+.21*sin(drift*7.+position.y));
       float r=length(p),f=smoothstep(3.,10.,r)*(1.-smoothstep(41.,64.,r));
       tint=vec4(color,f*(1.-tail*.86)*gain);
       p+=direction*tail*(.4+1.35*fract(position.x*2.2));
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-      gl_PointSize=clamp(41./r,1.,3.1);
+      gl_PointSize=clamp(58./r,1.25,3.35);
     }`,
     fragmentShader: `varying vec4 tint;
     void main(){gl_FragColor=tint;}`,
@@ -175,25 +188,36 @@ export function passingField(scene) {
   }
   function reset() {
     offset.setScalar(0);
+    field.uniforms.drift.value = 0;
     gain = 0;
     root.visible = false;
   }
-  function place(speed, dt, t, reduced, warp) {
+  function place(speed, dt, t, reduced, warp, shipPosition) {
     const mag = speed.length();
     const strength = mag > 0 ? clamp(0.38 + 0.185 * Math.log10(1 + mag), 0.38, 1.55) : 0;
     gain += (strength - gain) * (1 - Math.exp(-dt * 7));
-    root.visible = !warp && gain > 0.017;
+    root.visible = !warp;
     if (!root.visible) return;
+    if (shipPosition) hull.copy(shipPosition);
+    const drift = (field.uniforms.drift.value += dt * (reduced ? 0.23 : 1));
     if (mag > 0) last.copy(speed).normalize();
     motion.copy(last).multiplyScalar(Math.min(1.8, strength) * (reduced ? 0.28 : 1.1));
     offset.addScaledVector(last, dt * strength * (reduced ? 18 : 33));
-    field.uniforms.gain.value = gain * (reduced ? 0.26 : 0.84);
-    lines.visible = !reduced;
+    field.uniforms.gain.value = Math.max(0.48, gain) * (reduced ? 0.26 : 0.84);
+    lines.visible = !reduced && strength > 0;
     const fade = Math.min(1, gain * 2.5) * (reduced ? 0.62 : 1);
     bases.forEach((p, i) => {
-      const d = wrap(matrix.position.copy(p), offset, 98).length();
+      const point = matrix.position.set(
+        p.x + drift * (0.11 + (i % 7) * 0.042),
+        p.y + drift * (0.08 - (i % 5) * 0.04),
+        p.z - drift * (0.08 + (i % 3) * 0.03),
+      );
+      const d = wrap(point, offset, 98).length();
+      const near = 1 - T.MathUtils.smoothstep(point.distanceTo(hull), 1, 9);
+      point.y += near * 0.12 * Math.sin(drift * 10 + i);
       const edge = T.MathUtils.smoothstep(d, 5, 12) * (1 - T.MathUtils.smoothstep(d, 33, 49));
-      const s = fade * edge * (0.045 + 0.22 * (((i * 17) % 23) / 22) ** 3);
+      const s =
+        Math.max(fade, reduced ? 0.23 : 0.48) * edge * (0.045 + 0.22 * (((i * 17) % 23) / 22) ** 3);
       matrix.rotation.set(i + t * 0.14, i * 2 + t * 0.27, i * 3);
       matrix.scale.set(s, s, s * (0.66 + 0.135 * (i % 6)));
       matrix.updateMatrix();

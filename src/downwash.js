@@ -1,11 +1,10 @@
 import * as T from 'three';
+import { installWake } from './wake.js';
 import { random } from './space.js';
 
 const { smoothstep: smooth, clamp } = T.MathUtils;
 const { sin, cos, exp, hypot, min, max } = Math;
 const sea = -1.15;
-const steps = 7,
-  interval = 0.18;
 
 // One tile for breaking up the foam, curling mist and floating grains.
 // Sample at several scales on the GPU. The underlying noise is seamless.
@@ -18,96 +17,6 @@ function turbulence(rand) {
   tex.magFilter = T.LinearFilter;
   tex.generateMipmaps = tex.needsUpdate = true;
   return tex;
-}
-
-// Modify the actual reflecting water normal before highlights, reflection
-// and lamp falloff are evaluated. Each past pressure centre radiates a
-// widening wave train whose location stays behind as the vehicle departs.
-function wake(material, tile) {
-  const history = Array.from({ length: steps }, () => new T.Vector4(0, 0, 1, 0));
-  const source = new T.Vector4(0, 0, 1, 0);
-  const u = material.uniforms;
-  u.washTile = { value: tile };
-  u.washSource = { value: source };
-  u.washLobes = { value: history };
-  u.washPhase = { value: 0 };
-  u.washActive = { value: false };
-  material.fragmentShader =
-    `
-    uniform sampler2D washTile;
-    uniform vec4 washSource, washLobes[${steps}];
-    uniform float washPhase;
-    uniform bool washActive;
-  ` +
-    material.fragmentShader
-      .replace(
-        'vec3 diffuseLight = vec3(0.0);',
-        `float bubbles=0.;
-    if(washActive) {
-      vec2 q=worldPosition.xz;
-      float bend=texture2D(washTile,q*.011 + time*vec2(.003,.006)).r-.5;
-      float crest=texture2D(washTile,q*.028 + time*vec2(.012,-.009)).r-.5;
-      vec2 deflect=vec2(0.);
-      vec2 v=q-washSource.xy;
-      float r=length(v);
-      vec2 normalOut=v/max(.1,r);
-      // A central depression, broken torus of whitecaps, and rings that
-      // run away from the impact area at different phase velocities.
-      if(r<19. && washSource.w>.001) {
-        float rad=washSource.z;
-
-        float eddy=texture2D(washTile,q*.19+time*vec2(.027,.04)).r;
-        float low=texture2D(washTile,q*.84 + time*vec2(.18,.28)).r;
-        float mid=texture2D(washTile,q*2.98 - normalOut*eddy*2.04 - .27*time).r;
-        float grain=texture2D(washTile,q*11.-vec2(1.3,1.6)*time).r;
-        float rough=eddy*.26+low*.22+mid*.26+grain*.20+.03+.18*crest;
-        float dist=r+.46*(eddy-.5)+.22*(low-.5)+.23*mid+.41*(noise.x+noise.y)+.61*bend;
-        float phase=dist*6.-time*10.3;
-        float rim=(1.-smoothstep(rad,rad+2.4,dist))*smoothstep(.16,rad,dist);
-        float energy=washSource.w*(1.-smoothstep(rad,rad*2.+7.,r))*(.91+.59*crest-.39*bend);
-        float chop=sin(phase)+.42*sin(1.97*phase+time*4.+grain);
-        deflect+=normalOut*(chop*.16-.31*rim)*energy;
-        deflect+=vec2(rough-.5,grain-.5)*rim*energy;
-        bubbles=energy*(.035+.76*rim+.25*smoothstep(.5,1.3,chop))*smoothstep(.24,.74,rough);
-      }
-
-      for(int i=0;i<${steps};i++) {
-        vec4 wave=washLobes[i];
-        vec2 delta=q-wave.xy;
-        float d2=dot(delta,delta);
-        if (wave.w>.001 && d2<400.) {
-          float age=(float(i)+washPhase)*${interval};
-          float range=sqrt(d2);
-          float gap=range-wave.z-age*5.2+.71*bend+.25*crest;
-          float train=gap*5.3+noise.r+noise.g;
-          float strength=wave.w*(1.-smoothstep(.02,1.24,age))*
-             smoothstep(0.,.22,age)*(1.-smoothstep(.2,2.7,abs(gap)));
-          deflect+=delta/max(.2,range)*.115*strength*cos(train);
-          bubbles+=strength*(.059+.093*sin(train))*(1.+.89*crest)*smoothstep(-.22,.41,noise.r+.4*noise.g);
-        }
-      }
-      surfaceNormal=normalize(surfaceNormal+vec3(deflect.x,0.,deflect.y));
-    }
-    vec3 diffuseLight=vec3(0.0);`,
-      )
-      .replace(
-        'gl_FragColor = vec4( outgoingLight, alpha );',
-        `vec3 whitecap=vec3(.009,.022,.032)+sunColor*vec3(.71,.93,1.)+
-                      min(vec3(1.6),outgoingLight)*.34;
-     outgoingLight=mix(outgoingLight,whitecap,clamp(bubbles,0.,.94));
-     gl_FragColor=vec4(outgoingLight,alpha);`,
-      );
-  let age = 0;
-  return (dt, x, z, radius, energy) => {
-    source.set(x, z, radius, energy);
-    age += dt;
-    if (age >= interval) {
-      age %= interval;
-      history.unshift(history.pop().copy(source));
-    }
-    u.washPhase.value = age / interval;
-    u.washActive.value = energy > 0.001 || history.some((item) => item.w > 0.001);
-  };
 }
 
 // One instanced pass. The coarse particles expand as they entrain air;
@@ -212,8 +121,8 @@ export function downwash(env, b, region, city, water) {
   if (b.giant) return null;
   const rand = random(4732 + b.i),
     tile = turbulence(rand);
-  const waterWake = water ? wake(water.material, tile) : null;
-  const count = 1850;
+  const waterWake = water ? installWake(water.material, tile) : null;
+  const count = water ? 3520 : 1850;
   const { mesh, place, look, motion, u } = plume(tile, count);
   env.add(mesh);
   const earth = b.i === 0,
@@ -222,6 +131,8 @@ export function downwash(env, b, region, city, water) {
   const cold = region?.ice || b.i === 14;
   const earthDust = city ? 0.09 : region?.trees ? 0.28 : 0.49;
   const waterTint = new T.Color(0xd9f5ff);
+  const snowTint = new T.Color(0xe1eeff);
+  const mistTint = new T.Color(0xa8c1cf);
   const dustTint = new T.Color(
     cold
       ? 0xdce7fa
@@ -259,7 +170,7 @@ export function downwash(env, b, region, city, water) {
     if (strength < 0.001) strength = 0;
     clock += dt;
     const energy = strength * (1 - 0.24 * smooth(speed, 8, 47));
-    waterWake?.(dt, x, z, width, wet ? energy : 0);
+    waterWake?.(dt, x, z, width * 1.28, wet ? Math.sqrt(energy) : 0);
     if (!strength && !mesh.visible) {
       lastX = x;
       lastZ = z;
@@ -267,7 +178,7 @@ export function downwash(env, b, region, city, water) {
     }
     const v = site.local?.velocity;
     const wind = site.weather ? 4.6 : 0.84;
-    const generate = wet ? 1850 : dry ? 1560 : vacuum ? 810 : earth ? 1250 * earthDust : 1050;
+    const generate = wet ? 3260 : dry ? 1560 : vacuum ? 810 : earth ? 1250 * earthDust : 1050;
     debt += dt * generate * energy;
     // Birth positions interpolate along the swept path to leave a real trail,
     // rather than keeping an entire cloud rigidly attached to the vehicle.
@@ -278,20 +189,22 @@ export function downwash(env, b, region, city, water) {
       const angle = rand() * Math.PI * 2;
       const dx = cos(angle),
         dz = sin(angle);
-      const r = width * (0.31 + 0.81 * rand());
+      const r = width * (wet ? 0.62 + 0.96 * rand() : 0.31 + 0.81 * rand());
       const px = x + (lastX - x) * f + dx * r,
         pz = z + (lastZ - z) * f + dz * r;
       const ground = site.H(px, pz),
         spray = earth && ground < sea;
       if (absHeight(ground, spray, body.y) > 21) continue;
-      const cloud = !vacuum && rand() < (spray ? 0.094 : 0.187);
+      const cloud = !vacuum && rand() < (spray ? 0.12 : 0.187);
       // Air shedding from different sectors breaks up the plume. The
       // phase advances slowly across the hull while eddies pass through.
       const eddy =
         0.34 +
         0.66 * smooth(sin(angle * 7 - clock * 1.4 + sin(angle * 4 + clock * 2.7)), -0.43, 0.68);
       const speedOut =
-        (3.2 + rand() * 7.6) * (0.57 + 0.43 * energy) * (cloud ? 0.62 + 0.42 * eddy : 1);
+        (spray ? 4.6 + rand() * 9.6 : 3.2 + rand() * 7.6) *
+        (0.57 + 0.43 * energy) *
+        (cloud ? 0.62 + 0.42 * eddy : 1);
       const p = heap[next];
       next = (next + 1) % count;
       p.cloud = cloud;
@@ -306,17 +219,24 @@ export function downwash(env, b, region, city, water) {
           ? 0.67 + rand() * 1.45
           : vacuum
             ? 0.24 + rand() * 0.69
-            : 0.42 + rand() ** 1.7 * (spray ? 4.42 : 2.47)) *
+            : 0.42 + rand() ** 1.7 * (spray ? 5.41 : 2.47)) *
         (0.53 + 0.47 * energy);
       p.gravity = vacuum ? (b.i === 1 ? 1.62 : 3.7) : b.i === 4 ? 3.71 : 9.81;
-      p.life = cloud ? (spray ? 0.51 : 0.96) * (0.86 + rand()) : (2 * p.vy) / p.gravity;
+      p.life = cloud ? (spray ? 0.75 : 0.96) * (0.86 + rand()) : (2 * p.vy) / p.gravity;
       p.age = age;
-      p.opacity = cloud ? eddy * (spray ? 0.31 : 0.47) : 0.42 + rand() * 0.57;
+      p.opacity = cloud ? eddy * (spray ? 0.33 : 0.47) : 0.42 + rand() * 0.57;
       p.size = cloud
         ? 0.58 + rand() * 0.93
-        : (spray ? 0.006 : 0.004) + rand() ** 2 * (spray ? 0.024 : 0.025);
+        : (spray ? 0.009 : 0.004) + rand() ** 2 * (spray ? 0.029 : 0.025);
       p.rand = rand();
+      // Snow lifts as powder. Rain suppresses the fine, dry dust and
+      // leaves a smaller amount of cool mist hovering over the soil.
       p.col = spray ? waterTint : dustTint;
+      if (earth && site.weather && !spray) {
+        p.col = site.snow ? snowTint : cloud ? mistTint : dustTint;
+        p.opacity *= site.snow ? 0.84 : cloud ? 0.37 : 0.6;
+        if (cloud && !site.snow) p.life *= 0.64;
+      }
       p.brightness = cloud ? (spray ? 0.7 : 0.81) + rand() * 0.86 : rand() < 0.48 ? 0.18 : 1.66;
     }
     lastX = x;

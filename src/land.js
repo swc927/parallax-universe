@@ -1,3 +1,6 @@
+import { atmosphere } from './atmosphere.js';
+import { groundTracks } from './tracks.js';
+import { proximityResponse } from './response.js';
 import { downwash } from './downwash.js';
 import { beamOptics } from './shiplight.js';
 import { horizon, landscape, noise } from './horizon.js';
@@ -116,7 +119,7 @@ function keepSurfaceDetail(scene) {
     };
   });
 }
-function surface(b, H, env, rand, city, remember, region) {
+function surface(b, H, env, rand, city, remember, region, tracks) {
   const earth = b.i === 0;
   const name = earth && (!region || region.trees) ? 'meadow' : 'scree';
   const mat = new T.MeshStandardMaterial({
@@ -155,6 +158,7 @@ function surface(b, H, env, rand, city, remember, region) {
  diffuseColor.rgb*=tex;`,
       );
   };
+  tracks?.install(mat);
   const move = horizon(env, b, H, mat, city, region);
   // Keep the original seed sequence for the lakeshore plants and rocks.
   for (let i = 0; i < 273 * 273 * (earth ? 2 : 1); i++) rand();
@@ -199,6 +203,7 @@ function surface(b, H, env, rand, city, remember, region) {
     );
   }
   stones.castShadow = stones.receiveShadow = true;
+  stones.userData.response = 'rock';
   env.add(stones);
   return move;
 }
@@ -299,6 +304,7 @@ function plants(env, H, rand, remember, local) {
   }
   trees.count = trunks.count = count;
   trees.castShadow = trees.receiveShadow = trunks.castShadow = true;
+  trees.userData.response = trunks.userData.response = 'pine';
   env.add(trees, trunks);
   groundCover(env, H, rand);
   return foliage;
@@ -326,6 +332,7 @@ function groundCover(env, H, rand) {
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
   );
   field.receiveShadow = true;
+  field.userData.response = 'grass';
   env.add(field);
   // Close clumps have arched leaves, tapering tips and a darker fleshy midrib.
   const verts = [],
@@ -377,6 +384,7 @@ function groundCover(env, H, rand) {
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
   );
   clumps.receiveShadow = true;
+  clumps.userData.response = 'fern';
   env.add(clumps);
 }
 function billows(scene, b, rand, region) {
@@ -660,11 +668,12 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   });
   key.shadow.normalBias = 0.018;
   key.shadow.bias = -0.00017;
+  const tracks = b.giant || openWater ? null : groundTracks(b, region, city, H);
   const move = b.giant
     ? stations(env)
     : openWater
       ? () => {}
-      : surface(b, H, env, rand, city, remember, region);
+      : surface(b, H, env, rand, city, remember, region, tracks);
   move(0, 0);
   let water, normals, foliage;
   const bank = b.giant ? billows(env, b, rand, region) : null;
@@ -755,21 +764,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     early || region
       ? { wildlife: new T.Group(), fly: () => {} }
       : fauna(earth, b.giant, env, H, rand);
-  const stormGeo = new T.BufferGeometry(),
-    coords = [];
-  for (let i = 0; i < 1450; i++) coords.push((rand() - 0.5) * 44, rand() * 19, (rand() - 0.5) * 44);
-  stormGeo.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
-  const storm = new T.Points(
-    stormGeo,
-    new T.PointsMaterial({
-      color: b.i === 4 ? 0xfbb483 : 0xe1efff,
-      size: b.i === 14 ? 0.09 : 0.046,
-      transparent: true,
-      opacity: b.i === 14 ? 0.88 : 0.42,
-      depthWrite: false,
-    }),
-  );
-  env.add(storm);
+  const air = atmosphere(env, b, region, water);
   // A pair of lights illuminates the real landing surface below the emitters.
   const spill = [-1, 1].map(() => new T.PointLight(0xffffff, 2.45, 4.3, 2));
   env.add(...spill);
@@ -877,6 +872,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     H,
     wildlife,
     weather: !earth && !empty,
+    snow: false,
     phase: earth ? 0.36 : 0.36,
     auto: true,
     eye: V(0, 1.7, 7),
@@ -973,6 +969,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     if (globe) globe.position.copy(cam.position).add(V(130, 127, -470));
     experience?.update(dt, t, day, state);
     wash?.update(dt, state, day, spill[0].color);
+    tracks?.update(dt, state);
     if (water) {
       water.position.x = cam.position.x;
       water.position.z = cam.position.z;
@@ -982,24 +979,17 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
       m.waterColor.value.set(openWater ? 0x08597e : 0x0f7392).multiplyScalar(0.03 + day);
       m.sunColor.value.copy(key.color).multiplyScalar(day);
     }
-    storm.visible = !!stormy && !empty;
-    storm.position.copy(cam.position);
-    storm.position.y -= 6;
-    if (storm.visible) {
-      const buf = stormGeo.attributes.position;
-      for (let i = 0; i < buf.count; i++) {
-        buf.setX(i, ((buf.getX(i) + 22 + dt * (b.i === 14 ? 1 : b.i === 4 ? 14 : 6)) % 44) - 22);
-        buf.setY(i, (buf.getY(i) + 19 - dt * (earth ? 16 : b.i === 14 ? 1.5 : 1)) % 19);
-      }
-      buf.needsUpdate = true;
-    }
+    air(dt, state, cam, day);
     bank?.update(t, day, stormy, pulse, cam);
     fly(t);
+    response.update(dt, state);
   };
   state.dispose = () => {
     env.remove(state.craft);
     experience?.dispose?.();
     wash?.dispose();
+    tracks?.dispose();
+    response.dispose();
     key.shadow.dispose();
     localMap.dispose();
     lake.dispose();
@@ -1018,7 +1008,9 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     geos.forEach((g) => g.dispose());
     water?.material.uniforms.mirrorSampler.value?.renderTarget?.dispose();
   };
+  tracks?.installPaving(env);
   keepSurfaceDetail(env);
+  const response = proximityResponse(env);
   env.add(ship);
   return state;
 }

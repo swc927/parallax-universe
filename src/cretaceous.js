@@ -5,6 +5,7 @@
 // https://www.journals.uchicago.edu/doi/full/10.1086/702641 (Yixian flora)
 // Colours, posture, movement and the grouping here are illustrative.
 import * as T from 'three';
+import { Gust } from './response.js';
 const { sin, cos, abs, PI, hypot, max, min } = Math;
 const V = (...a) => new T.Vector3(...a);
 const C = (c) => new T.Color(c);
@@ -856,23 +857,27 @@ function birds(env, H, plain) {
       o.add(w);
       return w;
     });
-    flock.push({ o, wings });
+    flock.push({ o, wings, evade: new Gust() });
   }
-  return (t) => {
-    flock.forEach(({ o, wings }, i) => {
+  return (t, dt, state) => {
+    flock.forEach(({ o, wings, evade }, i) => {
       const a = t * (0.34 + i * 0.013) + i * 2.405;
       const r = 8 + i * 1.19,
         x = r * sin(a),
         z = -9 + (5 + 0.71 * i) * cos(a);
       const height = 4.85 + i * 0.64 + 0.76 * sin(a * 2 + 0.8) + 0.113 * cos(16 * t + i);
-      o.position.set(x, max(height, H(x, z) + 1.8), z);
+      evade.step(dt, t, state, x, height, z, 3.85);
+      const lift = hypot(evade.x, evade.z);
+      const px = x + evade.x * 3,
+        pz = z + evade.z * 3;
+      o.position.set(px, max(height + 2.6 * lift, H(px, pz) + 1.8), pz);
       o.rotation.set(
-        0.16 * sin(a),
+        0.16 * sin(a) + 0.36 * evade.z,
         Math.atan2((5 + 0.71 * i) * sin(a), r * cos(a)),
         0.12 * cos(a * 2),
         'YXZ',
       );
-      const flap = 0.69 * sin(16 * t + i) * clamp(1.25 + 1.52 * sin(1.7 * t + 0.7 * i));
+      const flap = 0.69 * sin(16 * t + i) * clamp(1.25 + 1.52 * sin(1.7 * t + 0.7 * i) + 2 * lift);
       wings[0].rotation.x = 0.092 + flap;
       wings[1].rotation.x = -0.092 - flap;
     });
@@ -963,6 +968,7 @@ function understory(env, H, rand) {
     const original = source.mesh(local, m);
     const collection = new T.InstancedMesh(original.geometry, m, count);
     collection.name = type;
+    collection.userData.response = 'shrub';
     collection.receiveShadow = true;
     const dummy = new T.Object3D();
     let n = 0;
@@ -1077,6 +1083,7 @@ function forest(env, H, rand, safe) {
   const trees = new T.InstancedMesh(obj.geometry, material, 138),
     dummy = new T.Object3D();
   trees.name = 'Jehol conifer woodland';
+  trees.userData.response = 'pine';
   trees.castShadow = trees.receiveShadow = true;
   let n = 0;
   for (let i = 0; i < 360 && n < trees.count; i++) {
@@ -1106,8 +1113,8 @@ export function cretaceous(env, H, rand) {
   step.push(grazers(env, H, skin, safe), birds(env, H, plain));
   understory(env, H, rand);
   forest(env, H, rand, safe);
-  function update(dt, t) {
-    for (const animate of step) animate(t);
+  function update(dt, t, day, state) {
+    for (const animate of step) animate(t, dt, state);
   }
   function clearance(x, z) {
     let h = abs(x + 0.59) < 5.36 && abs(z + 6.55) < 2.17 ? 4.45 : 0;

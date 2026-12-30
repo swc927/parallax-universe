@@ -61,6 +61,15 @@ export function countryside(env, b, H, era, pine, region) {
   function add(name, geo, mat, size, shadow = true) {
     const mesh = new T.InstancedMesh(geo, mat, size);
     mesh.name = 'Regional ' + name;
+    mesh.userData.response = {
+      outcrops: 'rock',
+      trees: 'pine',
+      trunks: 'pine',
+      undergrowth: 'shrub',
+      canopy: 'crown',
+      thicket: 'crown',
+      lanterns: 'swing',
+    }[name];
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);

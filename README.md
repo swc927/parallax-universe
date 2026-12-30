@@ -6,7 +6,16 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Searchlights and pulse cannons · 1.8.0
+## Follow the wake · 1.9.0
+
+1. At Earth, press **L** for the lakeshore, then **B** to lift off. Hold **W** for a few seconds to reach the water. Tap **Space** to hover. Drag down to look at the expanding spray and ripples under your ship.
+2. Fly low over dry ground, turn and look back. The engines leave a temporary mark that follows the ground. Try **2–6 m** above a sandy area, then climb with **E** to see the trail from above. **Q** lowers the ship and holding it near level ground can land you.
+3. Press **Y** on Earth to cycle through **Clear → Rain → Snow**. You can also click the weather control. Drifting particles continue while you are still. Other worlds with atmospheres switch between calm and local weather. The Moon and Mercury have no rain or wind. In space **Y** still controls the sky clock.
+4. Try **U → Tang** and skim the market stalls. Lanterns and signs swing, loose stones tremble, plants bend and boats rock near the engines. Tall buildings and support posts stay anchored. Press **V** for an unobstructed view.
+
+The effects are visual simulations. A wake can last about seven seconds. Ground marks fade over time, disappear as the local map moves on and reset when the scene reloads. They do not change terrain height or landing clearance. Actual weather data is never needed.
+
+## Searchlights and pulse cannons
 
 1. **Light up the ground.** Press **M**, choose Mars and press **L** to visit the landing site. Press **N** for night, **B** to lift off and **T** for the searchlight. Select **Look down** in the light panel to see the beam from above. Click **Look ahead** to return.
 2. **Set the light.** Use **Brightness** for power and **Beam size** for the width of the illuminated area. Drag the aiming dot toward the top of its circle to point ahead. Try 100% brightness and a wide beam to scan a valley. Reduce brightness to inspect nearby surfaces. Click the panel heading to collapse it.
@@ -53,6 +62,7 @@ With Node.js 22+ installed, run these commands in the repository directory.
 
 ```sh
 npm ci
+npm run check
 npm run build
 ```
 
@@ -71,7 +81,7 @@ The cockpits and controls are original fictional designs. Narrow screens use one
 ## A moving sky
 
 * Look for a gold satellite and research station around Earth. The Moon moves relative to Earth, the cloud bands drift, moons circle the outer planets and ice travels around Saturn.
-* Click the clock under **Orbit** or press **Y** to cycle between **5 minutes per second**, **30 minutes per second**, **6 hours per second**, **1×** and **Paused**. Pausing the sky leaves the flight controls active. Reduced-motion mode starts at 1×. The clock is simulated UTC.
+* In space, click the clock under **Orbit** or press **Y** to cycle between **5 minutes per second**, **30 minutes per second**, **6 hours per second**, **1×** and **Paused**. Pausing the sky leaves the flight controls active. Reduced-motion mode starts at 1×. The clock is simulated UTC.
 * Open-space cruise is **3×** the original speed. Near a world it eases down automatically. Hold **Shift** for six times your current speed setting. Press **[** or **]** to halve or double it. The setting carries over between jumps. **R** returns to the arrival view and standard cruise.
 
 ## Inspect the fleet

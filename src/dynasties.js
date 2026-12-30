@@ -2,6 +2,7 @@
 // Dates refer to the era represented, not the founding dates of the buildings.
 // See CREDITS.md for the museum models, paintings and architectural references.
 import * as T from 'three';
+import { Gust } from './response.js';
 import { pedestrians as makeCrowd } from './crowd.js';
 import { finishes } from './city-materials.js';
 
@@ -188,8 +189,41 @@ export function china(env, H, rand, id) {
     up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3();
   let carrier = null;
+  // Pivot grouped pieces about their original attachment, never the centre
+  // of the whole building. Only loose fittings use this extra dynamic batch.
+  const fixtures = [];
+  function pivot(x, y, z, arm, frequency, level = y) {
+    const fixture = {
+      matrix: new T.Matrix4(),
+      gust: new Gust(),
+      x,
+      y,
+      z,
+      arm,
+      frequency,
+      level,
+      dirty: false,
+    };
+    fixtures.push(fixture);
+    return fixture;
+  }
+  const tilt = new T.Euler(),
+    offset = new T.Vector3();
+  function flex(dt, t, state) {
+    for (const q of fixtures) {
+      const { x, y, z, arm, frequency, level, gust, matrix } = q;
+      const wasActive = q.active;
+      q.active = gust.step(dt, t, state, x, level, z, frequency);
+      q.dirty = wasActive || q.active;
+      if (!q.dirty) continue;
+      tilt.set(arm * gust.z, 0, q.hinged ? 0 : -arm * gust.x);
+      matrix.makeRotationFromEuler(tilt);
+      offset.set(-x, -y, -z).applyMatrix4(matrix);
+      matrix.setPosition(x + offset.x, y + offset.y, z + offset.z);
+    }
+  }
   function piece(shape, mat, c, x, y, z, w, h, d, rotation = null) {
-    const code = shape + '/' + mat;
+    const code = shape + '/' + mat + (carrier?.gust ? '/flex' : '');
     if (!rows.has(code)) rows.set(code, { g: shapes[shape], m: materials[mat], records: [] });
     tmp.position.set(x, y, z);
     tmp.scale.set(w, h, d);
@@ -306,6 +340,8 @@ export function china(env, H, rand, id) {
     }
   }
   function lantern(x, y, z, k = 1) {
+    const parent = carrier;
+    carrier ??= pivot(x, y + 0.42 * k, z, -0.71, 7);
     for (let j = -2; j < 3; j++)
       piece(
         'rim',
@@ -324,6 +360,7 @@ export function china(env, H, rand, id) {
     for (const s of [-1, 1])
       cylinder(0xe09935, x, y + s * 0.241 * k, z, 0.26 * k, 0.06 * k, 'metal');
     cylinder(0xdb4527, x, y - 0.357 * k, z, 0.071 * k, 0.16 * k);
+    carrier = parent;
   }
   // Storeys are modular so the same set of posts, screens and roof tiles
   // makes a watchtower, a pavilion, an eaves gallery or a street frontage.
@@ -1146,7 +1183,9 @@ export function china(env, H, rand, id) {
     });
     const type = 'sign' + textures.length;
     material(type, { map: tex, emissiveMap: tex, emissive: 0x281702 });
+    carrier = pivot(x, y + 0.68, z, -0.31, 8);
     box(0xffffff, x, y, z, 0.54, 1.36, 0.081, type);
+    carrier = null;
   }
   function stall(x, z, fabric, tag) {
     for (const dx of [-1, 1])
@@ -1155,10 +1194,15 @@ export function china(env, H, rand, id) {
     box(0xbe905a, x, 1.17, z, 3.35, 0.12, 1.84, 'wood');
     for (const s of [-1, 1])
       box(fabric, x, 2.65, z + s * 0.54, 3.67, 0.07, 1.27, 'plaster', [s * 0.39, 0, 0]);
+    const trim = pivot(x, 2.47, z + 1.09, -0.67, 18);
+    trim.hinged = true;
+    carrier = trim;
     box(fabric, x, 2.34, z + 1.09, 3.67, 0.26, 0.061, 'plaster');
     for (let k = -6; k <= 6; k++) {
+      carrier = trim;
       box(gold, x + k * 0.277, 2.23, z + 1.135, 0.126, 0.015, 0.021);
       box(fabric, x + k * 0.277, 2.168 + 0.026 * cos(k), z + 1.105, 0.272, 0.093, 0.033, 'plaster');
+      carrier = null;
       box(wood, x + k * 0.227, 0.692, z + 0.79, 0.21, 0.79, 0.052, 'wood');
     }
     for (const s of [-1, 1])
@@ -1204,6 +1248,7 @@ export function china(env, H, rand, id) {
       ? [0xb76373, 0xd78d8f, 0xeeada4, 0xffdfc9]
       : [0x3d572b, 0x677c35, 0x597239, 0x405d32];
     const h = scale * 3.9;
+    carrier = pivot(x, y, z, 0.124, 10, y + h);
     beam(0x5f4235, [x, y - 0.12, z], [x + 0.27, y + h, z], 0.29 * scale);
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4,
@@ -1227,6 +1272,7 @@ export function china(env, H, rand, id) {
         );
       }
     }
+    carrier = null;
     solid(x, z, 3.2 * scale, 3.2 * scale, y + scale * 6.8);
   }
   for (let i = 0; i < 40; i++) {
@@ -1291,8 +1337,8 @@ export function china(env, H, rand, id) {
   // updated matrices are recomputed, including the feet and sleeves.
   function moving(fn) {
     const node = new T.Object3D();
-    movers.push((t) => {
-      fn(node, t);
+    movers.push((t, dt, state) => {
+      fn(node, t, dt, state);
       node.updateMatrix();
     });
     carrier = node;
@@ -1432,11 +1478,15 @@ export function china(env, H, rand, id) {
     const speed = (modern ? 3.1 : 1.2) + 0.11 * (j % 5);
     const length = modern ? 11 : 6 + rand() * 2,
       sail = era < 2 || era === 3;
-    const node = moving((o, t) => {
+    const rocking = new Gust();
+    const node = moving((o, t, dt, state) => {
       const progress = ((t * speed) / 170 + 0.414 + 0.186 * (j % 5) + (j >= 5 ? 0.5 : 0)) % 1;
       o.position.set((progress - 0.5) * 170 * sign, -1.12 + 0.029 * sin(t * 1.78 + j), lane);
       o.rotation.y = sign < 0 ? PI : 0;
-      o.rotation.x = 0.022 * cos(t * 1.15 + j);
+      rocking.step(dt, t, state, o.position.x, o.position.y, lane, 5.5);
+      o.rotation.x = 0.022 * cos(t * 1.15 + j) + 0.127 * rocking.z;
+      o.rotation.z = -0.044 * rocking.x * sign;
+      o.position.y += 0.083 * (rocking.z - rocking.x);
     });
     fleet.push({ node, length, height: sail ? 5 : modern ? 2.4 : 1.93 });
     const c = modern ? 0xeeeeeb : 0x573623;
@@ -1491,13 +1541,20 @@ export function china(env, H, rand, id) {
   const pose = new T.Matrix4();
   function update(dt, t, day, state) {
     crowd.update(dt, state);
-    for (const fn of movers) fn(t);
+    flex(dt, t, state);
+    for (const fn of movers) fn(t, dt, state);
     for (const { mesh, changing } of dynamic) {
-      for (const { i, matrix, carrier } of changing)
+      let first = mesh.count,
+        last = -1;
+      for (const { i, matrix, carrier } of changing) {
+        if (carrier.gust && !carrier.dirty) continue;
         mesh.setMatrixAt(i, pose.multiplyMatrices(carrier.matrix, matrix));
-      const first = changing[0].i;
+        first = min(first, i);
+        last = i;
+      }
+      if (last < first) continue;
       mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(first * 16, (mesh.count - first) * 16);
+      mesh.instanceMatrix.addUpdateRange(first * 16, (last + 1 - first) * 16);
       mesh.instanceMatrix.needsUpdate = true;
     }
     const night = 1 - day;
