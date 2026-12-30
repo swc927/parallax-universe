@@ -303,7 +303,8 @@ export function lights() {
       spot.distance = Math.max(5, range * 1.55);
       // Compensate for inverse-square loss as the ship climbs. Limit
       // output towards the horizon to keep details on nearer slopes.
-      const gain = optics.gain;
+      // Suspended particles scatter the searchlight in water.
+      const gain = optics.gain * (local.b.weather === 'Sea' ? 0.083 : 1);
       const slope = 0.58 + 0.42 * T.MathUtils.smoothstep(-aim.y, 0.22, 0.98);
       spot.intensity = gain * Math.min(4e7, 14 + distance * distance * 238 * slope);
       bounce.position.copy(lamp.position).addScaledVector(axis, Math.min(distance * 0.27, 0.54));

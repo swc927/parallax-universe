@@ -2,7 +2,7 @@ import * as T from 'three';
 
 // Two independently sheared wave fronts project converging lines onto
 // everything below them. Precompute one periodic distance field per dive.
-function rippleMap(random) {
+export function rippleMap(random) {
   const size = 512,
     n = 12,
     texels = new Uint8Array(size * size * 4);
@@ -51,7 +51,7 @@ function rippleMap(random) {
   return map;
 }
 
-const surfaceCode = `
+export const surfaceCode = `
 uniform float tide;
 uniform sampler2D waves;
 vec2 projected(vec3 p){
@@ -68,7 +68,7 @@ float lightNet(vec2 uv){
 `;
 // Inject after articulated and instance transforms. Material-specific details
 // stay in their original lighting pipeline.
-function caustics(material, uniforms) {
+export function caustics(material, uniforms) {
   const compile = material.onBeforeCompile,
     key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + '-lagoon';
@@ -92,7 +92,7 @@ function caustics(material, uniforms) {
       vec2 beams=projected(reefPos);
       vec3 worldN=normalize((vec4(normal,0.)*viewMatrix).xyz);
       float sunlight=max(0., dot(worldN,normalize(vec3(-.38,1.,-.26))));
-      float net=lightNet(beams);
+      float net=lightNet(beams)*mix(.16,1.,smoothstep(-57.,-19.,reefPos.y));
       outgoingLight*=.94+sunlight*(net*1.37-.08);
       outgoingLight+=vec3(.09,.17,.19)*net*sunlight;
       ${

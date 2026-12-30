@@ -569,6 +569,7 @@ export function reefFish(scene) {
   update(0, 0);
   return {
     targets,
+    fish: group.children,
     update,
     dispose() {
       group.removeFromParent();

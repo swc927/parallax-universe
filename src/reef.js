@@ -2,12 +2,13 @@ import * as T from 'three';
 import { reefFish } from './reef-fish.js';
 import { reefCoral } from './reef-coral.js';
 import { waterLight } from './reef-light.js';
+import { oceanWorld } from './ocean.js';
 
 const { sin, cos, max, abs, PI } = Math;
 const { clamp } = T.MathUtils;
 const waves =
   '<svg fill="none" stroke="currentColor" stroke-width="1.6" width="22" height="22" viewBox="0 0 24 24"><path d="M2 7q2.5-3 5 0t5 0 5 0 5 0M2 12q2.5-3 5 0t5 0 5 0 5 0M2 17q2.5-3 5 0t5 0 5 0 5 0"/></svg>';
-export function reefView({ renderer, exit, reduced }) {
+export function reefView({ renderer, exit, reduced, pilot }) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(58, innerWidth / innerHeight, 0.012, 85);
   const shadow = renderer.shadowMap.enabled;
@@ -20,9 +21,13 @@ export function reefView({ renderer, exit, reduced }) {
   ui.id = 'lagoon';
   ui.setAttribute('aria-label', 'Coral reef dive');
   ui.innerHTML = `
+   <div id="reef-veil" aria-hidden="true"></div>
    <div class="dive-header">
-    <div class="dive-badge">${waves}<div><small>EARTH &nbsp; / &nbsp; INDO-PACIFIC</small><strong>Coral reef</strong></div></div>
-    <button id="reef-exit" class="glass">Return <kbd>Esc</kbd></button>
+    <div class="dive-badge">${waves}<div><small>EARTH &nbsp; / &nbsp; INDO-PACIFIC</small><strong id="reef-location">Coral reef</strong></div></div>
+    <div class="dive-actions">
+      <button id="reef-pilot" class="glass">Fly ship</button>
+      <button id="reef-exit" class="glass">Return <kbd>Esc</kbd></button>
+    </div>
    </div>
    <div class="depth"><span id="reef-depth"></span><small>DEPTH</small></div>
    <div class="dive-touch"><button id="reef-swim">Swim</button><div><button id="reef-up" aria-label="Rise">↑</button><button id="reef-down" aria-label="Descend">↓</button></div></div>
@@ -49,7 +54,77 @@ export function reefView({ renderer, exit, reduced }) {
     spin = 0,
     side = 0;
   const holds = new Map();
+  let ocean = null,
+    veil = 0,
+    selected = null;
+  function leaveOcean() {
+    ocean?.dispose();
+    ocean = selected = null;
+    veil = 0;
+    get('veil').style.opacity = '0';
+    get('location').textContent = 'Coral reef';
+  }
+  function enterOcean() {
+    ocean = oceanWorld();
+    ocean.drive.brake();
+    ocean.drive.position.copy(position);
+    ocean.drive.position.y -= 6;
+    get('location').textContent = 'Open ocean';
+    ui.querySelector('.dive-hint').textContent =
+      'W A S D  Swim    ·    Q / E  Down / up    ·    Select wildlife    ·    F to return to reef';
+    veil = 1;
+  }
+  function swim(dt, speed) {
+    const p = ocean ? ocean.drive.position : position;
+    p.addScaledVector(motion, dt * speed);
+    if (!ocean) {
+      // Glide above the two coral ridges when leaving the sandy channel.
+      const ridge = 1 - T.MathUtils.smoothstep(p.z, 0.2, 2.7);
+      const height = 2.6 * ridge * T.MathUtils.smoothstep(abs(p.x), 0.35, 1.95);
+      p.y = clamp(p.y, 0.19 + height, 5.82);
+      const distance = Math.hypot(p.x, p.z - 4);
+      // A swimmer who stops short of the drop-off still has a clear view.
+      veil = T.MathUtils.smoothstep(distance, 6.2, 7) * motion.length();
+      if (distance >= 7) enterOcean();
+    } else {
+      veil = max(0, veil - dt * 1.85);
+    }
+    if (veil || get('veil').style.opacity !== '0') get('veil').style.opacity = String(veil);
+    if (!ocean) return position;
+
+    // The swimmer shares the streamed terrain and origin with the flight
+    // controller but needs less clearance and never auto-dives or surfaces.
+    const { position: eye, velocity, offset } = ocean.drive;
+    if (abs(eye.x) > 1024 || abs(eye.z) > 1024) {
+      const dx = -Math.round(eye.x / 512) * 512,
+        dz = -Math.round(eye.z / 512) * 512;
+      ocean.shift(dx, dz);
+      eye.x += dx;
+      eye.z += dz;
+      offset.x -= dx;
+      offset.z -= dz;
+    }
+    eye.y = clamp(eye.y, ocean.local.H(eye.x, eye.z) + 0.4, -0.18);
+    velocity.copy(motion).multiplyScalar(speed);
+    ocean.update(dt, t, yaw, 1, false);
+    if (selected) {
+      const { animal, generation, until } = selected;
+      if (animal.generation !== generation || t > until) {
+        selected = null;
+        get('notes').hidden = true;
+      } else {
+        const distance = eye.distanceTo(animal.position);
+        const detail =
+          distance.toFixed(1) +
+          ' m  ·  ' +
+          (animal.alert > 0.25 ? 'Moving away' : animal.spec.calm);
+        if (get('detail').textContent !== detail) get('detail').textContent = detail;
+      }
+    }
+    return eye;
+  }
   function visit(n) {
+    leaveOcean();
     index = n === -1 ? -1 : (n + targets.length) % targets.length;
     following = index >= 0;
     zoom = 1;
@@ -99,11 +174,24 @@ export function reefView({ renderer, exit, reduced }) {
   get('prev').onclick = () => next(-1);
   get('next').onclick = () => next(1);
   get('exit').onclick = exit;
+  get('pilot').hidden = !pilot;
+  get('pilot').onclick = pilot;
   function turn(dx, dy) {
     yaw += dx;
     pitch = clamp(pitch + dy, following ? -0.58 : -1.46, 1.46);
   }
   function pick(x, y) {
+    if (ocean) {
+      const animal = ocean.pick(cam, x, y);
+      selected = animal ? { animal, generation: animal.generation, until: t + 6 } : null;
+      get('notes').hidden = !animal;
+      if (animal) {
+        get('group').textContent = 'Ocean wildlife';
+        get('name').textContent = animal.name;
+        get('detail').textContent = animal.spec.calm;
+      }
+      return;
+    }
     let best = -1,
       score = 1;
     for (const [i, item] of targets.entries()) {
@@ -157,6 +245,7 @@ export function reefView({ renderer, exit, reduced }) {
   };
   ui.onwheel = (e) => {
     if (following) zoom = clamp(zoom * Math.exp(e.deltaY * 0.001), 0.68, 2.7);
+    else if (ocean) ocean.drive.position.y -= 0.002 * e.deltaY;
     else position.y = clamp(position.y - 0.002 * e.deltaY, 0.2, 5.82);
     e.preventDefault();
   };
@@ -181,7 +270,7 @@ export function reefView({ renderer, exit, reduced }) {
       if (e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat) return;
       if (e.code === 'Escape' || (e.shiftKey && e.code === 'KeyU')) return exit();
-      if (e.code === 'KeyF') visit(following ? -1 : 0);
+      if (e.code === 'KeyF') visit(following || ocean ? -1 : 0);
       if (e.code === 'BracketLeft') next(-1);
       if (e.code === 'BracketRight') next(1);
     },
@@ -190,9 +279,11 @@ export function reefView({ renderer, exit, reduced }) {
       cam.aspect = innerWidth / innerHeight;
       cam.fov = cam.aspect < 0.86 ? 72 : 58;
       turn(axis('ArrowLeft', 'ArrowRight') * dt * 1.55, axis('ArrowUp', 'ArrowDown') * dt * 1.35);
-      fish.update(dt, t, cam);
-      corals.update(dt, t);
-      water.update(t);
+      if (!ocean) {
+        fish.update(dt, t, cam);
+        corals.update(dt, t);
+        water.update(t);
+      }
       if (following) {
         const { root, length } = targets[index],
           p = root.position.clone();
@@ -216,23 +307,18 @@ export function reefView({ renderer, exit, reduced }) {
         );
         dir.y += axis('KeyE', 'KeyQ');
         motion.lerp(dir.clampLength(0, 1), 1 - Math.exp(-dt * 7));
-        position.addScaledVector(motion, dt * (held('ShiftLeft') ? 3.2 : 1.21));
-        position.y = clamp(position.y, 0.19, 5.82);
-        position.z = clamp(position.z, -10, 5.7);
-        const channel = 0.34 + 0.74 * T.MathUtils.smoothstep(position.z, -1.6, -0.7);
-        const edge = channel + T.MathUtils.smoothstep(position.y, 1.35, 2.55) * 3.52;
-        position.x = clamp(position.x, -edge, edge);
-        cam.position.copy(position);
+        cam.position.copy(swim(dt, held('ShiftLeft') || held('ShiftRight') ? 3.2 : 1.21));
         if (!reduced) cam.position.y += 0.012 * sin(t * 1.22);
         cam.rotation.set(pitch, yaw, 0, 'YXZ');
       }
-      const depth = max(0, 6 - cam.position.y).toFixed(1) + ' m';
+      const depth = max(0, (ocean ? 0 : 6) - cam.position.y).toFixed(1) + ' m';
       if (get('depth').textContent !== depth) get('depth').textContent = depth;
       cam.updateProjectionMatrix();
-      renderer.render(scene, cam);
+      renderer.render(ocean ? ocean.scene : scene, cam);
     },
     dispose() {
       window.removeEventListener('blur', clear);
+      leaveOcean();
       fish.dispose();
       corals.dispose();
       water.dispose();

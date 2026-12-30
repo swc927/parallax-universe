@@ -1,12 +1,12 @@
 {
   "name": "parallax-universe",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node check.mjs && node verify-drive.mjs && node verify-orbits.mjs && node verify-local.mjs && node verify-transfers.mjs && node verify-globe.mjs && node verify-contact.mjs && node verify-crowd.mjs && node verify-downwash.mjs && node verify-light.mjs && node verify-targets.mjs && node verify-response.mjs && node verify-wake.mjs && node verify-tracks.mjs && node verify-atmosphere.mjs && node verify-collapse.mjs && node verify-blast.mjs && node verify-craters.mjs && node verify-splash.mjs && node verify-startle.mjs && node verify-aliens.mjs && node verify-tractor.mjs && node verify-planetfall.mjs && node verify-passenger.mjs && node verify-reintroduction.mjs && node verify-transport.mjs && node verify-herds.mjs && node verify-explorers.mjs && node verify-scattered.mjs && node verify-sweep.mjs && node verify-manifest.mjs && node verify-person.mjs && node verify-details.mjs && node verify-responses.mjs",
-    "test": "npm run check && npm run build && node verify.mjs && node verify-craft.mjs && node verify-motion.mjs && node verify-cockpit.mjs && node verify-worlds.mjs && node verify-journey.mjs && node verify-explorer.mjs && node verify-entry.mjs && node verify-systems.mjs && node verify-weather.mjs && node verify-impacts.mjs && node verify-expedition.mjs && node verify-habitat.mjs && node verify-deck.mjs && node verify-reef.mjs"
+    "check": "node check.mjs && node verify-drive.mjs && node verify-orbits.mjs && node verify-local.mjs && node verify-transfers.mjs && node verify-globe.mjs && node verify-contact.mjs && node verify-crowd.mjs && node verify-downwash.mjs && node verify-light.mjs && node verify-targets.mjs && node verify-response.mjs && node verify-wake.mjs && node verify-tracks.mjs && node verify-atmosphere.mjs && node verify-collapse.mjs && node verify-blast.mjs && node verify-craters.mjs && node verify-splash.mjs && node verify-startle.mjs && node verify-aliens.mjs && node verify-tractor.mjs && node verify-planetfall.mjs && node verify-passenger.mjs && node verify-reintroduction.mjs && node verify-transport.mjs && node verify-herds.mjs && node verify-explorers.mjs && node verify-scattered.mjs && node verify-sweep.mjs && node verify-manifest.mjs && node verify-person.mjs && node verify-details.mjs && node verify-responses.mjs && node verify-ocean-drive.mjs && node verify-marine-rigs.mjs && node verify-seabed.mjs && node verify-pelagic.mjs",
+    "test": "npm run check && npm run build && node verify.mjs && node verify-craft.mjs && node verify-motion.mjs && node verify-cockpit.mjs && node verify-worlds.mjs && node verify-journey.mjs && node verify-explorer.mjs && node verify-entry.mjs && node verify-systems.mjs && node verify-weather.mjs && node verify-impacts.mjs && node verify-expedition.mjs && node verify-habitat.mjs && node verify-deck.mjs && node verify-reef.mjs && node verify-ocean.mjs"
   },
   "dependencies": {
     "three": "0.181.2"

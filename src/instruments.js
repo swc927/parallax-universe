@@ -250,15 +250,17 @@ export function paint(d, kind, s) {
             : s.local
               ? 'LOCAL'
               : 'MANUAL';
-  const level = s.guided
-    ? 'DISTANCE'
-    : s.ground
-      ? 'SITE'
-      : s.local
-        ? 'CLEARANCE'
-        : s.deep
-          ? 'RANGE'
-          : 'ALTITUDE';
+  const level = s.underwater
+    ? 'DEPTH'
+    : s.guided
+      ? 'DISTANCE'
+      : s.ground
+        ? 'SITE'
+        : s.local
+          ? 'CLEARANCE'
+          : s.deep
+            ? 'RANGE'
+            : 'ALTITUDE';
   const speed = s.ground ? 'CONDITIONS' : 'SPEED';
   const alt = s.ground ? s.site : s.alt;
   const speedValue = s.ground ? s.condition : s.speed;

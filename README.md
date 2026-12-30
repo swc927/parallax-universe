@@ -6,6 +6,16 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
+## Ocean flight · 1.15.0
+
+1. **Take your ship underwater.** In Earth orbit, click **Ocean flight** or press **Shift + O**. The ship descends over the Pacific, hovers briefly and dives. Already flying above water on Earth? Hold **Q** or select **Dive here** to go straight through the surface. The onscreen down arrow also works. On land, the same controls retain the landing checks.
+2. **Fly in any direction.** Drag to look, use **W A S D** to steer, **Q / E** to descend or rise, **Shift** to boost and **Space** to brake. Watch depth below the surface, clearance under the centre of the ship and horizontal trip distance. Press **C** for a cockpit, **1–6** to switch ships or **T** to light the seabed. Scroll in chase view to change camera distance.
+3. **Watch an animal react.** Select a shark, whale, dolphin or turtle in the water. You can also tap the animal name to cycle species and select **Follow** to approach the closest individual of that species. Watch its movement and the activity text. Steering, dragging or braking ends tracking. The cannon, tractor and passenger release stay off underwater.
+4. **Surface anywhere.** Hold **E** to cross the waterline yourself or select **Surface** (**B**) for an automatic ascent. **G** opens planet view, **R** returns to the pad and **L** returns to orbit.
+5. **Swim without the ship.** Use **Shift + U** and **Free swim**. Swim out of the small reef to explore open water. Select an animal for its name, range and activity. **F** returns to the reef from open water. **Fly ship** switches to ocean flight.
+
+New seabed tiles and encounters load as you travel, with no horizontal stop. The sea surface and the local seabed bound the depth, down to roughly 66 m. This is a simulated ocean with original animal models and illustrative reactions. It is available in all Earth eras, including at lakes. A long dive can carry you beyond the starting coastline. In that case you surface in generated water at the projected coordinates. Underwater terrain, animal locations and their behaviour do not reproduce real-world surveys.
+
 ## Passenger deck and reef dive · 1.14.0
 
 1. **Visit the reef.** On Earth or in Earth orbit, click **Reef dive** or press **Shift + U**. The Earth eras panel also has a dive button. The ship waits while you explore a simulated Indo-Pacific reef. Press **Esc** to return to your original location. On a tropical open-water descent, fly low and look down to see shallow reefs through the moving water.
@@ -13,7 +23,7 @@
 3. **Meet the passengers.** After a sweep, press **Shift + H → People**. Walk among explorers, lakeshore visitors and historical residents. **F** gives a close view. The cabin draws up to twelve people at a time. Use the arrows to bring any individual forward. **Wildlife** opens the animal chamber. **Cargo** lets you rotate and inspect examples of collected items.
 4. **Release a group.** Go to another world, land with **L**, open **Habitat** and select **Release all**. Everyone with room to land comes down in a staggered group. The number covers people and animals across both decks. Equipment and stones stay in the hold. If terrain blocks part of the group, move to a clearing and release the rest. Use **F** for a close view, **[ ]** to follow someone else or **J → Observe** to revisit them later.
 
-Fish, corals, people and equipment are animated 3D models. The reef is a short dive site with five fish species, four featured corals and a tube sponge. It is available from any Earth era as a separate present-day excursion. Fish and corals are for observation. See [photo references](CREDITS.md#photo-references-for-earth-reef--114).
+Fish, corals, people and equipment are animated 3D models. The opening reef is a close-up dive site with five fish species, four featured corals and a tube sponge. It is available from any Earth era as a separate present-day excursion. Fish and corals are for observation. See [photo references](CREDITS.md#photo-references-for-earth-reef--114).
 
 ## Absorb all
 
@@ -76,7 +86,7 @@ Drone practice is optional. The cannon works during free flight and from the pil
 
 1. In space, click the surface of the world you are visiting. Or aim at the ground and hold **W**. Hold **Shift** to boost and press **Space** to brake. To try this in daylight, open **M** and select Mars, then click the sunlit side. A click on a distant marker or the map still takes you to an arrival view first.
 2. At zero altitude, the ship enters the region you reached and lowers its gear over clear ground. It hovers over water or unsafe terrain. Gas and ice giants use floating research platforms. **L** still takes you straight to the featured landing site from space.
-3. Press **B** after touchdown to fly locally. Skim a lake or a sandy slope a few metres up and watch the wake follow your path. Use **E** to climb. Hold **Q** to settle on level ground, or press **B** to request a landing. Over water, press **G** to choose dry land on the globe.
+3. Press **B** after touchdown to fly locally. Skim a lake or a sandy slope a few metres up and watch the wake follow your path. Use **E** to climb. Hold **Q** to settle on level ground, or press **B** to request a landing. Over water, **Q** or **B** dives and **G** opens the globe.
 4. At Earth press **U**, choose **Northern Song**, press **B** and approach the quay with **W**. People who spot you look up, scatter and eventually return to walking. All six inhabited Chinese waterfront scenes support this behaviour.
 
 The eleven landable worlds use finer relief, cloud and lighting detail as you approach. The new close-up features are procedurally generated. Broad surface colours come from the existing maps. A brief atmospheric or dust fade connects the orbital view to the local descent. The game accelerates descent and simulates the wind from the engines.
@@ -113,7 +123,7 @@ npm run check
 npm run build
 ```
 
-Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 44 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discoveries, cargo counts and light preferences are saved locally when the browser permits.
+Open **dist/index.html** in a recent desktop browser with hardware acceleration. That single file contains all code, fonts, maps and attribution. It works offline. The file is about 47 MB and the first render can take a while on software graphics. The only optional connections are the external source links in the manual. Discoveries, cargo counts and light preferences are saved locally when the browser permits.
 
 ## Sit in the cockpit
 

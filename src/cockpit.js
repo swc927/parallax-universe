@@ -16,6 +16,8 @@ const parked = {
 };
 const lowKeys = { align: 'home', land: 'low', orbit: 'lift', skyrate: 'day' };
 const labels = {
+  dive: ['DIVE', 'Dive into the sea (B)'],
+  surface: ['SURFACE', 'Rise to the surface (B)'],
   home: ['PAD', 'Return to the starting pad (R)'],
   low: ['LAND', 'Land here (B)'],
   left: ['◀', 'Look left'],
@@ -202,15 +204,20 @@ export function cockpit(renderer, reduced, action, input, clickSound) {
     };
     for (const k of caps) {
       const { d, el, cap } = k;
-      const name = s.local
-        ? lowKeys[k.name] || k.name
-        : s.ground
-          ? k.name === 'cruise' && !s.air
-            ? 'info'
-            : parked[k.name] || k.name
-          : k.name === 'land' && !s.canLand
-            ? 'info'
-            : k.name;
+      const name =
+        k.name === 'land' && s.underwater
+          ? 'surface'
+          : k.name === 'land' && s.overWater
+            ? 'dive'
+            : s.local
+              ? lowKeys[k.name] || k.name
+              : s.ground
+                ? k.name === 'cruise' && !s.air
+                  ? 'info'
+                  : parked[k.name] || k.name
+                : k.name === 'land' && !s.canLand
+                  ? 'info'
+                  : k.name;
       if (name !== el.dataset.deck) {
         el.removeAttribute('aria-pressed');
         el.dataset.deck = name;

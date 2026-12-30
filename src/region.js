@@ -56,6 +56,12 @@ export function regionInfo(b, frame, tex) {
     p.ice = polar || b.i === 14;
     return p;
   }
+  // A submerged crossing can outlast its original coastal tile.
+  if (frame.passage) {
+    p.water = true;
+    p.name = 'Open water';
+    return p;
+  }
   const mask = sample(tex.relief?.image, lat, lon);
   const wet = mask
     ? mask.map((c) => c[2] > 127)

@@ -66,3 +66,14 @@ Google Images was used to compare underwater photographs. The following examples
 * [Fiji reef photography, Phillip Colla, Oceanlight](https://www.oceanlight.com/fiji_coral_reef_photos.html) informed the sea fans, reef colours and spacing.
 
 The dive is an illustrative tropical reef. Fish sizes, densities, lighting, geographic coverage and swim paths have been adjusted for visibility. The tube sponge is a reef invertebrate, listed as a neighbour of the corals.
+
+## Marine wildlife references · 1.15
+
+The new meshes, skin patterns and animations were built procedurally. These photographic references informed the visual design. No photos from these pages are bundled.
+
+* The [Tiger Beach shark identification photographs](https://tiger-beach.org/tiger-beach/Pages/Marilyn.html) and [Florida Museum tiger shark profile](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/tiger-shark/) show the body profile and markings.
+* The [bottlenose dolphin profile](https://www.ecopedia.be/dieren/tuimelaar) informed the forehead, short beak and dorsal fin.
+* [Humpback whale photographs](https://www.thoughtco.com/humpback-whale-facts-4154353) informed the long flippers, head and tail.
+* [NOAA Fisheries marine turtle photographs](https://www.fisheries.noaa.gov/west-coast/science-data/marine-turtle-genetics-research) informed shell patterns and flipper proportions.
+
+Responses to a fictional spacecraft, encounter rates and animal placement are artistic choices.

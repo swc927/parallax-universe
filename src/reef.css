@@ -37,12 +37,30 @@
   white-space: nowrap;
 }
 .dive-header,
+.dive-actions,
 .dive-badge,
 .dive-nav,
 .dive-footer,
 .dive-touch {
   display: flex;
   align-items: center;
+}
+#reef-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(#3dacce, #056b92 55%, #06374e);
+}
+.dive-actions {
+  gap: 8px;
+}
+#lagoon #reef-pilot {
+  color: #b5fff0;
+  border-color: #8cecdb6b;
+}
+#lagoon #reef-pilot:hover {
+  background: #134650;
 }
 .dive-header {
   position: absolute;
@@ -179,6 +197,9 @@
   }
 }
 @media (max-width: 720px) {
+  .dive-actions {
+    gap: 5px;
+  }
   #reef-inline {
     margin: 3px 0 0;
     white-space: nowrap;
@@ -222,6 +243,15 @@
   }
   .dive-badge svg {
     width: 25px;
+  }
+}
+@media (max-width: 385px) {
+  .dive-badge svg {
+    display: none;
+  }
+  #lagoon .dive-badge small {
+    letter-spacing: 0;
+    font-size: 8px;
   }
 }
 @media (pointer: coarse), (max-width: 740px) {

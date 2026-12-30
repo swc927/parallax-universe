@@ -1,6 +1,24 @@
 <!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Parallax · Space Explorer</title><style>/*STYLE*/</style></head>
 <body>
 <div id="hud">
+<div id="waterline"></div>
+<section id="ocean-hud" hidden aria-label="Ocean flight">
+  <i id="sea-marker" hidden aria-hidden="true"></i>
+  <div id="sea-gauges">
+    <div><small>Depth</small><b id="sea-depth"></b></div>
+    <div><small>Clearance</small><b id="sea-floor"></b></div>
+    <div><small>Speed</small><b id="sea-speed"></b></div>
+    <div><small>Trip</small><b id="sea-trip"></b></div>
+  </div>
+  <div id="sea-contact">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="18" cy="18" r="16" opacity=".68" stroke-dasharray="1 2"/><circle cx="18" cy="18" r="10" opacity=".4"/><path id="sea-arrow" fill="currentColor" d="M18 5l-5 18 5-3 5 3Z"/></svg>
+    <div><button data-a="species" id="sea-select" title="Next species"><b id="sea-name"></b> ›</button><span id="sea-range"></span><div id="sea-response"></div></div>
+    <button id="sea-follow" data-a="follow"></button>
+  </div>
+  <div id="sea-controls"><button id="sea-rise" data-a="surface" title="Surface (B)">Surface</button><button id="sea-camera" data-a="camera" title="Change view (C)">Cockpit</button><button id="sea-beam" data-a="beam" title="Searchlight (T)">Beam</button><button data-a="hangar" id="sea-fleet">Ships</button></div>
+  <div id="sea-help"><kbd>WASD</kbd> Fly &nbsp; <kbd>Q</kbd> Dive &nbsp; <kbd>E</kbd> Rise &nbsp; <kbd>Shift</kbd> Boost &nbsp; <kbd>Space</kbd> Brake</div>
+</section>
+
 <header>
 <div class="brand"><svg viewBox="0 0 55 48" width="50" height="44" fill="none" stroke="currentColor"><circle cx="27" cy="24" r="15" stroke-width="2.7"/><ellipse cx="27" cy="24" rx="28" ry="7" transform="rotate(-36 27 24)" stroke-width="2.3"/><path fill="#79ffed" stroke="none" d="M43 0q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7"/></svg>PARALLAX</div>
 <nav class="glass"><button data-a="fly" class="active"><i data-icon="nav"></i><span>Flight</span></button><button data-a="atlas"><i data-icon="orbit"></i><span>Star atlas</span></button><button data-a="hangar"><i data-icon="ufo"></i><span>Hangar</span></button><button data-a="log"><i data-icon="book"></i><span>Logbook</span></button></nav>

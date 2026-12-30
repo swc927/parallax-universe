@@ -1,0 +1,300 @@
+#ocean-entry,
+.ocean-link {
+  padding: 8px 12px;
+  margin: 8px 0 0 5px;
+  border-radius: 24px;
+  font-size: 12px;
+  color: #a3ffef;
+  white-space: nowrap;
+}
+.ocean-link {
+  display: flex;
+  justify-content: space-between;
+  background: #0e384b;
+  margin: 0 0 12px;
+  width: 100%;
+  padding: 14px 18px;
+  font-size: 15px;
+}
+#waterline {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  background: linear-gradient(#cbffff, #50accd, #0d5e88);
+  opacity: 0;
+  pointer-events: none;
+}
+body.submerged #hud :is(#surface-nav, #telemetry, #world-tools, #site, #aim, #hints, #craft) {
+  display: none !important;
+}
+body.submerged #hud {
+  background: linear-gradient(#00162770, transparent 25%, transparent 72%, #02182276);
+}
+#ocean-hud {
+  --ocean-margin: max(20px, 3vw);
+  font-size: 13px;
+  color: #f3fcff;
+}
+#sea-gauges,
+#sea-contact,
+#sea-controls,
+#sea-help {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  bottom: 34px;
+  left: var(--ocean-margin);
+  text-shadow: 0 1px 5px #00121d99;
+}
+#sea-gauges {
+  gap: 25px;
+  bottom: 100px;
+}
+#sea-gauges b {
+  font:
+    500 17px Plex,
+    monospace;
+}
+#sea-gauges small {
+  color: #a0fff4;
+  display: block;
+  margin-bottom: 4px;
+  letter-spacing: 1.25px;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+#sea-controls {
+  gap: 8px;
+}
+#sea-contact {
+  left: auto;
+  right: var(--ocean-margin);
+  gap: 13px;
+  padding: 12px 14px;
+  background: #031d33ae;
+  backdrop-filter: blur(16px);
+  border: 1px solid #8ae2fb45;
+  border-radius: 18px;
+}
+#sea-arrow {
+  transform-origin: center;
+}
+#sea-contact svg,
+#sea-range {
+  color: #90ffec;
+}
+#sea-select {
+  padding: 0;
+  font-weight: 500;
+  margin-right: 6px;
+  color: white;
+  letter-spacing: 0.12px;
+  line-height: 22px;
+}
+#sea-select:hover {
+  color: var(--a);
+}
+#sea-response {
+  color: #d3e4f4;
+  font-size: 12px;
+  line-height: 19px;
+}
+#sea-contact.reacting #sea-response {
+  color: #ffe4aa;
+}
+#sea-range {
+  font:
+    11px Plex,
+    monospace;
+}
+#sea-controls button,
+#sea-follow {
+  border: 1px solid #acdef146;
+  background: #082136a8;
+  color: white;
+  padding: 10px 17px;
+  border-radius: 24px;
+  backdrop-filter: blur(8px);
+  font-size: 13px;
+}
+#sea-controls #sea-rise,
+#sea-controls button:hover,
+#sea-follow:hover,
+#sea-follow[aria-pressed='true'],
+#sea-controls button[aria-pressed='true'] {
+  color: #052833;
+  background: #90ffec;
+}
+#sea-help {
+  font-size: 12px;
+  gap: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 44px;
+  white-space: nowrap;
+}
+body.seated #sea-help,
+body.seated #sea-controls,
+body.seated #sea-gauges {
+  display: none;
+}
+body.seated #sea-contact {
+  bottom: auto;
+  top: 18px;
+  right: 50%;
+  transform: translateX(50%);
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+@media (max-width: 1250px), (pointer: coarse) {
+  #sea-help {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  #ocean-entry {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  #sea-contact {
+    bottom: auto;
+    top: 146px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 7px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+  #sea-gauges {
+    bottom: auto;
+    top: 84px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    gap: 18px;
+  }
+  #sea-gauges b {
+    font-size: 14px;
+  }
+  #sea-gauges small {
+    font-size: 9px;
+  }
+  #sea-controls {
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #sea-controls button,
+  #sea-follow {
+    font-size: 12px;
+    padding: 9px 12px;
+  }
+  body.seated #sea-contact {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 720px) {
+  #ocean-entry,
+  body.landed #telemetry #ocean-entry {
+    margin: 3px 0 0 3px;
+    padding: 6px;
+    font-size: 10px;
+  }
+  .ocean-link span {
+    display: none;
+  }
+  body.submerged #hud header nav {
+    display: none;
+  }
+  #sea-contact {
+    top: 126px;
+    font-size: 12px;
+  }
+  #sea-contact svg {
+    width: 26px;
+  }
+  #sea-response {
+    font-size: 11px;
+  }
+  #sea-gauges {
+    top: 73px;
+  }
+}
+@media (max-height: 540px) {
+  #sea-contact {
+    top: 62px;
+    right: 12px;
+    left: auto;
+    transform: none;
+  }
+  #sea-gauges {
+    top: 70px;
+    left: 14px;
+    transform: none;
+  }
+}
+body.seated.submerged #sea-contact {
+  top: clamp(54px, 9vh, 98px);
+}
+@media (min-width: 901px) and (pointer: fine) {
+  body.submerged.flying:not(.seated) #beam-controls {
+    bottom: 135px;
+    right: var(--edge);
+  }
+}
+@media (max-width: 720px), (pointer: coarse) {
+  body.submerged.flying:not(.seated) #touch {
+    bottom: 72px;
+  }
+  body.submerged.flying:not(.seated) #beam-controls {
+    top: auto;
+    bottom: 200px;
+    right: 12px;
+  }
+}
+
+#sea-marker {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -150%) rotate(45deg);
+  border: solid #9effef;
+  border-width: 0 2px 2px 0;
+  filter: drop-shadow(0 0 3px #072738);
+}
+body.submerged #sea-gauges,
+body.submerged #sea-help {
+  text-shadow:
+    0 1px 3px #001220,
+    0 1px 11px #001220;
+}
+@media (max-width: 900px) and (max-height: 540px) {
+  body.submerged #hud header nav {
+    display: none;
+  }
+  body.submerged #sea-contact {
+    top: 64px;
+  }
+  body.submerged #sea-gauges {
+    top: 72px;
+    gap: 10px;
+  }
+  body.submerged #sea-gauges div:nth-child(even) {
+    display: none;
+  }
+  body.submerged.flying:not(.seated) #beam-controls {
+    bottom: 32px;
+    right: 75px;
+  }
+}
+@media (min-width: 721px) and (min-height: 541px) {
+  #sea-fleet {
+    display: none;
+  }
+}

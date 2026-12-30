@@ -10,7 +10,7 @@ const code = (
   })
 ).outputFiles[0].text;
 const packed = {};
-let css = ['ui', 'overview', 'beam', 'globe', 'arsenal', 'planetfall', 'habitat', 'reef']
+let css = ['ui', 'overview', 'beam', 'globe', 'arsenal', 'planetfall', 'habitat', 'reef', 'ocean']
   .map((name) => read('src/' + name + '.css', 'utf8'))
   .join('\n');
 // Package only game asset IDs. Synced duplicate files and filesystem metadata
