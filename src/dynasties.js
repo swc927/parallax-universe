@@ -2,6 +2,7 @@
 // Dates refer to the era represented, not the founding dates of the buildings.
 // See CREDITS.md for the museum models, paintings and architectural references.
 import * as T from 'three';
+import { pedestrians as makeCrowd } from './crowd.js';
 import { finishes } from './city-materials.js';
 
 export const dynasties = [
@@ -669,6 +670,7 @@ export function china(env, H, rand, id) {
       blocks.push({
         x: (x + u) / 2,
         z: (z + w) / 2,
+        deck: true,
         rx: width * 0.6,
         rz: 2.3,
         h: mid + (stone ? 1.5 : 2.68),
@@ -1296,63 +1298,126 @@ export function china(env, H, rand, id) {
     carrier = node;
     return node;
   }
+  const crowd = makeCrowd(blocks, span, garden);
   function traveller(i, count, onBridge) {
-    const period = (onBridge ? 57 : 48) * (1 + 0.13 * sin(i * 6.79));
-    const progress = (i + 0.12 + 0.74 * rand()) / count,
-      side = i % 2 ? -1 : 1;
-    const scale = 0.91 + 0.18 * rand(),
-      stride = (onBridge ? 46 : 48) / period;
+    const progress = (i + 0.12 + 0.74 * rand()) / count;
+    const scale = 0.91 + 0.18 * rand();
+    const actor = crowd.add(i, count, onBridge, progress, scale);
     const fabric = pick(
       modern
         ? [0x8cabb8, 0x343d4c, 0xcbb6a5, 0x7d8f98]
         : [0x635448, 0x92827b, 0x815343, 0x304d58, 0x58665d, 0x8a6139, 0xb49372],
     );
-    let pace = 0;
-    const torso = moving((o, t) => {
-      const v = (progress + t / period) % 1;
-      pace = t * stride * 5.8 + i * 3;
-      if (onBridge) {
-        const a = span(side === 1 ? v : 1 - v, side * 0.87);
-        o.position.set(...a);
-        o.rotation.y = Math.atan2(span(1)[0] - span(0)[0], -42) + (side === 1 ? 0 : PI);
-      } else {
-        o.position.set(side * (48 * v - 24), 0.019, -11.64 + side * 0.78 + sin(i * 3.49) * 0.47);
-        o.rotation.y = (side * PI) / 2;
-      }
-      o.position.y += 0.025 * abs(sin(pace));
+    const skin = [0xcb9872, 0xc08b63, 0xac7956, 0xcd9f7c][i % 4];
+    let stride, hip;
+    const torso = moving((o) => {
+      const { x, y, z, run, duck, yaw, phase } = actor;
+      stride = cos(phase * 2 * PI) * actor.stride;
+      const step = (phase * 2) % 1;
+      const bob = sin(step * PI);
+      hip = 0.882 - duck * 0.25 + actor.stride * (-0.075 + 0.06 * bob - run * 0.027);
       o.scale.setScalar(scale);
+      o.position.set(x, y + scale * hip, z);
+      o.rotation.set(0.038 + 0.24 * run + 0.35 * duck, yaw + 0.095 * stride, 0.038 * stride, 'YXZ');
     });
-    piece('robe', 'matte', fabric, 0, 1, 0, 0.48, 0.73, 0.38);
-    if (!modern) piece('robe', 'matte', fabric, 0, 0.69, 0, 0.5, 0.66, 0.39);
-    cylinder(0x46332b, 0, 0.948, 0, 0.426, 0.081);
-    cylinder(0xac7956, 0, 1.405, 0, 0.144, 0.124);
-    ell(0xc08b63, 0, 1.551, 0.022, 0.254, 0.309, 0.265);
-    ell(0x231e20, 0, 1.643, -0.018, 0.28, 0.205, 0.281);
-    for (const u of [-1, 1]) ell(0x352523, u * 0.052, 1.567, 0.14, 0.023, 0.014, 0.009);
-    if (!modern) {
-      if (i % 3 === 1) piece('cone', 'wood', 0xc7944a, 0, 1.8, 0, 0.66, 0.208, 0.66);
-      else ell(0x261c1a, 0, 1.747, -0.04, 0.137, 0.105, 0.13);
-      beam(0xd6c59f, [-0.13, 1.343, 0.061], [0.11, 1.081, 0.171], 0.043, 'matte');
+    piece('robe', 'matte', fabric, 0, 0.251, 0, 0.48, 0.73, 0.38);
+    if (!modern) piece('robe', 'matte', fabric, 0, -0.035, 0, 0.49, 0.55, 0.39);
+    cylinder(0x46332b, 0, 0.211, 0, 0.426, 0.081);
+    cylinder(skin, 0, 0.658, 0, 0.144, 0.124);
+    if (modern) {
+      cylinder(0x34363b, 0, 0.583, 0, 0.225, 0.042);
+      if (i % 3 === 0) {
+        box(0x413931, 0, 0.372, -0.17, 0.306, 0.436, 0.147, 'matte');
+        for (const side of [-1, 1])
+          beam(ink, [side * 0.126, 0.602, 0.05], [side * 0.16, 0.21, 0.145], 0.034, 'matte');
+      }
     }
-    for (const s of [-1, 1]) {
+    if (!modern) beam(0xd6c59f, [-0.13, 0.596, 0.061], [0.11, 0.334, 0.171], 0.043, 'matte');
+    // The head looks up on detection, then turns back independently during
+    // flight. Garments, limbs and faces still share the original mesh batches.
+    moving((o) => {
+      o.position.copy(torso.position);
+      o.rotation.copy(torso.rotation);
+      o.scale.copy(torso.scale);
+      o.translateY(0.69 * scale);
+      o.rotateY(actor.glance);
+      o.rotateX(-actor.look - 0.16 * actor.run);
+    });
+    ell(skin, 0, 0.112, 0.022, 0.254, 0.309, 0.265);
+    ell(0x231e20, 0, 0.205, -0.018, 0.28, 0.205, 0.281);
+    ell(skin, 0, 0.102, 0.144, 0.037, 0.061, 0.049);
+    ell(0x783d35, 0, 0.055, 0.137, 0.069, 0.012, 0.013);
+    for (const u of [-1, 1]) {
+      beam(ink, [u * 0.026, 0.155, 0.151], [u * 0.079, 0.161, 0.131], 0.014, 'matte');
+      ell(0x352523, u * 0.052, 0.131, 0.14, 0.023, 0.014, 0.009);
+      ell(skin, u * 0.122, 0.093, 0.002, 0.041, 0.072, 0.04);
+    }
+    if (!modern) {
+      if (i % 3 === 1) piece('cone', 'wood', 0xc7944a, 0, 0.36, 0, 0.66, 0.208, 0.66);
+      else ell(0x261c1a, 0, 0.307, -0.04, 0.137, 0.105, 0.13);
+    }
+    for (const side of [-1, 1]) {
+      let shinPitch, footPitch;
+      // Solve hip, knee and ankle around the stance foot. In the stance part
+      // of each stride the shoe recedes by the distance travelled. The running
+      // gait has a shorter stance and a higher, bent-knee recovery.
+      const thigh = moving((o) => {
+        const { run, stride: weight, yaw, phase } = actor;
+        const u = (phase + (side > 0 ? 0.5 : 0)) % 1;
+        const stance = 0.55 - 0.22 * run;
+        const f = T.MathUtils.clamp((u - stance) / (1 - stance), 0, 1);
+        const sweep = (1.23 + 1.14 * run) * stance;
+        const step = u <= stance ? 0.5 - u / stance : -0.5 + f * f * (3 - 2 * f);
+        const z = step * sweep * weight;
+        const lift = sin(f * PI) * (0.12 + 0.24 * run) * weight;
+        const d = hip - 0.087 - lift;
+        const angle = Math.atan2(z, d);
+        const knee = Math.acos(min(1, hypot(d, z) / 0.824));
+        o.position.copy(torso.position);
+        o.rotation.set(0, yaw, 0, 'YXZ');
+        o.scale.copy(torso.scale);
+        o.translateX(side * 0.108 * scale);
+        o.rotateX(-angle - knee);
+        shinPitch = -angle + knee;
+        footPitch = lift * 1.6;
+      });
+      cylinder(ink, 0, -0.192, 0, 0.145, 0.415);
+      ell(ink, 0, -0.412, 0, 0.141, 0.148, 0.14);
+      const shin = moving((o) => {
+        o.position.copy(thigh.position);
+        o.rotation.copy(thigh.rotation);
+        o.scale.copy(thigh.scale);
+        o.translateY(-0.412 * scale);
+        o.rotation.set(shinPitch, actor.yaw, 0, 'YXZ');
+      });
+      cylinder(ink, 0, -0.203, 0, 0.119, 0.408);
       moving((o) => {
+        o.position.copy(shin.position);
+        o.rotation.copy(shin.rotation);
+        o.scale.copy(shin.scale);
+        o.translateY(-0.412 * scale);
+        o.rotation.set(footPitch, actor.yaw, 0, 'YXZ');
+      });
+      ell(0x2d2620, 0, -0.028, 0.054, 0.141, 0.116, 0.253);
+      const sleeve = moving((o) => {
         o.position.copy(torso.position);
         o.rotation.copy(torso.rotation);
         o.scale.copy(torso.scale);
-        o.translateY(0.73 * scale);
-        o.rotateX(-s * 0.34 * sin(pace));
+        o.translateY(0.547 * scale);
+        o.translateX(side * 0.205 * scale);
+        o.rotateZ(side * (0.15 + 0.18 * actor.duck));
+        o.rotateX(0.24 * actor.run - side * stride * (0.41 + 0.52 * actor.run) - 0.75 * actor.duck);
       });
-      cylinder(ink, s * 0.111, -0.326, 0, 0.132, 0.652);
-      ell(0x2d2620, s * 0.111, -0.659, 0.052, 0.141, 0.116, 0.253);
+      cylinder(fabric, 0, -0.14, 0, modern ? 0.137 : 0.174, 0.313, 'matte');
       moving((o) => {
-        o.position.copy(torso.position);
-        o.rotation.copy(torso.rotation);
-        o.scale.copy(torso.scale);
-        o.translateY(1.28 * scale);
-        o.rotateX(s * 0.37 * sin(pace));
+        o.position.copy(sleeve.position);
+        o.rotation.copy(sleeve.rotation);
+        o.scale.copy(sleeve.scale);
+        o.translateY(-0.278 * scale);
+        o.rotateX(-0.24 - 0.95 * actor.run - 1.56 * actor.duck);
       });
-      beam(fabric, [s * 0.167, 0.02, 0], [s * 0.26, -0.493, 0.053], modern ? 0.14 : 0.187, 'matte');
-      ell(0xbd8f6c, s * 0.26, -0.506, 0.058, 0.1, 0.144, 0.118);
+      cylinder(modern ? skin : fabric, 0, -0.13, 0, modern ? 0.1 : 0.145, 0.261, 'matte');
+      ell(skin, 0, -0.29, 0, 0.111, 0.157, 0.119);
     }
     carrier = null;
   }
@@ -1424,7 +1489,8 @@ export function china(env, H, rand, id) {
     env.add(mesh);
   }
   const pose = new T.Matrix4();
-  function update(dt, t, day) {
+  function update(dt, t, day, state) {
+    crowd.update(dt, state);
     for (const fn of movers) fn(t);
     for (const { mesh, changing } of dynamic) {
       for (const { i, matrix, carrier } of changing)

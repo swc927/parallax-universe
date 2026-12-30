@@ -17,13 +17,14 @@ const target = new Vector3();
 const path = new Vector3();
 const toward = new Vector3();
 
-function sweep(position, velocity, bodies) {
+function sweep(position, velocity, bodies, touch) {
+  let hit;
   let remaining = path.length();
   if (!remaining) return;
   path.divideScalar(remaining);
   for (const body of bodies) {
     if (body.id === 'orion' || body.id === 'andromeda') continue;
-    const clearance = body.r * (body.id === 'sgr' ? 1.7 : 1.024);
+    const clearance = body.r * (body.id === 'sgr' ? 1.7 : touch && body.site ? 1 : 1.024);
     const along = toward.subVectors(body.pos, position).dot(path);
     if (along <= 0 || along > remaining + clearance) continue;
     // A segment can cross an entire moon in a single boosted step.
@@ -31,11 +32,13 @@ function sweep(position, velocity, bodies) {
     if (lateralSq >= clearance * clearance) continue;
     const entry = along - Math.sqrt(clearance * clearance - lateralSq);
     if (entry <= remaining) {
+      hit = body;
       remaining = Math.max(0, entry);
       velocity.setScalar(0);
     }
   }
   position.addScaledVector(path, remaining);
+  return hit;
 }
 
 function nearby(position, current, bodies) {
@@ -54,7 +57,16 @@ function nearby(position, current, bodies) {
 
 // Keep elapsed travel time on slower displays. Recheck altitude and collision clearance
 // every 1/60 s or less, without rendering extra frames.
-export function drive({ position, velocity, direction, seconds, body, bodies, multiplier }) {
+export function drive({
+  position,
+  velocity,
+  direction,
+  seconds,
+  body,
+  bodies,
+  multiplier,
+  onContact,
+}) {
   const elapsed = MathUtils.clamp(seconds, 0, 0.25);
   if (!elapsed) return body;
   const steps = Math.ceil(elapsed * 60);
@@ -72,7 +84,11 @@ export function drive({ position, velocity, direction, seconds, body, bodies, mu
       .addScaledVector(target, dt);
     velocity.lerp(target, blend);
     if (velocity.lengthSq() < 0.01) velocity.setScalar(0);
-    sweep(position, velocity, bodies);
+    const hit = sweep(position, velocity, bodies, onContact);
+    if (hit) {
+      if (hit.site && onContact) onContact(hit, path.clone());
+      return hit;
+    }
     body = nearby(position, body, bodies);
     if (!active && !velocity.lengthSq()) break;
   }

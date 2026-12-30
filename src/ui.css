@@ -1853,3 +1853,11 @@ body.seated #world-tools button {
     padding: 5px 8px;
   }
 }
+/* The contact handoff stays in the flight view, without the jump card. */
+#jump.entry {
+  background: radial-gradient(ellipse at 50% 58%, var(--entry-light) 6%, transparent 98%),
+    linear-gradient(var(--entry-light),var(--entry-light));
+  backdrop-filter: blur(5px);
+}
+#jump.entry > div { display: none; }
+body.entering #hud { opacity: .22; }

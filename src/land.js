@@ -1,3 +1,4 @@
+import { downwash } from './downwash.js';
 import { horizon, landscape, noise } from './horizon.js';
 import { regionInfo, regionTerrain } from './region.js';
 import { countryside } from './countryside.js';
@@ -679,11 +680,13 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
           'vec4 noise = getNoise( worldPosition.xz * size );',
           `vec2 sea = worldPosition.xz;
         vec2 chop = texture2D(normalSampler, sea*.009+time*.003).xy-.5;
-        vec2 flow = sea + 3.*chop + vec2(sin(.38*sea.y), cos(.51*sea.x));
+        vec2 warp = texture2D(washTile,sea*.0045+time*vec2(.0008,-.0013)).rr;
+        warp.y = texture2D(washTile,sea.yx*.017+time*vec2(-.006,.002)).r;
+        vec2 flow = sea + 3.*chop + vec2(sin(.38*sea.y), cos(.51*sea.x)) + 1.32*warp;
         vec2 swell = vec2(sin(dot(flow,vec2(.33,.71))-time*1.8),
                           sin(dot(flow,vec2(-.87,.18))-time*2.3));
         vec4 noise = getNoise(sea*2.8+swell*.49);
-        noise.xy += swell*.032;`,
+        noise.xy += swell*.022+(warp-.5)*.047;`,
         )
         .replace('float rf0 = 0.3;', 'float rf0 = .067;')
         .replace(
@@ -717,6 +720,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     water.position.y = -1.15;
     env.add(water);
   }
+  const wash = downwash(env, b, region, city, water);
   const regions = b.giant || openWater ? null : countryside(env, b, H, era, foliage, region);
   regions?.update(0, 0, 1);
   const experience = city
@@ -759,7 +763,11 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     globe.position.set(130, 127, -470);
     env.add(globe);
   }
-  const localMap = new T.WebGLCubeRenderTarget(96, { type: T.HalfFloatType });
+  // Bound the city probe before roughness filtering. Non-finite highlights
+  // from a single nearby facade can otherwise darken the whole sky lookup.
+  const localMap = new T.WebGLCubeRenderTarget(96, {
+    type: city ? T.UnsignedByteType : T.HalfFloatType,
+  });
   const eyeProbe = new T.CubeCamera(0.09, 2300, localMap);
   const lake = new T.MeshBasicMaterial({ color: 0x21435c });
   const rotation = new T.Quaternion();
@@ -929,7 +937,8 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     move(cam.position.x, cam.position.z);
     regions?.update(cam.position.x, cam.position.z, day);
     if (globe) globe.position.copy(cam.position).add(V(130, 127, -470));
-    experience?.update(dt, t, day);
+    experience?.update(dt, t, day, state);
+    wash?.update(dt, state, day, spill[0].color);
     if (water) {
       water.position.x = cam.position.x;
       water.position.z = cam.position.z;
@@ -956,6 +965,7 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   state.dispose = () => {
     env.remove(state.craft);
     experience?.dispose?.();
+    wash?.dispose();
     key.shadow.dispose();
     localMap.dispose();
     lake.dispose();

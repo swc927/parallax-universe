@@ -6,7 +6,16 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Fly by pointing · 1.6.0
+## Close approaches · 1.7.0
+
+1. In space, click the surface of the world you are visiting. Or aim at the ground and hold **W**. Hold **Shift** to boost and press **Space** to brake. To try this in daylight, open **M** and select Mars, then click the sunlit side. A click on a distant marker or the map still takes you to an arrival view first.
+2. At zero altitude, the ship enters the region you reached and lowers its gear over clear ground. It hovers over water or unsafe terrain. Gas and ice giants use floating research platforms. **L** still takes you straight to the featured landing site from space.
+3. Press **B** after touchdown to fly locally. Skim a lake or a sandy slope a few metres up and watch the wake follow your path. Use **E** to climb. Hold **Q** to settle on level ground, or press **B** to request a landing. Over water, press **G** to choose dry land on the globe.
+4. At Earth press **U**, choose **Northern Song**, press **B** and approach the quay with **W**. People who spot you look up, scatter and eventually return to walking. All six inhabited Chinese waterfront scenes support this behaviour.
+
+The eleven landable worlds use finer relief, cloud and lighting detail as you approach. The new close-up features are procedurally generated. Broad surface colours come from the existing maps. Contact uses a brief transition between the orbit and local scenes. The game accelerates descent and simulates the wind from the engines.
+
+## Fly by pointing
 
 1. Click **Nearest bearing** in the upper right. The ship follows the displayed body through space and stops at arrival. Clicking a floating world marker starts the same flight. Press **Space** or steer to cancel. **Course** opens the destination planner. **P** follows a lock or the next suggested stop.
 2. Scroll out over space, pinch inward, click **Zoom out** or press **Z**. In the map, click a planet, its label or a nearby suggestion to fly there. Drag to pan. Use the wheel, pinch or **− / +** to change magnification. **Fit** or **0** recentres. Try **Beyond** to see the other eight destinations. **Z** or **Esc** returns to the previous camera. The map pauses flight and the sky clock. Locations are enlarged and spread out to keep targets selectable. Numerical distances use the simulation.

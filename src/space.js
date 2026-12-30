@@ -119,7 +119,7 @@ export function shader(uniforms, frag, params = {}) {
   });
 }
 const planetFrag = `
- uniform sampler2D dayTex,nightTex,cloudTex,ringTex,reliefTex,grainTex; uniform vec4 occluders[4];
+ uniform sampler2D dayTex,nightTex,cloudTex,ringTex,reliefTex,terrainTex; uniform vec4 occluders[4];
  uniform vec3 sunDir,atmo,axis; uniform float t;uniform int idx; uniform bool star;
  // The meridional tangent is computed after the body's axial tilt and spin.
  // Suppress the derivative at the poles instead of normalising a zero vector.
@@ -135,6 +135,32 @@ const planetFrag = `
    vec2 delta=1.25/vec2(textureSize(dayTex,0));
    return vec2(heightAt(uv-vec2(delta.x,0))-heightAt(uv+vec2(delta.x,0)),
      heightAt(uv-vec2(0,delta.y))-heightAt(uv+vec2(0,delta.y)));
+ }
+
+ // Rock ridges, impact bowls and turbulent clouds occupy separate linear
+ // channels. Projection in the spinning globe's local frame avoids a seam
+ // at 180 degrees and keeps the size of craters stable near the poles.
+ vec3 field(vec3 p) {
+   vec3 w=p*p;
+   w=w*w*w; w/=dot(w,vec3(1.));
+   return w.x*texture2D(terrainTex,p.zy).rgb
+         +w.y*texture2D(terrainTex,p.xz).rgb
+         +w.z*texture2D(terrainTex,p.xy).rgb;
+ }
+ // Surface gradient of a scalar height field. Differentiating in the tangent
+ // plane keeps the relief lit from the star as the ship and planet turn.
+ vec3 reliefNormal(vec3 n,float elevation) {
+   vec3 a=dFdx(n),b=dFdy(n);
+   vec3 x=cross(b,n),y=cross(n,a);
+   float det=dot(a,x);
+   vec3 slope=sign(det)*(dFdx(elevation)*x+dFdy(elevation)*y)/max(abs(det),1.e-17);
+   return normalize(n-slope*inversesqrt(1.+dot(slope,slope)*1.4));
+ }
+ // The phase oscillates rather than running linearly so the field stays
+ // coherent even at a fast sky-clock rate.
+ float wind(vec2 coord,float clock){
+   vec2 twist=vec2(.004*sin(clock*.04+coord.y*7.),.003*cos(clock*.036+coord.x*6.283185));
+   return texture2D(terrainTex,coord+twist).b-.5;
  }
  void main(){
  vec3 n=normalize(norm),v=normalize(cameraPosition-wp),L=sunDir;
@@ -154,57 +180,133 @@ const planetFrag = `
  else{
  float daylight=smoothstep(-.1,.19,h),d=pow(max(.0,h),.67);
  vec3 col=raw*1.15;
- vec2 tiles=surfaceUV*vec2(92.,46.);
- float detail=texture2D(grainTex,tiles).r-.5;
- float fine=texture2D(grainTex,tiles*6.).r-.5;
- float polar=1.-smoothstep(.92,1.,abs(dot(n,axis)));
+
+ float polar=1.-smoothstep(.87,1.,abs(dot(n,axis)));
+ float distanceR=length(cameraPosition-wp)/max(.00001,length(norm));
+ float approaching=1.-smoothstep(.025,1.36,distanceR);
+ float low=1.-smoothstep(.006,.12,distanceR);
+ float finer=1.-smoothstep(.0002,.018,distanceR);
+ // Rotate projection axes at each step to avoid reinforcing grid lines.
+ const mat3 tilt=mat3(.36,.48,-.8,-.8,.60,0.,.48,.64,.60);
+ vec3 local=tilt*normalize(lp);
+ vec3 middle=tilt*local;
+ vec3 fine=tilt*middle;
+ vec3 last=tilt*fine;
+
  if(idx==11)col=raw.bgr*vec3(.9,.65,.78)+raw.r*.19;
  if(idx==14)col=raw*vec3(.8,1.35,2.)+vec3(.01,.1,.16);
  if(idx==0){
- vec2 uv=vUv+vec2(t*.00017+.003*sin(vUv.y*24.+t*.026),.0014*sin(vUv.x*11.+t*.045));
- float cloud=texture2D(cloudTex,uv).r;
- vec3 east=normalize(cross(axis,n)+vec3(.0000001));
- vec2 shift=vec2(.5*dot(L,east),dot(L,cross(n,east)))*.00073/max(.22,h);
- float shadow=texture2D(cloudTex,uv+shift).r;
- vec3 relief=texture2D(reliefTex,vUv).rgb;
- float sea=smoothstep(.21,.81,relief.b);
- vec2 reliefXY=relief.rg*2.-vec2(256./255.);
- vec3 landNormal=slopeNormal(n,clamp(reliefXY*1.08,vec2(-.55),vec2(.55))*polar);
- float reliefLight=max(0.,dot(landNormal,L));
- vec2 wave=vec2(detail,fine)*.11;
- vec3 waterNormal=slopeNormal(n,wave*polar);
- float spec=max(0.,dot(reflect(-L,waterNormal),v));
- float fresnel=.035+.7*pow(1.-face,5.);
- float shine=(pow(spec,39.)*.42+pow(spec,164.)*1.8)*sea*(.48+fresnel*6.)*smoothstep(0.,.24,h);
- float high=texture2D(cloudTex,uv*vec2(9.,6.)+vec2(t*.00026,0.)).r;
- cloud=clamp(cloud*(.95+.12*high)+.046*high*cloud,0.,1.);
- float bodyShade=clamp(1.+(reliefLight-max(0.,h))*1.85,.35,1.52);
- col=mix(raw*vec3(.95,.99,.96),vec3(.003,.036,.134)+raw*.36,sea);
- col*=mix(bodyShade*(1.+detail*.32),1.,sea)*(1.-.63*shadow);
- col+=vec3(1.,.94,.78)*shine;
- float cloudEdge=clamp(cloud-shadow,-.4,.4);
- col=mix(col,vec3(1.12,1.17,1.26)*(1.+.52*cloudEdge),pow(cloud,.91));
- vec3 dark=vec3(.0009,.0025,.008)+raw*.017;
- vec3 cities=texture2D(nightTex,vUv).rgb;
- dark+=cities*vec3(2.8,1.75,1.04)*(1.-cloud*.63);
- col=mix(dark,col*(d*1.12+.07)+vec3(.006,.03,.096)*(1.-face),daylight);
- col+=vec3(.18,.055,.012)*exp(-abs(h)*14.)*edge;
+   vec3 east=normalize(cross(axis,n)+vec3(.0000001));
+   vec3 north=cross(n,east);
+   vec2 uv=vUv+vec2(t*.00017+.003*sin(vUv.y*24.+t*.026),.0014*sin(vUv.x*11.+t*.045));
+   // Cloud parallax, projected shadow and small-scale banks of cumulus.
+   uv+=polar*vec2(.5*dot(v,east),dot(v,north))*.00053/max(.23,face);
+   vec2 shift=vec2(.5*dot(L,east),dot(L,north))*.00068/max(.22,h);
+   float mask=texture2D(cloudTex,uv).r;
+   float shadow=texture2D(cloudTex,uv+shift).r;
+   vec3 relief=texture2D(reliefTex,vUv).rgb;
+   vec3 terrain=field(local*4.7)-vec3(.36,.54,.5);
+   vec3 close=field(middle*24.3)-vec3(.36,.54,.5);
+   vec3 micro=field(fine*147.)-vec3(.36,.54,.5);
+   vec3 drift=field(last*947.)-vec3(.36,.54,.5);
+   float sea=smoothstep(.21,.81,relief.b);
+   float coast=sea*(1.-sea)*4.;
+   float broken=terrain.r*.29+close.r*.23+micro.b*.085;
+   sea=clamp(sea+broken*coast*1.5,0.,1.);
+   vec2 reliefXY=relief.rg*2.-vec2(256./255.);
+   float deposit=terrain.r+.55*close.r+.27*micro.r+.095*drift.r;
+   float uplift=smoothstep(-.44,.41,deposit);
+   float rocks=.00112*terrain.r*(1.-.90*low)+.000237*close.r*(1.-.85*finer)
+               +.000038*micro.r+.0000056*drift.r;
+   vec3 reliefN=reliefNormal(n,rocks);
+   float hills=clamp(.24+uplift*.7+length(reliefXY)*2.,.24,1.05);
+   vec3 landNormal=slopeNormal(normalize(n+(reliefN-n)*hills),clamp(reliefXY*1.12,vec2(-.55),vec2(.55))*polar);
+   float reliefLight=max(0.,dot(landNormal,L));
+   vec2 wave=(vec2(terrain.b,close.b)*.13+vec2(micro.b,micro.r)*.18)*polar;
+   vec3 waterNormal=slopeNormal(n,wave);
+   float spec=max(0.,dot(reflect(-L,waterNormal),v));
+   float fresnel=.035+.7*pow(1.-face,5.);
+   float shine=(pow(spec,39.)*.42+pow(spec,164.)*1.8)*sea*(.48+fresnel*6.)*smoothstep(0.,.24,h);
+   vec2 cloudUV=uv*vec2(21.,12.);
+   float roll=wind(cloudUV,t);
+   float billow=texture2D(terrainTex,cloudUV*4.+roll*.02).r-.36;
+   float tuft=texture2D(terrainTex,cloudUV*34.+billow*.017).r-.36;
+   float cloud=clamp(mask+min(mask,1.-mask)*(.98*roll+.69*billow+.81*tuft),0.,1.);
+   float bodyShade=clamp(1.+(reliefLight-max(0.,h))*1.92,.35,1.62);
+   vec3 deep=vec3(.0028,.033,.115)+raw*.36;
+   deep+=vec3(.006,.118,.078)*coast*(.52+terrain.b);
+   deep*=1.+.11*terrain.b+.098*close.b;
+   col=mix(raw*vec3(.95,.99,.96),deep,sea);
+   float soil=1.+(.48+.52*approaching)*(deposit*(.16+.25*hills)+.12*micro.r+.10*drift.r);
+   float valleys=smoothstep(-.16,-.04,-abs(deposit+.16));
+   soil*=1.-.13*valleys*approaching;
+   soil=clamp(soil,.65,1.45);
+   col*=mix(bodyShade*soil,1.,sea)*(1.-.66*shadow);
+   col+=vec3(1.,.94,.78)*shine;
+   float cloudEdge=clamp(cloud-shadow,-.4,.4);
+   float softness=clamp(.97+.68*cloudEdge+.25*roll+.22*billow+.17*tuft,.44,1.38);
+   col=mix(col,vec3(1.14,1.17,1.26)*softness,pow(cloud,.89));
+   vec3 dark=vec3(.0009,.0025,.008)+raw*.017;
+   vec3 cities=texture2D(nightTex,vUv).rgb;
+   dark+=cities*vec3(2.8,1.75,1.04)*(1.-cloud*.63);
+   col=mix(dark,col*(d*1.12+.07)+vec3(.006,.03,.096)*(1.-face),daylight);
+   col+=vec3(.18,.055,.012)*exp(-abs(h)*14.)*edge;
  } else{
  bool gas=idx==3||idx==5||idx==6||idx==7||idx==8;
  if(gas){
-    // Turbulent fine structure beneath the measured bands.
-    vec2 swirl=surfaceUV*vec2(12.,22.)+vec2(.002*t,0.);
-    swirl.x+=sin(surfaceUV.y*237.+detail*.3)*.09;
-    float wisps=texture2D(cloudTex,swirl).r;
-    col*=1.+.154*(wisps-.3)+.058*detail;
+    // Mixed scales of zonal jets and vortices advect the finer condensate.
+    // Integer longitude frequencies match across the texture seam.
+    float v0=surfaceUV.y;
+    float lat=sin(v0*121.+.6*sin(v0*67.));
+    float current=.012*lat*sin(t*.034+v0*11.);
+    vec2 advect=surfaceUV+vec2(current,0.);
+    float front=wind(advect*vec2(3.,3.),t);
+    vec2 curl=vec2(front*.046,front*.012)*polar;
+    float cyclone=wind(advect*vec2(11.,10.)+curl,t);
+    vec2 storm=advect*vec2(47.,53.)+curl*6.+cyclone*.024;
+    float wisps=wind(storm,t);
+    float strands=wind(storm*5.+wisps*.021,t);
+    float ice=wind(storm*24.+wisps*.04,t);
+    float weight=idx==5?.98:idx==8?.87:idx==6?.44:idx==7?.36:.66;
+    float layers=front*.54+cyclone*.55+wisps*.32+strands*.25+ice*.17;
+    float zone=sin(540.*v0+front*1.3+cyclone*.31);
+    float jet=smoothstep(.25,.78,front+cyclone*.69+lat*.27+wisps*.31);
+    float structure=(.18+.82*polar)*weight*(.69+.31*approaching);
+    vec3 foam=idx==5||idx==6?vec3(1.,.84,.71):idx==3?vec3(1.,.87,.65):vec3(.72,.92,1.);
+    col*=max(.38,1.+structure*(layers+.081*zone+.047*lat));
+    float lightEdge=wind(storm+vec2(.0019,-.0011),t)-wisps;
+    col*=1.+structure*(.33*lightEdge+.18*strands+.14*ice);
+    col+=foam*jet*structure*(idx==8?.62:.27);
     col+=atmo*pow(max(0.,dot(reflect(-L,n),v)),9.)*.037;
  }else{
     // Photometric relief proxy for rocky worlds without a height map.
+    // Broad craters, erosion and grit resolve successively during approach.
+    float basalt=idx==1||idx==2?1.:idx==14?.33:.09;
+    vec3 p=local*4.2;
+    vec3 a=field(p)-vec3(.36,.54,.5);
+    vec3 b=field(middle*24.6)-vec3(.36,.54,.5);
+    vec3 c=field(fine*147.)-vec3(.36,.54,.5);
+    vec3 f=field(last*947.)-vec3(.36,.54,.5);
+    vec3 channels=mix(vec3(2.12,.74,.024),vec3(.27,.98,.022),basalt);
+    float height=dot(channels,
+      .00063*(1.-.95*low)*a+.000131*(1.-.90*finer)*b+.000021*c+.000003*f);
+    float relief=dot(vec4(a.r,b.r,c.r,f.r),vec4(.65,.39,.24,.105));
+    height*=mix(.42+smoothstep(-.27,.24,relief)*.71,1.,basalt);
+    vec3 slope=reliefNormal(n,height);
     vec2 xy=clamp(gradient(surfaceUV)*1.55,vec2(-.4),vec2(.4));
-    vec3 roughN=slopeNormal(n,(xy+vec2(detail,fine)*.073)*polar);
-    d*=clamp(1.+(dot(roughN,L)-h)*2.15,.18,1.84);
-    col*=1.+.4*detail+.135*fine;
+    vec3 roughN=slopeNormal(slope,xy*polar);
+    float light=dot(roughN,L);
+    d*=clamp(1.+(light-h)*2.08,.20,1.84);
+    float stone=dot(channels,.31*a+.21*b+.17*c+.09*f);
+    col*=clamp(1.+stone*(.44+.56*approaching),.52,1.49);
     col+=vec3(.044,.042,.041)*pow(max(0.,dot(reflect(-L,roughN),v)),12.);
+    if(idx==4||idx==11){
+      col+=vec3(.066,.038,.021)*max(.0,relief);
+      // Exposed strata along the more deeply eroded slopes.
+      float band=sin((a.r+.2*b.r+.047*c.r)*34.);
+      col*=1.+band*smoothstep(.03,.32,relief)*.13*approaching;
+    }
+    if(idx==14)col+=vec3(.15,.22,.24)*max(0.,a.r+b.r*.6);
  }
  if(idx==6){
  float s=dot(L,axis); float u=-dot(n,axis)/(abs(s)<.0001?.001:s);
@@ -227,11 +329,12 @@ const planetFrag = `
  col+=atmo*pow(1.-face,7.)*(.02+daylight*.8);
  gl_FragColor=vec4(col,1.);
  }`;
-const shellFrag = `uniform vec3 atmo,sunDir; uniform float width;
+const shellFrag = `uniform mat4 modelMatrix; uniform vec3 atmo,sunDir; uniform float width;
  void main(){vec3 v=normalize(cameraPosition-wp),n=normalize(norm);
  float q=dot(n,v);float b=(1.-sqrt(max(0.,1.-q*q)))*(1.+width)/width;
  float d=smoothstep(-.24,.48,dot(n,sunDir));
- float a=pow(clamp(b,0.,1.),5.)*(d+.024);
+ // Inside the shell, rays looking away from the planet cannot form a second horizon.
+ float a=pow(clamp(b,0.,1.),5.)*(d+.024)*smoothstep(-.1,.12,dot(normalize(cameraPosition-modelMatrix[3].xyz),v));
  gl_FragColor=vec4(atmo*1.7,a);`;
 const ringFrag = `uniform mat4 modelMatrix; uniform sampler2D rings; uniform vec3 L,axis;
  void main(){
@@ -253,7 +356,7 @@ export function globe(b) {
         cloudTex: texture('clouds', true),
         ringTex: texture('ring'),
         reliefTex: texture('relief', true),
-        grainTex: texture('finish', true),
+        terrainTex: texture('planetDetail', true),
         atmo: new T.Color(b.air),
         sunDir: lightAt(b),
         axis: V(),

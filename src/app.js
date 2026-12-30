@@ -1,3 +1,4 @@
+import { contactFrame, beginDescent, intersectsWorld, throughView } from './entry.js';
 import { systemView } from './overview.js';
 import { beamControl } from './beam.js';
 import { planetView, surfaceFrame, offsetFrame, relativeFrame } from './globe.js';
@@ -157,6 +158,9 @@ let guided = null,
   forwardTime = 0,
   canAssist = true,
   searchlight = false;
+let diving = false,
+  throughAt = 0,
+  settleTime = 0;
 const suggested = () => course.lock || nextStop(dest, bodies);
 function stopTransfer() {
   if (!guided) return;
@@ -173,6 +177,7 @@ function depart(target, mode = 'pilot') {
   if (mod) closePanel();
   if (orbit) orbitToggle();
   if (guided) stopTransfer();
+  if (diving) disengage();
   const distance = pos.distanceTo(target.pos);
   if (
     distance <
@@ -222,6 +227,15 @@ function updatePilot() {
     : 'Fly to ' + target.name + ' (P) · G to choose a destination';
   route.dataset.to = target.id;
   route.setAttribute('aria-pressed', String(!!guided));
+  if (diving) {
+    name.textContent = 'Brake';
+    route.title = 'Stop surface approach (Space)';
+    route.dataset.to = dest.id;
+    route.setAttribute('aria-pressed', 'true');
+    time.textContent = 'Surface';
+    $('#bearing small').textContent = 'Descending';
+    return;
+  }
   if (guided) {
     $('#bearing').title = 'Following ' + target.name + ' · Space to brake';
     $('#bearing').setAttribute('aria-label', 'Following ' + target.name);
@@ -234,6 +248,9 @@ let inspection,
   cruise = false,
   burn = false;
 function disengage() {
+  if (diving && course.lock === dest) course.lock = null;
+  diving = false;
+  throughAt = 0;
   cruise = burn = false;
   cabin?.reset();
 }
@@ -499,7 +516,7 @@ function timeName(v) {
   return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':');
 }
 function resetKeys() {
-  climbTime = 0;
+  climbTime = settleTime = 0;
   disengage();
   held.clear();
   stick.setScalar(0);
@@ -631,6 +648,40 @@ function home() {
   action(first ? 'front' : 'return');
   refresh();
 }
+// Selecting the visible disk flies the final leg under thrust. A manual
+// pass uses the same swept collision test, even at the fastest boost.
+function aimAtSurface(body, ray) {
+  if (!body.site || site || transition || guided || mod) return;
+  resetKeys();
+  brake();
+  course.lock = body;
+  heading(ray);
+  canAssist = false;
+  diving = cruise = true;
+  refresh();
+  notice('Approaching ' + body.name + ' · Space to brake');
+}
+function enterSurface(b, direction) {
+  const impact = contactFrame(b, pos, direction, throughView(cam), lightAt(b));
+  course.lock = null;
+  dest = b;
+  zoom = 1;
+  jump(b, 'entry');
+  const j = transition;
+  j.impact = impact;
+  j.duration = reduce ? 420 : 1280;
+  j.elapsed = 0;
+  j.tick = j.start;
+  const layer = $('#jump');
+  layer.classList.add('entry');
+  const sky = new T.Color(b.air === '#000000' ? 0x98948d : b.air)
+    .lerp(new T.Color(0xe2e3de), 0.55)
+    .multiplyScalar(0.05 + 0.92 * Math.max(0, impact.daylight));
+  layer.style.setProperty('--entry-light', '#' + sky.getHexString());
+  $('#notice').style.opacity = 0;
+  document.body.classList.add('entering');
+  refresh();
+}
 function jump(b, kind = 'warp') {
   if (transition) return;
   stopTransfer();
@@ -657,9 +708,16 @@ function jump(b, kind = 'warp') {
   $('#jump').style.opacity = 0;
 }
 function advance(now) {
-  const j = transition,
-    u = clamp((now - j.start) / j.duration, 0, 1);
-  $('#jump').style.opacity = Math.min(1, u * 3.6, (1 - u) * (j.kind === 'warp' ? 3.6 : 2.4));
+  const j = transition;
+  if (j.impact) {
+    // Do not lose the descent to a long frame while terrain shaders compile.
+    j.elapsed += clamp(now - j.tick, 0, 120);
+    j.tick = now;
+  }
+  const u = clamp((j.impact ? j.elapsed : now - j.start) / j.duration, 0, 1);
+  $('#jump').style.opacity = j.impact
+    ? clamp(Math.min((u - 0.14) / 0.3, (0.78 - u) / 0.3), 0, 1)
+    : Math.min(1, u * 3.6, (1 - u) * (j.kind === 'warp' ? 3.6 : 2.4));
   $('.track div').style.width = u * 100 + '%';
   if (!j.switched && u >= 0.46) {
     j.switched = true;
@@ -670,11 +728,21 @@ function advance(now) {
       site = null;
       scene.add(ship);
     }
-    renderer.shadowMap.enabled = j.kind === 'land';
-    if (j.kind === 'land') {
+    renderer.shadowMap.enabled = j.kind === 'land' || !!j.impact;
+    if (renderer.shadowMap.enabled) {
       dest = j.b;
       base = origin = surfaceFrame(dest, era.id);
-      site = siteScene(dest, ship, era.id);
+      let landing,
+        region = null;
+      if (j.impact) {
+        const { frame } = j.impact;
+        landing = relativeFrame(dest, base, frame);
+        if (dest.giant || Math.hypot(landing.x, landing.z) > 5000) {
+          region = origin = { lat: frame.lat, lon: frame.lon, heading: 0 };
+          landing = relativeFrame(dest, origin, frame);
+        }
+      }
+      site = siteScene(dest, ship, era.id, region);
       site.local = localPilot(site);
       choose(model);
       record(dest.id, 2);
@@ -684,6 +752,13 @@ function advance(now) {
       if (dest.i === 0 && era.id !== 'lake') {
         yaw = site.local.hdg = 0;
         pitch = 0.028;
+      }
+      if (j.impact) {
+        site.phase = j.impact.phase;
+        yaw = landing.yaw;
+        pitch = reduce ? -0.2 : -0.8;
+        j.arrival = beginDescent(site, landing.x, landing.z, yaw, reduce);
+        readAt = -1000;
       }
       vel.setScalar(0);
       site.env.environmentIntensity = 0.35;
@@ -702,6 +777,17 @@ function advance(now) {
   if (u >= 1) {
     transition = null;
     $('#jump').hidden = true;
+    if (j.impact) {
+      $('#jump').classList.remove('entry');
+      document.body.classList.remove('entering');
+      notice(
+        j.arrival.landing
+          ? 'Final descent · ' + (site.regionName || siteName(dest))
+          : j.arrival.water
+            ? 'Hovering over water · G to find land'
+            : 'Uneven terrain · Hovering',
+      );
+    }
     resetKeys();
   }
   return u;
@@ -1083,7 +1169,7 @@ function panel(a) {
       ]
         .map(([s, k]) => row(s, keys(k)))
         .join('') +
-      '<p>The corner compass names the nearest bearing or your first projected encounter. Its angle is measured from travel, or the nose while stationary. The arrow is relative to your view. Click the bearing to follow it to arrival. Scroll out or press Z to see planets, then select one to fly there. Drag the map to pan. Press G in space to plan a course. Press P or Fly to for an assisted trip, or hold W to follow a lock. When a nearby bearing is within 20° of your nose, holding W engages approach guidance. Steer to take over. Press Space to brake. During assisted flight, Shift shortens travel time. Press T on board for the belly searchlight or use Beam. Aim the ship’s beam with the circular pad or hold K and press an arrow key. K + 0 centres it. On foot T toggles your personal torch and F2 switches the ship’s beam. Passing fragments and research probes exaggerate nearby motion. The sky itself is distant.</p><p>At Earth, use Earth eras or U to land in a historical or prehistoric scene. B flies locally on any landing map. Steer, use Q and E for altitude and B for level ground. Press G or hold E through the top of local flight for a globe view, then select a point or steer with WASD. G again descends there. R returns to the original pad. C switches views in the air. L returns to orbit.</p><p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. During local flight it points back to your pad. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. The scanner shows relative bearings on a compressed distance scale. Markers start a flight. The atlas offers immediate jumps. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. Use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
+      '<p>The corner compass names the nearest bearing or your first projected encounter. Its angle is measured from travel, or the nose while stationary. The arrow is relative to your view. Click the bearing to follow it to arrival. Scroll out or press Z to see planets, then select one to fly there. Drag the map to pan. Press G in space to plan a course. Press P or Fly to for an assisted trip, or hold W to follow a lock. When a nearby bearing is within 20° of your nose, holding W engages approach guidance. Steer to take over. Press Space to brake. During assisted flight, Shift shortens travel time. Press T on board for the belly searchlight or use Beam. Aim the ship’s beam with the circular pad or hold K and press an arrow key. K + 0 centres it. On foot T toggles your personal torch and F2 switches the ship’s beam. Passing fragments and research probes exaggerate nearby motion. The sky itself is distant.</p><p>At Earth, use Earth eras or U to land in a historical or prehistoric scene. B flies locally on any landing map. Steer, use Q and E for altitude and B for level ground. Press G or hold E through the top of local flight for a globe view, then select a point or steer with WASD. G again descends there. R returns to the original pad. C switches views in the air. L returns to orbit.</p><p>Press C to take the pilot’s seat. Drag the windshield to steer. On a wide screen, drag the right stick to turn and the left throttle to move forward or reverse. Both spring back on release. Use Align to face your destination, Cruise to hold thrust and Brake or Space to stop. Boost multiplies thrust until you switch it off. The amber arrow points toward your target in the horizontal plane. During local flight it points back to your pad. View returns to the exterior. Press V for a clear view. After landing in the cockpit, Lift takes off and Exit steps outside. Board or C returns you to the seat. Use Left, Front or Right to look around. The surface dial tracks the Sun and your local time.</p><p>Drag the sky to steer. Scroll to change your field of view. Fly into any landable globe or click its visible surface to approach it. Clear land and giant-planet platforms allow automatic touchdown. Over water the ship hovers. Hold Q over level terrain to settle. The scanner shows relative bearings on a compressed distance scale. Markers start a flight. The atlas offers immediate jumps. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Cruise is three times faster out in space and slows near a planet for precision. Hold Shift to boost. Use the sky clock or Y to speed up or pause orbital motion independently of the ship. The system starts on 2 January 2027. Planet paths and the Moon use approximate orbits. Other moons use circular paths with illustrative phases. Satellite and station sizes are exaggerated for visibility. Surface clocks are independent. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
   }
   const pane = $('.panel');
   pane.innerHTML =
@@ -1146,6 +1232,10 @@ function panel(a) {
 }
 function action(a) {
   if (transition || boot) return;
+  if (diving && ['manual', 'steer', 'orbit', 'cruise', 'align', 'course'].includes(a)) {
+    brake();
+    if (a === 'cruise') return;
+  }
   if (a === 'globe' || (a === 'course' && site)) return togglePlanet();
   if (globe.active) {
     if (a === 'globe-home') return globe.home();
@@ -1184,7 +1274,7 @@ function action(a) {
       if (!guided && !site) return depart(bodies[$('#bearing').dataset.target]);
       return;
     case 'guide':
-      if (guided) {
+      if (guided || diving) {
         brake();
         return;
       }
@@ -1368,7 +1458,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Escape') {
-    if (!mod && guided) brake();
+    if (!mod && (guided || diving)) brake();
     if (hide) {
       hide = false;
       $('#hud').hidden = false;
@@ -1381,6 +1471,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.type === 'range' && e.code.startsWith('Arrow')) return;
   if (e.code === 'Space' || e.code === 'F2' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
+  if (diving && (/^Key[WASDQE]$/.test(e.code) || e.code.startsWith('Arrow'))) brake();
   if (globe.active && e.code === 'KeyQ') return togglePlanet();
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE'].includes(e.code)) cruise = false;
   held.add(e.code);
@@ -1453,7 +1544,10 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   held.delete(e.code);
-  if (e.code === 'KeyW' && guided?.mode === 'hold') stopTransfer();
+  if (e.code === 'KeyW') {
+    throughAt = 0;
+    if (guided?.mode === 'hold') stopTransfer();
+  }
 });
 window.addEventListener('blur', resetKeys);
 const canvas = renderer.domElement;
@@ -1472,6 +1566,7 @@ canvas.onpointerdown = (e) => {
     }
   }
   canvas.setPointerCapture(e.pointerId);
+  if (diving) brake();
   canAssist = false;
   stopTransfer();
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, length: 0 };
@@ -1519,6 +1614,7 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
       if (match) {
         const b = seen.find((b) => b.disk === match.object);
         if (b && b !== dest) depart(b);
+        else if (b?.site) aimAtSurface(b, ray.ray.direction);
       }
     }
   }
@@ -1545,6 +1641,7 @@ $('#stick').onpointerdown = (e) => {
 };
 function joystick(e) {
   const rect = $('#stick').getBoundingClientRect();
+  if (diving) brake();
   stick
     .set(e.clientX - rect.x - rect.width / 2, 0, e.clientY - rect.y - rect.height / 2)
     .divideScalar(35)
@@ -1567,6 +1664,10 @@ $$('[data-key]').forEach((el) => {
 });
 const axis = (p, n) => Number(held.has(p)) - Number(held.has(n));
 function flight(dt, u) {
+  if (throughAt && sim >= throughAt) {
+    throughAt = 0;
+    if (held.has('KeyW')) canAssist = false;
+  }
   if (!transition && dt > 0) animateSystem(dt * skyRates[rate][0], dest, pos);
   const moving = V(
       axis('KeyD', 'KeyA') + stick.x,
@@ -1574,7 +1675,7 @@ function flight(dt, u) {
       axis('KeyS', 'KeyW') + stick.z + controls.z - Number(cruise),
     ).clampLength(0, 1),
     fast = burn || held.has('ShiftLeft') || held.has('ShiftRight');
-  if (held.has('Space')) moving.setScalar(0);
+  if (held.has('Space') || throughAt) moving.setScalar(0);
   const turn = axis('ArrowLeft', 'ArrowRight') - controls.x,
     rise = axis('ArrowUp', 'ArrowDown') - controls.y;
   if (orbit && (moving.lengthSq() || turn || rise)) orbitToggle();
@@ -1593,12 +1694,15 @@ function flight(dt, u) {
   if (transition && !reduce) {
     if (transition.kind === 'warp') cam.fov += sin(pi * u) * 23;
     else {
-      const f = transition.kind === 'land' ? clamp(u * 2.2, 0, 1) : clamp((1 - u) * 1.9, 0, 1);
+      const f =
+        transition.kind === 'land' || transition.impact
+          ? clamp(u * 2.2, 0, 1)
+          : clamp((1 - u) * 1.9, 0, 1);
       const look = new T.Quaternion().setFromRotationMatrix(
         new T.Matrix4().lookAt(pos, dest.pos, V(0, 1, 0)),
       );
       cam.quaternion.slerp(look, f);
-      cam.fov *= 1 - f * 0.63;
+      cam.fov *= 1 - f * (transition.impact ? 0.14 : 0.63);
     }
   }
   cam.updateProjectionMatrix();
@@ -1608,7 +1712,7 @@ function flight(dt, u) {
     forwardTime += dt;
     const target =
       course.lock || (course.current !== dest ? course.current : nextStop(dest, bodies));
-    if (target && target !== dest) {
+    if (target && target !== dest && !intersectsWorld(dest, pos, cam.getWorldDirection(V()))) {
       const angle = cam.getWorldDirection(V()).angleTo(target.pos.clone().sub(pos));
       if ((course.lock && angle < 0.25) || (angle < 0.35 && forwardTime >= 0.82))
         depart(target, 'hold');
@@ -1625,6 +1729,7 @@ function flight(dt, u) {
       (guided.mode === 'hold' && !held.has('KeyW')))
   )
     stopTransfer();
+  let contact;
   if (guided) {
     const courseNow = guided;
     courseNow.advance(dt, pos, vel, lightAt(courseNow.to), fast);
@@ -1641,8 +1746,13 @@ function flight(dt, u) {
       dest = to;
       record(dest.id);
       course.lock = null;
+      const continued = courseNow.mode === 'hold' && held.has('KeyW') && dest.site;
       stopTransfer();
       resetKeys();
+      if (continued) {
+        held.add('KeyW');
+        throughAt = sim + 1.4;
+      }
       probeAt = -10;
       notice('Arrived · ' + dest.name + (dest.site ? ' · L to land' : ' · O to orbit'));
       moving.setScalar(0);
@@ -1656,8 +1766,11 @@ function flight(dt, u) {
       body: dest,
       bodies: catalog,
       multiplier: (fast ? 6 : 1) * ships[model][4] * boost,
+      onContact(b, dir) {
+        contact = { body: b, direction: dir };
+      },
     });
-    if (cruise && dt > 0 && vel.lengthSq() === 0) {
+    if (!contact && cruise && dt > 0 && vel.lengthSq() === 0) {
       brake();
       notice('Approach limit · Flight stopped');
     }
@@ -1668,6 +1781,12 @@ function flight(dt, u) {
     }
   }
   compose(scene, pos, dest);
+  // The simulation reaches radius exactly. Leave enough render depth for
+  // the chase camera to see the hull while the orbital mesh fades out.
+  if (dest.site && dest.group3 && pos.distanceTo(dest.pos) < dest.r * 1.004) {
+    dest.group3.scale.setScalar(dest.group3.position.length() / 1.004);
+  }
+  if (contact) enterSurface(contact.body, contact.direction);
   const lightBody = guided && guided.fraction > 0.5 ? guided.to : dest;
   const star =
     lightBody.i === 11 ? bodies.proxima : lightBody.i === 14 ? bodies.trappist : bodies.sun;
@@ -1825,6 +1944,19 @@ function walk(dt, u) {
     );
     if (held.has('Space') || transition) axes.setScalar(0);
     pilot.step(dt, yaw, axes, fast, ships[model][4]);
+    if (transition?.impact && !reduce)
+      pitch = T.MathUtils.lerp(-0.8, -0.2, T.MathUtils.smoothstep(u, 0.45, 1));
+    // Holding descent into the ground requests the same checked touchdown
+    // as B. Water, structures and steep slopes retain the hover floor.
+    if (!transition && !pilot.settling && pilot.active && axes.y < -0.6 && pilot.height < 1.95) {
+      const previous = settleTime;
+      settleTime += dt;
+      if (previous < 0.32 && settleTime >= 0.32) {
+        const issue = pilot.descend();
+        if (issue)
+          notice(site.isWater(pilot.anchor.x, pilot.anchor.z) ? 'Water below · Hovering' : issue);
+      }
+    } else settleTime = 0;
     // A sustained climb leaves the detailed local scene for spherical flight.
     // Tapping the ceiling to level off should keep the local camera.
     if (pilot.altitude >= 144.95 && axes.y > 0.6 && !transition && !mod) {
@@ -1866,7 +1998,7 @@ function walk(dt, u) {
     ship.position.copy(pilot.anchor);
     ship.rotation.set(0, pilot.hdg, 0, 'YXZ');
     deploy(1);
-    if (transition && !reduce) {
+    if (transition && !transition.impact && !reduce) {
       const s = transition.kind === 'land' ? clamp((1 - u) * 2, 0, 1) : clamp(u * 2, 0, 1);
       cam.position.y += s * s * 33;
       cam.rotation.x -= (first ? 0.42 : 0.95) * s;
