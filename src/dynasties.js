@@ -5,6 +5,7 @@ import * as T from 'three';
 import { demolition } from './collapse.js';
 import { Gust } from './response.js';
 import { pedestrians as makeCrowd } from './crowd.js';
+import { walkerRoot } from './explorers.js';
 import { finishes } from './city-materials.js';
 
 export const dynasties = [
@@ -1360,9 +1361,12 @@ export function china(env, H, rand, id) {
   }
   // Place moving parts in the same instance batches as static trim. Only
   // updated matrices are recomputed, including the feet and sleeves.
+  let walker = null;
   function moving(fn) {
     const node = new T.Object3D();
+    node.walker = walker;
     movers.push((t, dt, state) => {
+      if (node.walker && !node.walker.visible) return;
       fn(node, t, dt, state);
       node.updateMatrix();
     });
@@ -1370,10 +1374,14 @@ export function china(env, H, rand, id) {
     return node;
   }
   const crowd = makeCrowd(blocks, span, garden);
+  const residents = [];
   function traveller(i, count, onBridge) {
     const progress = (i + 0.12 + 0.74 * rand()) / count;
     const scale = 0.91 + 0.18 * rand();
     const actor = crowd.add(i, count, onBridge, progress, scale);
+    walker = walkerRoot(modern ? 'Visitor' : 'Resident', scale);
+    env.add(walker);
+    residents.push({ actor, root: walker });
     const fabric = pick(
       modern
         ? [0x8cabb8, 0x343d4c, 0xcbb6a5, 0x7d8f98]
@@ -1490,11 +1498,11 @@ export function china(env, H, rand, id) {
       cylinder(modern ? skin : fabric, 0, -0.13, 0, modern ? 0.1 : 0.145, 0.261, 'matte');
       ell(skin, 0, -0.29, 0, 0.111, 0.157, 0.119);
     }
-    carrier = null;
+    walker = carrier = null;
   }
-  const pedestrians = era === 0 ? 8 : era === 2 ? 21 : 13;
+  const pedestrians = [16, 24, 35, 26, 28, 34][era];
   for (let i = 0; i < pedestrians; i++) traveller(i, pedestrians, false);
-  if (span) for (let i = 0; i < 10; i++) traveller(i, 10, true);
+  if (span) for (let i = 0; i < 16; i++) traveller(i, 16, true);
   // Boats stay in the deep channel. Compact canopies pass below the bridges.
   const fleet = [];
   for (let j = 0; j < (era === 2 ? 8 : 5); j++) {
@@ -1554,6 +1562,7 @@ export function china(env, H, rand, id) {
       mesh.setMatrixAt(i, r.matrix);
       mesh.setColorAt(i, r.color);
       if (r.owner) buildings.bind(r.owner, mesh, i);
+      r.carrier?.walker?.bindPart(mesh, i);
       if (r.carrier) changing.push({ ...r, i });
     });
     if (changing.length) {
@@ -1566,7 +1575,16 @@ export function china(env, H, rand, id) {
   }
   const pose = new T.Matrix4();
   function update(dt, t, day, state) {
+    // Leave a gap in the walking lane when a resident is lifted. Reinsert
+    // the same actor at the same spot if the player interrupts transport.
+    crowd.people.length = 0;
+    for (const { actor, root } of residents) {
+      if (root.userData.capturing || root.userData.captured) root.visible = false;
+      if (root.visible) crowd.people.push(actor);
+    }
     crowd.update(dt, state);
+    for (const { actor, root } of residents)
+      if (root.visible) root.position.set(actor.x, actor.y, actor.z);
     flex(dt, t, state);
     for (const fn of movers) fn(t, dt, state);
     for (const { mesh, changing } of dynamic) {
@@ -1574,6 +1592,13 @@ export function china(env, H, rand, id) {
         last = -1;
       for (const { i, matrix, carrier, owner } of changing) {
         if (owner?.broken) continue;
+        if (carrier.walker && !carrier.walker.visible) {
+          // Its slots were parked when the beam took the pose. Keep them
+          // inside the upload range even at either end of a shared batch.
+          first = min(first, i);
+          last = i;
+          continue;
+        }
         if (carrier.gust && !carrier.dirty) continue;
         mesh.setMatrixAt(i, pose.multiplyMatrices(carrier.matrix, matrix));
         first = min(first, i);

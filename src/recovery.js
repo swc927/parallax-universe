@@ -1,5 +1,5 @@
 import { Vector3, MathUtils } from 'three';
-// The beam can track an eligible object. Only an explicit command starts a lift.
+// The central light can track one subject independently of the 60 m sweep.
 export function recovery(aim, notice, ledger, collected) {
   const panel = document.createElement('div');
   panel.id = 'recovery';
@@ -7,10 +7,13 @@ export function recovery(aim, notice, ledger, collected) {
   panel.innerHTML = `
     <div id="subject"><small>Tractor beam</small><b>Searching</b></div>
     <button id="next-subject" title="Track another object within 60 metres">Next</button>
-    <button id="absorb" title="Bring the focused object aboard (Shift + T)" aria-keyshortcuts="Shift+T" disabled>Absorb</button>`;
+    <button id="absorb-one" title="Bring only the focused subject aboard" disabled>One</button>
+    <button id="absorb" title="Collect everything in clear reach within 60 metres (Shift + T)" aria-keyshortcuts="Shift+T" disabled>Absorb all <span>0</span></button>`;
   document.querySelector('#weapons').prepend(panel);
   const next = panel.querySelector('#next-subject'),
-    button = panel.querySelector('#absorb');
+    one = panel.querySelector('#absorb-one'),
+    button = panel.querySelector('#absorb'),
+    counter = button.querySelector('span');
   const label = panel.querySelector('b'),
     status = panel.querySelector('small');
   let current = null,
@@ -40,22 +43,26 @@ export function recovery(aim, notice, ledger, collected) {
     revision = aim.revision;
     key = target.key;
     aim.pointAt(target.point.clone().sub(current.origin), heading);
-    button.disabled = field.focus?.key !== key;
+    one.disabled = field.focus?.key !== key;
     label.textContent = target.label;
   }
-  function absorb() {
+  function absorb(all = true) {
     if (!current || !field || field.busy) return;
-    if (button.disabled || !field.absorb()) return notice('Focus on a nearby object first');
-    button.disabled = next.disabled = true;
+    if (all) {
+      if (!field.absorbAll()) return notice('No clear targets within 60 m');
+    } else if (one.disabled || !field.absorb())
+      return notice('Choose Next to focus on one subject');
+    button.disabled = one.disabled = next.disabled = true;
   }
   next.onclick = () => {
     if (!current || field.busy) return;
     const list = field.targets();
-    if (!list.length) return notice('Climb above an animal or loose stone · Range 60 m');
+    if (!list.length) return notice('Climb to focus, or use Absorb all within 60 m');
     const i = list.findIndex((o) => o.key === key);
     track(list[(i + 1) % list.length], true);
   };
-  button.onclick = absorb;
+  button.onclick = () => absorb();
+  one.onclick = () => absorb(false);
   return {
     absorb,
     releaseView() {
@@ -104,18 +111,27 @@ export function recovery(aim, notice, ledger, collected) {
     log() {
       const inventory = new Map();
       for (const r of ledger.aboard) inventory.set(r.label, (inventory.get(r.label) || 0) + 1);
-      if (ledger.stones) inventory.set('Stone', ledger.stones);
+
       const box = document.createElement('div');
       box.id = 'cargo';
-      box.innerHTML = '<small>Cargo aboard</small>';
-      for (const [name, count] of inventory) {
-        const line = document.createElement('span');
-        line.textContent = name + ' × ' + count;
-        box.append(line);
+      function section(title, lines) {
+        if (!lines.length) return;
+        const heading = document.createElement('small');
+        heading.textContent = title;
+        box.append(heading);
+        for (const [name, count] of lines) {
+          const line = document.createElement('span');
+          line.textContent = name + ' × ' + count;
+          box.append(line);
+        }
       }
-      if (!inventory.size)
-        box.innerHTML =
-          '<small>Habitat empty</small><span>Fly above wildlife · T → Next → Absorb</span>';
+      section('Habitat', [...inventory]);
+      section('Passengers', ledger.crew);
+      const cargo = ledger.items;
+      if (ledger.stones) cargo.push(['Stone', ledger.stones]);
+      section('Cargo', cargo);
+      if (!box.childElementCount)
+        box.innerHTML = '<small>Hold empty</small><span>Fly low · T → Absorb all</span>';
       return box.outerHTML;
     },
     optics(dt) {
@@ -153,13 +169,20 @@ export function recovery(aim, notice, ledger, collected) {
       panel.hidden = !beam;
       field.update(dt, site, beam ? { ...beam, key } : null);
       if (!beam) return;
-      const aboard = field.takePassenger();
-      if (aboard) {
+      const aboard = field.takeGroup();
+      if (aboard.length) {
         key = null;
-        const record = ledger.collect(aboard.label, aboard.id);
-        if (record && aboard.id) site.field.recall(aboard.id);
-        if (record) collected(record.id);
-        notice(aboard.label + ' aboard · ' + (record ? 'Shift + H for habitat' : 'J for cargo'));
+        const { animals, total } = ledger.collectMany(aboard);
+        const recovered = new Set(aboard.map((r) => r.id).filter(Boolean));
+        for (const record of animals) if (recovered.has(record.id)) site.field.recall(record.id);
+        if (animals.length) collected(animals[0].id);
+        const result = total === 1 ? aboard[0].label : total + ' collected';
+        notice(
+          result +
+            (total === 1 ? ' aboard' : '') +
+            ' · J for log' +
+            (animals.length ? ' · Shift + H for habitat' : ''),
+        );
       }
       const list = field.targets();
       if (key && !field.busy) {
@@ -168,7 +191,10 @@ export function recovery(aim, notice, ledger, collected) {
         else key = null;
       }
       const focus = field.focus;
-      button.disabled = !focus || field.busy;
+      one.disabled = !focus || field.busy || !!(key && key !== focus.key);
+      button.disabled = !field.count || field.busy;
+      const count = String(field.count);
+      if (counter.textContent !== count) counter.textContent = count;
       next.disabled = field.busy;
       const line = field.busy
         ? 'Lifting ' + Math.round(100 * field.progress) + '%'
@@ -176,14 +202,13 @@ export function recovery(aim, notice, ledger, collected) {
           ? 'In focus · ' + Math.round(focus.distance) + ' m'
           : key
             ? 'Tracking'
-            : 'Tractor beam';
+            : 'Sweep · 60 m';
       const subject =
-        focus?.label ||
-        (key
-          ? list.find((o) => o.key === key)?.label
-          : list.length
-            ? 'Select target'
-            : 'Climb higher');
+        field.busy && field.count > 1
+          ? 'Area sweep'
+          : focus?.label ||
+            (key ? list.find((o) => o.key === key)?.label : null) ||
+            (field.count ? 'In reach' : 'No targets');
       if (status.textContent !== line) status.textContent = line;
       if (label.textContent !== subject) label.textContent = subject;
       panel.classList.toggle('lifting', field.busy);

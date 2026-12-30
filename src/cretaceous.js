@@ -568,6 +568,43 @@ function predator(env, H, rand, skin, plain, safe, gait) {
   };
 }
 
+// Stream only the outer families. The original animals keep their home sites.
+// A distant pool slot becomes a different animal once the pilot has left the
+// area. Reuse its meshes and subject registration, but start a new motion path.
+function onward(actor, observer, state, H, i, airborne) {
+  const p = actor.position;
+  if (!observer || actor.userData.capturing || hypot(observer.x - p.x, observer.z - p.z) < 112)
+    return null;
+  const bearing = (state.local?.hdg || 0) + [-0.8, -0.35, 0.14, 0.68][Math.floor(i / 3)];
+  const distance = 50 + (i % 3) * 4.5 + (i % 2) * 5;
+  for (let k = 0; k < 12; k++) {
+    const a = bearing + 0.088 * (i % 3) + 0.49 * k;
+    const x = observer.x - distance * sin(a),
+      z = observer.z - distance * cos(a),
+      y = H(x, z);
+    if (!airborne) {
+      if (y < -0.45 || state.clearance?.(x, z) > 0.18) continue;
+      // Leave room for a complete grazing circuit on dry, gentle ground.
+      if (
+        [H(x + 1.6, z), H(x - 1.6, z), H(x, z + 1.6), H(x, z - 1.6)].some(
+          (h) => h < -0.78 || abs(h - y) > 0.62,
+        )
+      )
+        continue;
+    }
+    delete actor.userData.captured;
+    actor.visible = true;
+    p.set(x, y, z);
+    actor.rotation.y = a;
+    return { x, z, y: max(-1.15, y), phase: 2.75 + i * 0.3 };
+  }
+  return null;
+}
+
+function travellingObserver(state) {
+  return state?.arrivalAnchor || (state?.local?.active ? state.craft?.position : state?.eye);
+}
+
 function grazers(env, H, skin, safe, gait) {
   const buff = C(0xd4af7c),
     sienna = C(0xa6552d),
@@ -705,6 +742,15 @@ function grazers(env, H, skin, safe, gait) {
     face = skull.mesh(tmp, skin),
     limb = leg.mesh(tmp, skin);
   const family = [];
+  const hides = [skin];
+  if (!gait) {
+    for (const tint of [0xffca95, 0xccdadc]) {
+      const coat = skin.clone();
+      coat.color.set(tint);
+      coat.onBeforeCompile = skin.onBeforeCompile;
+      hides.push(coat);
+    }
+  }
   for (const [x, z, s, yaw] of gait
     ? [[0, 0, 1, 0]]
     : [
@@ -716,6 +762,18 @@ function grazers(env, H, skin, safe, gait) {
         [-8, 8, 1.08, -1.5],
         [-8.9, 7, 0.83, -1.64],
         [4.3, 15.4, 0.91, -0.49],
+        [-8.9, -5.9, 1.06, 1.2],
+        [-11.4, -9.4, 0.68, 1.48],
+        [-13.7, -12.5, 0.79, 0.22],
+        [-14, -6.4, 1.12, 2.1],
+        [-11.2, -1.2, 0.82, -2.1],
+        [-15, -1, 0.94, -1.73],
+        [7.3, -3.8, 0.67, 3.27],
+        [10.9, -3.5, 1.13, 2.73],
+        [14.5, -1.8, 0.84, 2.7],
+        [9.4, 2.9, 0.92, 2],
+        [12.6, 5.7, 0.62, 0.17],
+        [14.5, 2.2, 1.05, 1.2],
       ]) {
     const g = group(env, x, H(x, z), z);
     g.scale.setScalar(s);
@@ -731,13 +789,36 @@ function grazers(env, H, skin, safe, gait) {
     });
     h.add(face.clone());
     g.add(torso.clone());
-    family.push({ h, g, limbs, s, drive: gait || runner(g, H, safe, false, family.length) });
+    if (family.length >= 8)
+      g.traverse((o) => {
+        if (o.isMesh) o.material = hides[family.length % 3];
+      });
+    family.push({
+      h,
+      g,
+      limbs,
+      s,
+      drive: gait || runner(g, H, safe, false, family.length),
+      retry: 0,
+    });
   }
   return (t, dt, state, light) => {
-    family.forEach(({ h, g, limbs, s, drive }, i) => {
+    const observer = travellingObserver(state);
+    family.forEach((member, i) => {
+      const { h, g, limbs, s } = member;
+      if (i >= 8 && observer && t >= member.retry) {
+        // Over deep water, keep the runners on the last viable shore and
+        // sample again at walking intervals instead of every render.
+        member.retry = t + 0.41 + 0.04 * (i % 4);
+        if (onward(g, observer, state, H, i - 8, false)) {
+          safe.splice(safe.indexOf(member.drive.area), 1);
+          member.drive = runner(g, H, safe, false, i);
+        }
+      }
+      const drive = member.drive;
       if (!drive.step(dt, t, state, light)) return;
       const { effort, alert, area, turn, stagger } = drive;
-      const u = t * (0.72 + i * 0.046) + i * 3.44;
+      const u = t * (0.72 + (i % 8) * 0.046) + i * 3.44;
       const browse = -0.33 + 0.46 * cos(u * 1.4) - 0.27 * cos(u * 2.7);
       h.rotation.z = browse * (1 - alert) + 0.23 * alert - 0.24 * stagger;
       h.rotation.y = 0.34 * cos(1.3 * u) * (1 - alert) + turn * 0.31;
@@ -855,7 +936,7 @@ function birds(env, H, plain, flap) {
     tail = plume.mesh(tmp, plain),
     fan = wing.mesh(tmp, plain),
     flock = [];
-  for (let i = 0; i < (flap ? 1 : 9); i++) {
+  for (let i = 0; i < (flap ? 1 : 18); i++) {
     const o = group(env);
     o.name = 'Confuciusornis';
     o.add(bird.clone());
@@ -866,11 +947,27 @@ function birds(env, H, plain, flap) {
       o.add(w);
       return w;
     });
-    flock.push({ wings, flight: flap || flyer(o, i, H) });
+    const patch =
+      i < 9
+        ? undefined
+        : {
+            x: [-15, 15, -2][i % 3],
+            z: [-6, -2, 17][i % 3],
+            y: 0,
+            phase: 3.2 + i * 0.72,
+          };
+    if (patch) o.scale.setScalar(0.81 + 0.072 * (i % 5));
+    flock.push({ o, wings, flight: flap || flyer(o, i % 9, H, patch) });
   }
   return (t, dt, state, light) => {
-    flock.forEach(({ wings, flight }) => {
-      const flap = flight(dt, t, state, light);
+    const observer = travellingObserver(state);
+    flock.forEach((member, i) => {
+      const { o, wings } = member;
+      if (i >= 9) {
+        const centre = onward(o, observer, state, H, i - 9, true);
+        if (centre) member.flight = flyer(o, i % 9, H, centre);
+      }
+      const flap = member.flight(dt, t, state, light);
       if (flap === undefined) return;
       wings[0].rotation.x = 0.092 + flap;
       wings[1].rotation.x = -0.092 - flap;

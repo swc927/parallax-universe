@@ -1,18 +1,29 @@
 // The same animal record is either aboard or at one surface location.
-// Rocks remain a simple cargo count. Leave the legacy save intact on disk.
+// People and objects are logged as counts. Leave the legacy save intact on disk.
 import { nativeWorld } from './passenger.js';
 import { catalog } from './catalog.js';
+import { itemLabels } from './scattered.js';
+const people = ['Explorer', 'Visitor', 'Resident'];
 const current = 'parallax-life-v2';
 const validWorld = new Set(catalog.filter((b) => b.site).map((b) => b.id));
 export function lifeLedger(storage) {
   const entries = new Map();
+  const counts = new Map();
   let last = 0,
     stones = 0,
     saved = true;
   function save() {
     try {
       if (!storage) throw Error();
-      storage.setItem(current, JSON.stringify({ last, stones, entries: [...entries.values()] }));
+      storage.setItem(
+        current,
+        JSON.stringify({
+          last,
+          stones,
+          counts: Object.fromEntries(counts),
+          entries: [...entries.values()],
+        }),
+      );
       saved = true;
     } catch {
       saved = false;
@@ -38,6 +49,10 @@ export function lifeLedger(storage) {
     if (raw) {
       const data = JSON.parse(raw);
       stones = positive(data.stones) ? data.stones : 0;
+      for (const label of [...people, ...itemLabels]) {
+        const count = data.counts?.[label];
+        if (positive(count)) counts.set(label, count);
+      }
       for (const item of data.entries) {
         if (!item || !/^\d{3,12}$/.test(item.id) || !positive(+item.id) || !nativeWorld(item.label))
           continue;
@@ -72,6 +87,30 @@ export function lifeLedger(storage) {
   } catch {
     saved = false;
   }
+  // Write once per arrival. An old field ID cannot be credited again or
+  // silently turned into a new animal when another lift already recovered it.
+  function collectMany(batch) {
+    const animals = [];
+    let total = 0;
+    for (const { label, id } of batch) {
+      if (id) {
+        const record = entries.get(id);
+        if (!record?.place || record.label !== label) continue;
+        record.place = null;
+        animals.push(record);
+      } else if (label === 'Stone') stones++;
+      else if (itemLabels.includes(label) || people.includes(label))
+        counts.set(label, (counts.get(label) || 0) + 1);
+      else {
+        const record = add(label);
+        if (!record) continue;
+        animals.push(record);
+      }
+      total++;
+    }
+    if (total) save();
+    return { animals, total };
+  }
   return {
     get saved() {
       return saved && !!storage;
@@ -85,23 +124,16 @@ export function lifeLedger(storage) {
     get field() {
       return [...entries.values()].filter((r) => r.place);
     },
-    collect(label, id) {
-      if (id) {
-        const record = entries.get(id);
-        if (!record?.place || record.label !== label) return null;
-        record.place = null;
-        save();
-        return record;
-      }
-      if (label === 'Stone') {
-        stones++;
-        save();
-        return null;
-      }
-      const r = add(label);
-      if (r) save();
-      return r;
+    get crew() {
+      return people.flatMap((label) => (counts.has(label) ? [[label, counts.get(label)]] : []));
     },
+    get items() {
+      return itemLabels.flatMap((label) => (counts.has(label) ? [[label, counts.get(label)]] : []));
+    },
+    collect(label, id) {
+      return collectMany([{ label, id }]).animals[0] ?? null;
+    },
+    collectMany,
     move(id, place) {
       const record = entries.get(id);
       if (

@@ -6,9 +6,18 @@
 
 [Download Parallax.html](https://github.com/swc927/parallax-universe/raw/refs/heads/main/Parallax.html) and open it in Chrome. If you see source text, use Save Link As on the download link. This portable file is also included in the repository ZIP.
 
-## Living habitat · 1.12.0
+## Absorb all · 1.13.0
 
-1. **Bring an animal aboard.** On Mars, press **L** to land and **B** to fly. Turn on **T**, choose a Dune strider with **Next**, then **Absorb**. At Earth, **U → Early Cretaceous** has dinosaurs and prehistoric birds. Gain height with **E** if the animal has moved out of the light cone.
+1. **Try Mars.** Open the atlas with **M**, choose Mars, land with **L** and lift off with **B**. Press **T**. The number beside **Absorb all** counts people, animals, small stones and loose objects in clear reach within 60 m of the ship's lens in any direction. Hills and buildings can block a pickup. Climb with **E** to see over cover.
+2. **Collect everything in reach.** Press **Absorb all** or **Shift + T** once. Each subject rises toward the moving craft. The group is fixed at the moment you press the button. Switch off the beam with **T** before arrival to put the whole group back.
+3. **Select just one.** Click a subject below the ship or choose **Next**. Wait for **In focus** and press **One**. You can still use **Absorb all** while tracking.
+4. **Check the result.** Press **J**. The log separates animals in the habitat, people travelling as passengers and cargo such as survey probes, crystal clusters, jars or floating buoys. Passengers and objects are stored as counts. Animals retain their own IDs and can be visited and released.
+
+Each of the ten non-Earth landings has 18 fictional animals of its local species and a team of 12 explorers. **Imagined life** hides or shows both. Earth has hikers at the lake, larger crowds across six China scenes and 21 dinosaurs with 18 prehistoric birds in the Early Cretaceous. The prehistoric scene has no human visitors. Look for more groups and equipment as you travel. Open water has floating objects. The 14 types of new loose objects vary by terrain and era.
+
+## Living habitat
+
+1. **Bring an animal aboard.** On Mars, press **L** to land and **B** to fly. Turn on **T**, choose a Dune strider with **Next**, then **One**. At Earth, **U → Early Cretaceous** has dinosaurs and prehistoric birds. Gain height with **E** if the animal has moved out of the light cone.
 2. **Walk inside.** Select **Habitat** on the surface, **J → Visit habitat** in any flight view, or **Shift + H**. Fly with any of the six ships. Your flight pauses while you visit the observation deck. Use **W A S D** or the touch stick to move, drag to look and hold **Shift** to run. A and D take you around the viewing ring. **F** follows the selected animal up close. The windows show a simulated orbit.
 3. **Choose an individual.** Use the arrows or **[ ]** to switch. The name, home world and number identify the animal. Small occupants can share the central chamber. Larger animals need more room. **Esc** or **Return** takes you back to your earlier view.
 4. **Visit another world.** Return to flight, select a destination with **M** and land with **L**. Park or hover below 35 m facing a clear area. Open **Habitat** and choose **Release** for the selected animal. A blocked site leaves the animal on board.
@@ -21,10 +30,10 @@ Keep the same browser profile and file location to retain local saves. Earlier c
 
 1. **Descend from orbit.** Press **L** at any of the 11 landable worlds or fly into its visible disk. Watch the ground approach, the ship slow down and the landing gear extend. The readout shows metres above the landing point and vertical speed. **C** before entry gives a cockpit approach. **Skip** or **Space** completes the descent. A free approach over water or blocked terrain ends in a hover.
 2. **Visit the dinosaurs.** At Earth press **U → Early Cretaceous**. Use **B** to lift off. Approach the shore slowly to see Yutyrannus look up, turn and run. The grazers scatter and the early birds climb away. Give them space and they return.
-3. **Find other life.** Try **M → Mars → L** for Dune striders or **Jupiter** for Tempest rays. Each non-Earth landing has its own fictional species. Toggle **Imagined life** to hide or show them.
+3. **Find other life.** Try **M → Mars → L** for Dune striders or **Jupiter** for Tempest rays. Each non-Earth landing has its own fictional species. Toggle **Imagined life** to hide or show them and the expedition crews.
 4. **Click to attack.** In local flight with the beam off, click or tap the target. A drag steers the view. Right-click fires at the pointer even while the beam is on. Creatures are startled by impacts. Orbital planet clicks still navigate.
-5. **Bring something aboard.** Fly with **B**, climb with **E** and press **T**. Click a creature or loose stone below you or choose **Next**. The beam reaches 60 m and swivels up to 76° from straight down. Keep a clear line of sight. Wait for **In focus**, then choose **Absorb** or **Shift + T**. The target rises into the craft. Press **T** during the lift to cancel. Drag to leave the tracking camera.
-6. **Check the hold.** Press **J** for the cargo log. The log is saved locally where supported. Leaving a scene regenerates its native wildlife. Released individuals have separate saved records. Large scenery, people and structures stay in the world.
+5. **Bring something aboard.** Fly with **B**, climb with **E** and press **T**. Click a creature or loose stone below you or choose **Next**. The beam reaches 60 m and swivels up to 76° from straight down. Keep a clear line of sight. Wait for **In focus**, then choose **One**. Use **Absorb all** or **Shift + T** for the whole area. Press **T** during the lift to cancel. Drag to leave the tracking camera.
+6. **Check the hold.** Press **J** for the cargo log. The log is saved locally where supported. Leaving a scene regenerates its native wildlife. Released individuals have separate saved records. Trees, buildings, fixed scenery and large boulders stay in the world.
 
 ## Pulse impacts
 

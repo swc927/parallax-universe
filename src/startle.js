@@ -59,7 +59,8 @@ export function runner(root, H, obstacles, large, index) {
   const homeX = p.x,
     homeZ = p.z,
     yaw = root.rotation.y;
-  const circle = !large && index >= 4 ? (index === 4 ? 1.3 : 1.9) : 0;
+  const circle =
+    !large && index >= 4 ? (index >= 8 ? 0.84 + (index % 4) * 0.13 : index === 4 ? 1.3 : 1.9) : 0;
   const offset = large ? 1.95 : 0.54 * scale;
   root.userData.collectible = {
     label: large ? 'Yutyrannus' : 'Psittacosaurus',
@@ -157,7 +158,7 @@ export function runner(root, H, obstacles, large, index) {
     const ground = H(p.x, p.z);
     let speed = 0;
     if (!returning) {
-      if (circle) {
+      if (circle && H(hx, hz) > -0.96 && abs(H(hx, hz) - ground) < 0.18 + dt) {
         p.x = hx;
         p.z = hz;
         root.rotation.y = a;
@@ -215,7 +216,7 @@ export function runner(root, H, obstacles, large, index) {
 
 // Cruise on the flock's circuit until disturbed, then steer outward and
 // climb. A damped, speed-limited pursuit gradually rejoins the moving flock.
-export function flyer(root, index, H) {
+export function flyer(root, index, H, centre = { x: 0, y: 0, z: -9, phase: 0 }) {
   root.userData.collectible = { label: 'Confuciusornis', radius: 0.44, offset: 0 };
   const p = root.position;
   const r = 8 + index * 1.19,
@@ -231,10 +232,10 @@ export function flyer(root, index, H) {
     initial = true;
   return (dt, t, state, light) => {
     if (captured(root)) return;
-    const a = t * rate + index * 2.405;
-    const x = r * sin(a),
-      z = -9 + b * cos(a),
-      y = 4.85 + index * 0.64 + 0.76 * sin(a * 2 + 0.8);
+    const a = t * rate + index * 2.405 + centre.phase;
+    const x = centre.x + r * sin(a),
+      z = centre.z + b * cos(a),
+      y = centre.y + 4.85 + index * 0.64 + 0.76 * sin(a * 2 + 0.8);
     if (initial) {
       p.set(x, y, z);
       initial = false;
@@ -252,7 +253,7 @@ export function flyer(root, index, H) {
     const dir = atan2(p.z - tz, p.x - tx) + 0.31 * sin(index * 2);
     const dx = r * cos(a) * rate + clamp(x - p.x, 6),
       dz = -b * sin(a) * rate + clamp(z - p.z, 6);
-    const climb = clamp(18 + 0.58 * index - p.y, 5.4);
+    const climb = clamp(max(centre.y, H(p.x, p.z)) + 18 + 0.58 * index - p.y, 5.4);
     vx = approach(vx, dx * (1 - panic) + 8.4 * cos(dir) * panic, 4, dt);
     vz = approach(vz, dz * (1 - panic) + 8.4 * sin(dir) * panic, 4, dt);
     vy = approach(vy, clamp(y - p.y, 3.4) * (1 - panic) + panic * climb, 4, dt);

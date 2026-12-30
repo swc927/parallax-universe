@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { sweepLight } from './sweep.js';
 
 const { min, max, abs, sin, sqrt, PI } = Math;
 const { clamp, smoothstep } = T.MathUtils;
@@ -13,8 +14,7 @@ function looseStones(mesh) {
   const original = mesh.geometry,
     surface = mesh.material,
     depth = mesh.customDepthMaterial;
-  const hidden = new Map(),
-    records = [];
+  const hidden = new Map();
   let mask;
   function masked(m) {
     const compile = m.onBeforeCompile,
@@ -73,44 +73,71 @@ function looseStones(mesh) {
   function mark(q, on) {
     if (on) {
       if (!mask) install();
-      if (records.length === 192) mark(records[0], false);
-      records.push(q);
       if (!hidden.has(q.signature)) hidden.set(q.signature, []);
       hidden.get(q.signature).push(q);
     } else {
       const list = hidden.get(q.signature);
       list.splice(list.indexOf(q), 1);
-      records.splice(records.indexOf(q), 1);
       if (!list.length) hidden.delete(q.signature);
     }
-    sync();
   }
-  function sample(index, candidates) {
+  function sample(index, selected) {
     const a = mesh.instanceMatrix.array,
       k = index * 16;
     // Keep the tracking id when the regional instance buffer is compacted,
     // even when two stones have identical rotation and scale.
-    const prior = candidates.find((q) => q.batch?.mesh === mesh && same(q.address, a, k));
+    const prior = matches(selected, index) ? selected : null;
     const key =
       prior?.key ??
       [mesh.uuid, a[k], a[k + 8], Math.round(a[k + 12] * 4), Math.round(a[k + 14] * 4)].join(':');
     return { index, signature: a[k], second: a[k + 8], x: a[k + 12], z: a[k + 14], key };
   }
-  function copy(q) {
-    if (q.index >= mesh.count || !same(q, mesh.instanceMatrix.array, q.index * 16)) return;
-    const m = surface.clone();
-    if (mesh.instanceColor && m.color) {
-      const color = new T.Color();
-      mesh.getColorAt(q.index, color);
-      m.color.multiply(color);
+  // Keep the moving stones instanced too. Snapshot their colour and pose
+  // before any district can reuse the slots, and update the mask once.
+  function liftRows(rows, env) {
+    const lifted = new T.InstancedMesh(original, surface, rows.length);
+    lifted.name = 'Airborne stones';
+    lifted.castShadow = lifted.receiveShadow = true;
+    lifted.frustumCulled = false;
+    lifted.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    const color = new T.Color(),
+      matrix = new T.Matrix4();
+    rows.forEach(({ q, group }, i) => {
+      if (mesh.instanceColor) {
+        mesh.getColorAt(q.index, color);
+        lifted.setColorAt(i, color);
+      }
+      mesh.getMatrixAt(q.index, matrix);
+      matrix.premultiply(mesh.matrixWorld);
+      matrix.elements[12] -= q.point.x;
+      matrix.elements[13] -= q.point.y;
+      matrix.elements[14] -= q.point.z;
+      rows[i].base = matrix.clone();
+      group.position.copy(q.point);
+      mark(q.address, true);
+    });
+    sync();
+    function update() {
+      for (let i = 0; i < rows.length; i++) {
+        const { group, base } = rows[i];
+        group.updateMatrix();
+        lifted.setMatrixAt(i, matrix.multiplyMatrices(group.matrix, base));
+      }
+      lifted.instanceMatrix.needsUpdate = true;
     }
-    const proxy = new T.Mesh(original, m);
-    mesh.getMatrixAt(q.index, proxy.matrix);
-    proxy.matrix.premultiply(mesh.matrixWorld);
-    proxy.matrix.decompose(proxy.position, proxy.quaternion, proxy.scale);
-    proxy.castShadow = proxy.receiveShadow = true;
-    mark(q, true);
-    return proxy;
+    update();
+    env.add(lifted);
+    return {
+      update,
+      finish(success) {
+        if (!success) {
+          for (const row of rows) mark(row.q.address, false);
+          sync();
+        }
+        lifted.removeFromParent();
+        lifted.dispose();
+      },
+    };
   }
   function dispose() {
     if (!mask) return;
@@ -120,12 +147,11 @@ function looseStones(mesh) {
     mesh.geometry = original;
     mesh.material = surface;
     mesh.customDepthMaterial = depth;
-    records.length = 0;
     hidden.clear();
   }
   const matches = (q, index) =>
     q?.batch?.mesh === mesh && same(q.address, mesh.instanceMatrix.array, index * 16);
-  return { mesh, sync, sample, matches, copy, mark, dispose, hidden: (i) => !!mask?.array[i] };
+  return { mesh, sync, sample, matches, liftRows, dispose, hidden: (i) => !!mask?.array[i] };
 }
 
 function reticle() {
@@ -238,7 +264,8 @@ function reticle() {
 export function tractorField(env) {
   const subjects = [],
     stones = [],
-    candidates = [];
+    candidates = [],
+    nearby = [];
   env.traverse((o) => {
     const rock = o.isMesh && o.userData.response === 'rock';
     if (o.isInstancedMesh) {
@@ -280,20 +307,22 @@ export function tractorField(env) {
   function scan(state, beam) {
     const { origin, direction, range = reach } = beam;
     const tangent = Math.tan(beam.angle);
-    const previous = candidates.splice(0);
-    const selected = beam.key && previous.find((q) => q.key === beam.key);
+    const selected = beam.key && candidates.find((q) => q.key === beam.key);
+    candidates.length = nearby.length = 0;
     const list = [];
     function consider(root, batch, index, p, radius, stone = !!batch) {
       v.subVectors(p, origin);
       const d2 = v.lengthSq();
       if (d2 > reach * reach || d2 < 0.01) return;
       const distance = sqrt(d2);
-      if (-v.y < lowestSlope * distance - 0.015) return;
+      // The focused light swivels through 76 degrees. The sweep projects
+      // additional strands in every direction, each with its own sight line.
+      const aimable = -v.y >= lowestSlope * distance - 0.015;
       const depth = direction.dot(v);
       const miss = sqrt(max(0, d2 - depth * depth));
       const area = tangent * max(depth, 0) + radius * 0.84;
       const ratio = miss / max(0.01, area);
-      const illuminated = depth > 0 && ratio <= 1 && distance <= range + radius;
+      const illuminated = aimable && depth > 0 && ratio <= 1 && distance <= range + radius;
       if (stone && state.b?.i === 0 && p.y < -1.15) return;
       const preferred = batch ? batch.matches(selected, index) : beam.key === root.uuid;
       const locked = batch ? batch.matches(focus, index) : focus?.root === root;
@@ -306,6 +335,14 @@ export function tractorField(env) {
         stone,
         score,
         illuminated,
+        aimable,
+        rank: stone
+          ? 3
+          : root.userData.collectible.item
+            ? 2
+            : root.userData.collectible.person
+              ? 1
+              : 0,
         root,
         batch,
         index,
@@ -313,7 +350,8 @@ export function tractorField(env) {
       });
     }
     for (const o of subjects) {
-      if (o.userData.captured || o.userData.inTransit || !visibleInScene(o)) continue;
+      if (o.userData.captured || o.userData.capturing || o.userData.inTransit || !visibleInScene(o))
+        continue;
       if (!o.userData.collectible) {
         o.updateWorldMatrix(true, false);
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
@@ -352,63 +390,87 @@ export function tractorField(env) {
         Number(b.illuminated) - Number(a.illuminated) ||
         a.score - b.score,
     );
-    let checks = 0,
-      rocks = 0;
     for (const q of list) {
-      if (q.stone && (rocks >= 12 || checks++ >= 22)) continue;
       if (!clearPath(state, origin, q)) continue;
-      if (q.stone) rocks++;
       if (q.batch) {
-        q.address = q.batch.sample(q.index, previous);
+        q.address = q.batch.sample(q.index, selected);
         q.key = q.address.key;
       } else q.key = q.root.uuid;
-      candidates.push(q);
+      nearby.push(q);
+      if (q.aimable) candidates.push(q);
     }
     focus = candidates.find((q) => q.illuminated && (!beam.key || q.key === beam.key)) || null;
-    candidates.sort((a, b) => Number(a.stone) - Number(b.stone) || a.distance - b.distance);
+    candidates.sort((a, b) => a.rank - b.rank || a.distance - b.distance);
   }
-  function absorb() {
-    if (lift || !focus) return false;
-    const q = focus,
-      root = q.root;
-    let proxy;
-    if (q.batch) {
-      proxy = q.batch.copy(q.address);
-      if (!proxy) return false;
-    } else {
-      if (!root.visible || root.userData.captured) return false;
-      root.updateWorldMatrix(true, false);
-      proxy = root.clone(true);
-      root.matrixWorld.decompose(proxy.position, proxy.quaternion, proxy.scale);
-      root.userData.capturing = true;
-      root.visible = false;
+  function start(all) {
+    if (lift || !(all ? nearby.length : focus)) return false;
+    const chosen = all ? nearby : [focus];
+    const rows = [],
+      byBatch = new Map();
+    for (const q of chosen) {
+      if (
+        q.batch
+          ? q.index >= q.batch.mesh.count || !q.batch.matches(q, q.index) || q.batch.hidden(q.index)
+          : !visibleInScene(q.root) ||
+            q.root.userData.captured ||
+            q.root.userData.capturing ||
+            q.root.userData.inTransit
+      )
+        continue;
+      const group = new T.Group();
+      group.name = 'Tractor lift';
+      group.position.copy(q.point);
+      const row = { q, group };
+      if (q.batch) {
+        if (!byBatch.has(q.batch)) byBatch.set(q.batch, []);
+        byBatch.get(q.batch).push(row);
+      } else {
+        const root = q.root;
+        root.updateWorldMatrix(true, false);
+        const proxy = root.clone(true);
+        root.matrixWorld.decompose(proxy.position, proxy.quaternion, proxy.scale);
+        proxy.position.sub(q.point);
+        group.add(proxy);
+        env.add(group);
+        root.userData.capturing = true;
+        root.visible = false;
+      }
+      rows.push(row);
     }
-    proxy.position.sub(q.point);
-    const group = new T.Group();
-    group.name = 'Tractor lift';
-    group.position.copy(q.point);
-    group.add(proxy);
-    env.add(group);
+    if (!rows.length) return false;
+    const batches = [];
+    for (const [batch, items] of byBatch) batches.push(batch.liftRows(items, env));
+    const multi = all && rows.length > 1;
+    if (!focus || !rows.some((row) => row.q === focus)) focus = rows[0].q;
     elapsed = 0;
-    lift = { q, proxy, group, duration: 1.72 + 0.011 * q.distance };
-    candidates.length = 0;
+    lift = {
+      rows,
+      batches,
+      effect: multi ? sweepLight(env, rows, reduced) : null,
+      duration: multi ? 2.68 : 1.72 + 0.011 * focus.distance,
+    };
+    candidates.length = nearby.length = 0;
+    fx.root.visible = false;
     return true;
   }
+  // Commit the entire group only at the end. Cancelling at any point before
+  // arrival restores all originals, even those at the front of the wave.
   function finish(success) {
-    const { q, group, proxy } = lift;
-    group.removeFromParent();
-    if (q.batch) {
-      if (!success) q.batch.mark(q.address, false);
-      proxy.material.dispose();
-    } else {
-      delete q.root.userData.capturing;
-      if (success) q.root.userData.captured = true;
-      q.root.visible = !success;
-      proxy.traverse((o) => {
-        if (o.isInstancedMesh) o.dispose();
-      });
+    const { rows, batches, effect } = lift;
+    effect?.dispose();
+    for (const batch of batches) batch.finish(success);
+    for (const { q, group } of rows) {
+      if (!q.batch) {
+        group.removeFromParent();
+        delete q.root.userData.capturing;
+        if (success) q.root.userData.captured = true;
+        q.root.visible = !success;
+        group.traverse((o) => {
+          if (o.isInstancedMesh) o.dispose();
+        });
+      }
+      if (success) pending.push({ label: q.label, id: q.root?.userData.travellerId });
     }
-    if (success) pending.push({ label: q.label, id: q.root?.userData.travellerId });
     lift = focus = null;
     elapsed = 0;
     fx.root.visible = false;
@@ -419,7 +481,7 @@ export function tractorField(env) {
     clock += dt;
     if (!beam || !state.local?.active) {
       if (lift) finish(false);
-      candidates.length = 0;
+      candidates.length = nearby.length = 0;
       focus = null;
       fx.root.visible = false;
       return;
@@ -433,32 +495,46 @@ export function tractorField(env) {
       fx.show(clock, focus.point, max(0.41, focus.radius), beam.origin, 0);
       return;
     }
-    const { group, q, duration } = lift;
-    if (q.root) q.root.visible = false;
+    const { rows, batches, duration, effect } = lift;
     elapsed += dt;
     const f = min(1, elapsed / duration);
     if (f >= 1) {
       finish(true);
       return;
     }
-    const travel = f * f * (2 - f);
-    const size = 1 - 0.94 * smoothstep(f, 0.31, 1);
-    group.position.lerpVectors(q.point, beam.origin, travel);
-    group.position.y += min(1.7, q.distance * 0.16) * sin(PI * f);
-    group.rotation.y = (reduced ? 0.64 : 4.2) * f * f;
-    group.rotation.z = 0.105 * sin(PI * f);
-    group.scale.setScalar(size);
-    fx.show(
-      clock,
-      group.position,
-      max(0.21, max(0.41, q.radius) * size),
-      beam.origin,
-      smoothstep(f, 0, 0.08) * (1 - smoothstep(f, 0.87, 1)),
-    );
+    for (let i = 0; i < rows.length; i++) {
+      const { group, q } = rows[i];
+      if (q.root) q.root.visible = false;
+      // A short outward wave lifts the far edge last. Beams continue to
+      // converge on the physical pickup lens as the pilot moves.
+      const lag = effect ? (0.16 * q.distance) / reach + 0.065 * ((i * 0.618) % 1) : 0;
+      const k = max(0, (f - lag) / (1 - lag));
+      const travel = k * k * (2 - k);
+      const size = 1 - 0.94 * smoothstep(k, 0.31, 1);
+      group.position.lerpVectors(q.point, beam.origin, travel);
+      group.position.y += min(1.7, q.distance * 0.16) * sin(PI * k);
+      group.rotation.y = (reduced ? 0.64 : 4.2) * k * k;
+      group.rotation.z = 0.105 * sin(PI * k);
+      group.scale.setScalar(size);
+      if (!effect)
+        fx.show(
+          clock,
+          group.position,
+          max(0.21, max(0.41, q.radius) * size),
+          beam.origin,
+          smoothstep(f, 0, 0.08) * (1 - smoothstep(f, 0.87, 1)),
+        );
+    }
+    for (const batch of batches) batch.update();
+    effect?.update(beam.origin, clock, f);
   }
   return {
     update,
-    absorb,
+    absorb: () => start(false),
+    absorbAll: () => start(true),
+    get count() {
+      return lift?.rows.length ?? nearby.length;
+    },
     targets: () => candidates,
     register(root) {
       if (!subjects.includes(root)) subjects.push(root);
@@ -468,6 +544,7 @@ export function tractorField(env) {
       if (i >= 0) subjects.splice(i, 1);
       if (focus?.root === root) focus = null;
     },
+    takeGroup: () => pending.splice(0),
     takePassenger: () => pending.shift() ?? null,
     takeCargo: () => pending.shift()?.label ?? null,
     get focus() {
@@ -484,7 +561,7 @@ export function tractorField(env) {
       fx.dispose();
       for (const batch of stones) batch.dispose();
       focus = null;
-      pending.length = candidates.length = 0;
+      pending.length = candidates.length = nearby.length = 0;
     },
   };
 }

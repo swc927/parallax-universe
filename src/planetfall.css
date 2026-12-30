@@ -147,3 +147,68 @@ body.entering :is(#hud, #notice) {
     display: none;
   }
 }
+
+#recovery #absorb {
+  gap: 7px;
+  padding-inline: 13px 7px;
+}
+#absorb span {
+  display: inline-grid;
+  place-items: center;
+  font:
+    600 11px Plex,
+    monospace;
+  background: #05373821;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 20px;
+  padding: 0 6px;
+}
+#absorb-one:disabled,
+#next-subject:disabled {
+  cursor: default;
+  opacity: 0.46;
+}
+#recovery #absorb-one {
+  margin-right: 3px;
+}
+#recovery #subject {
+  min-width: 98px;
+}
+#subject b {
+  max-width: 128px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@media (max-width: 620px), (max-height: 520px) {
+  #recovery #subject {
+    min-width: 87px;
+    margin: 0 2px 0 7px;
+    max-width: 26vw;
+  }
+  #recovery #subject small {
+    letter-spacing: 0.03em;
+    font-size: 8px;
+  }
+  #recovery #subject b {
+    font-size: 11px;
+  }
+  #recovery #absorb {
+    padding-inline: 10px 6px;
+    gap: 4px;
+  }
+  #recovery #absorb-one,
+  #recovery #next-subject {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 345px) {
+  #recovery #subject {
+    min-width: 0;
+    max-width: 24vw;
+  }
+  #recovery #absorb-one,
+  #recovery #next-subject {
+    padding: 0 6px;
+  }
+}

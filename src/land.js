@@ -1,3 +1,5 @@
+import { expeditionCrew } from './explorers.js';
+import { scatterObjects } from './scattered.js';
 import { alienLife } from './aliens.js';
 import { tractorField } from './tractor.js';
 import { craterField } from './craters.js';
@@ -774,9 +776,6 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   let previous = -1,
     weatherAt = null;
   const subjects = [];
-  env.traverse((o) => {
-    if (o.userData.collectible) subjects.push(o);
-  });
   const state = {
     species,
     registerSubject(root) {
@@ -1037,6 +1036,8 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
     air(dt, state, cam, day);
     bank?.update(t, day, stormy, pulse, cam);
     fly(t, dt, day, state);
+    updateObjects(dt, t, state);
+    updatePeople(dt, t, state);
     state.field?.step(dt, t, day);
     if (state.scare && (state.scare.age += dt) > 4) state.scare = null;
     response.update(dt, state);
@@ -1075,6 +1076,16 @@ export function siteScene(b, ship, era = 'lake', frame = null) {
   craters?.installScene(env);
   keepSurfaceDetail(env);
   const response = proximityResponse(env);
+  // Populate once before registration so steering, aiming and the sweep see
+  // the same actors. Loose props do not intercept shots intended for terrain.
+  const context = { era, region, city, early, openWater, wildlife };
+  const updateObjects = scatterObjects(env, b, H, context);
+  updateObjects(0, 0, state);
+  const updatePeople = expeditionCrew(env, b, H, context);
+  updatePeople(0, 0, state);
+  env.traverse((o) => {
+    if (o.userData.collectible && !o.userData.collectible.item) subjects.push(o);
+  });
   state.tractor = tractorField(env);
   env.add(ship);
   return state;

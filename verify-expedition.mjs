@@ -143,12 +143,17 @@ try {
   assert.equal(await read('#subject b'), 'Dune strider');
   assert.match(await read('#subject small'), /in focus/i);
   assert.equal(await impact(), null);
+  // The group shortcut includes targets outside the spotlight. Cancelling
+  // must leave every actor available for the subsequent precision pickup.
+  const count = Number(await read('#absorb span'));
+  assert(count > 12);
   await press('Shift+t');
   await frames(5, 80);
   assert.match(await read('#subject small'), /lifting/i);
   await press('t');
   await frames(2, 80);
   assert(await page.locator('#recovery').isHidden());
+  assert.equal(await page.evaluate(() => localStorage.getItem('parallax-life-v2')), null);
   await press('t');
   await frames(2, 80);
   await click('#next-subject');
@@ -157,8 +162,8 @@ try {
   const name = await read('#subject b');
   console.log('Focus', name, await read('#subject small'));
   assert.equal(name, 'Dune strider');
-  assert(await page.locator('#absorb').isEnabled());
-  await click('#absorb');
+  assert(await page.locator('#absorb-one').isEnabled());
+  await click('#absorb-one');
   await frames(10, 80);
   await shot('lift');
   assert.match(await read('#subject small'), /lifting/i);
@@ -202,9 +207,34 @@ try {
   await press('j');
   assert.match(await read('#field-log'), /Dune strider/);
   assert.doesNotMatch(await read('#cargo'), /Dune strider/);
+  await press('Escape');
+  await press('b');
+  await frames(9, 80);
+  await press('t');
+  await frames(2, 80);
+  const all = Number(await read('#absorb span'));
+  assert(all > 12);
+  await shot('sweep');
+  await click('#absorb');
+  await frames(16, 80);
+  assert.equal(await read('#subject b'), 'Area sweep');
+  await shot('group');
+  await frames(20, 80);
+  await press('j');
+  const manifest = await read('#cargo');
+  console.log('Group size', all, manifest);
+  assert.match(manifest, /Pearlback mite/);
+  assert.match(manifest, /Dune strider/);
+  assert.match(manifest, /Explorer/);
+  assert.match(manifest, /Stone/);
+  assert.match(manifest, /Survey probe|Supply case|Sample flask|Solar sensor|Crystal cluster/);
+  const totals = [...manifest.matchAll(/× (\d+)/g)].reduce((n, m) => n + Number(m[1]), 0);
+  assert.equal(totals, all);
+  assert.equal(await page.locator('#field-log').count(), 0);
+  await shot('manifest');
   assert.deepEqual(errors, []);
   console.log(
-    'PASS continuous landing, click shots, skip, target, lift, habitat, lunar release and manifest',
+    'PASS continuous landing, click shots, skip, target, lift, habitat, lunar release, group recapture and manifest',
   );
 } finally {
   await browser.close();

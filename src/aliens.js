@@ -734,8 +734,14 @@ export function alienLife(env, b, H, rand) {
   const wildlife = new T.Group();
   wildlife.name = 'Imagined life · ' + name;
   env.add(wildlife);
-  const { coat, breath } = skin(kind, glow);
-  const hatch = anatomy(info, coat);
+  // Keep one set of joint meshes per species. The three skin variants share
+  // that geometry but pulse out of phase, like independent shoals at night.
+  const coats = [0xffffff, 0xffdfbc, 0xb2e8ff].map((tint, i) => {
+    const m = skin(kind, new T.Color(glow).offsetHSL(i === 1 ? -0.055 : i ? 0.07 : 0, 0, 0));
+    m.coat.color.set(tint);
+    return m;
+  });
+  const hatch = anatomy(info, coats[0].coat);
   const creatures = [
     [-4.53, -4.65],
     [3.65, -7.4],
@@ -743,51 +749,101 @@ export function alienLife(env, b, H, rand) {
     [12, -16],
     [-17, -19],
     [-11, 8],
+    // The small alternating sizes flank an adult on each route.
+    [-6.4, -15.2],
+    [-2.9, -12.7],
+    [-9.7, -18.4],
+    [7.3, -22],
+    [3.8, -20.2],
+    [10.7, -24.8],
+    [16.2, 1.1],
+    [20.5, 3.4],
+    [13.6, 4.6],
+    [-21.5, 15.4],
+    [-16.8, 16.5],
+    [-25.1, 12.4],
   ].map(([x, z], i) => {
     const { animal, animate } = hatch(),
-      size = i ? 0.68 + rand() * 0.4 : 1;
+      size = i < 6 ? (i ? 0.68 + rand() * 0.4 : 1) : [1.07, 0.56, 0.79][i % 3] + rand() * 0.11;
     wildlife.add(animal);
     animal.name = name;
     animal.scale.setScalar(size);
     animal.userData.collectible = { label: name, radius: radius * size, offset: height * size };
     animal.position.set(x, (b.giant ? 0 : H(x, z)) + air, z);
     animal.rotation.y = atan2(-x, -z) + 0.18;
+    if (i >= 6) {
+      const material = coats[1 + (i % 2)].coat;
+      animal.traverse((o) => {
+        if (o.isMesh) o.material = material;
+      });
+    }
     return {
       animal,
       animate,
       i,
       x,
       z,
-      seed: rand() * 6.28,
-      pace: rand() * 6.28,
+      seed: rand() * TAU,
+      pace: rand() * TAU,
       speed: 0,
       alarm: 0,
     };
   });
+  // Each group of three streams ahead on its own bearing when the visitor
+  // leaves the area. Only the travelling groups are recycled after collection.
+  // Keep the original six local specimens absent when the pilot comes back.
+  function resettle(c, focus, state) {
+    const i = c.i,
+      bearing = (state.local?.hdg || 0) + [0.08, -0.44, 0.55, -0.81, 1, -0.16][Math.floor(i / 3)];
+    const distance = 43 + (i % 3) * 4.4 + 5 * Math.floor(i / 3);
+    for (let k = 0; k < 7; k++) {
+      const a = bearing + [0, 0.083, -0.068][i % 3] + k * 0.24;
+      const x = focus.x - distance * sin(a),
+        z = focus.z - distance * cos(a);
+      if (!air && state.clearance?.(x, z) > 0.2) continue;
+      if (
+        creatures.some(
+          ({ animal }) =>
+            animal !== c.animal &&
+            animal.visible &&
+            hypot(animal.position.x - x, animal.position.z - z) < 3.3,
+        )
+      )
+        continue;
+      c.x = x;
+      c.z = z;
+      c.speed = c.alarm = 0;
+      c.animal.position.set(x, H(x, z) + air, z);
+      c.animal.rotation.y = a;
+      delete c.animal.userData.captured;
+      c.animal.visible = true;
+      return;
+    }
+  }
   function fly(t, dt = 0, day = 1, state = {}) {
     if (!wildlife.visible) return;
-    breath.value = (0.83 + 0.15 * sin(2.25 * t)) * (1.19 - 0.39 * day);
+    coats.forEach(({ breath }, i) => {
+      breath.value = (0.83 + 0.15 * sin(2.25 * t + i * 2.1)) * (1.19 - 0.39 * day);
+    });
     const ship = state.craft?.position;
     const live = state.local?.active;
     // Keep the habitat at the selected landing site during the long glide.
     const focus = state.arrivalAnchor || (live ? ship : state.eye || ship);
     for (const c of creatures) {
       const { animal, seed, i } = c;
+      if (animal.userData.capturing) continue;
+      const p = animal.position;
+      if (
+        focus &&
+        (i >= 6 || !animal.userData.captured) &&
+        hypot(p.x - focus.x, p.z - focus.z) > 108
+      )
+        resettle(c, focus, state);
       if (animal.userData.captured) {
         animal.visible = false;
         continue;
       }
-      if (animal.userData.capturing) continue;
-      const p = animal.position;
-      let x = p.x,
-        z = p.z;
-      if (focus && hypot(x - focus.x, z - focus.z) > 108) {
-        const angle = (state.local?.hdg || 0) + (0.5 - rand()) * 2.1;
-        const distance = 28 + i * 4;
-        x = c.x = focus.x - distance * sin(angle);
-        z = c.z = focus.z - distance * cos(angle);
-        c.alarm = 0;
-      }
+      const { x, z } = p;
       const threat = state.scare?.age < 1.8 ? state.scare.point : null;
       const danger =
         threat && threat.distanceTo(p) < 23
@@ -801,9 +857,30 @@ export function alienLife(env, b, H, rand) {
       } else c.alarm = max(0, c.alarm - dt);
       const effort = min(1, c.alarm * 2);
       const clock = t + seed;
-      const vx = c.x + cos(clock * 0.36) * (air ? 3.2 : 1.66) - x,
+      // Shared drift keeps family members close while the lighter juveniles
+      // dart ahead and pause. Short-range separation leaves room to turn.
+      const family = Math.floor(i / 3);
+      const drift = 0.28 * t + family * 1.59;
+      let vx = c.x + cos(clock * 0.36) * (air ? 3.2 : 1.66) - x,
         vz = c.z + sin(clock * 0.42) * (air ? 2.7 : 1.72) - z;
-      const roaming = air || hypot(vx, vz) > 2.04;
+      if (i >= 6) {
+        vx += 2.9 * sin(drift);
+        vz += 2.1 * cos(drift);
+        for (const other of creatures) {
+          if (other === c || !other.animal.visible) continue;
+          const delta = other.animal.position;
+          const dx = x - delta.x,
+            dz = z - delta.z;
+          if (abs(dx) > 3.7 || abs(dz) > 3.7) continue;
+          const d = max(0.01, hypot(dx, dz));
+          const space = (animal.scale.x + other.animal.scale.x) * radius * 0.8;
+          if (d < space) {
+            vx += (3.3 * (space - d) * dx) / d;
+            vz += (3.3 * (space - d) * dz) / d;
+          }
+        }
+      }
+      const roaming = air || hypot(vx, vz) > (i >= 6 ? 1.26 : 2.04);
       const yaw = c.alarm
         ? c.flee
         : roaming
@@ -812,14 +889,16 @@ export function alienLife(env, b, H, rand) {
       let turn = yaw - animal.rotation.y;
       turn = atan2(sin(turn), cos(turn));
       animal.rotation.y += turn * (1 - Math.exp(-dt * (c.alarm ? 5.5 : 2.2)));
-      const target =
-        (effort * (air ? 6.8 : 4.31) + (roaming ? (air ? 0.96 : 0.65) : 0)) * max(0, cos(turn));
+      const cruise = (air ? 0.96 : 0.65) * (i < 6 ? 1 : 1.3 + 0.36 * sin(clock * 1.5));
+      const target = (effort * (air ? 6.8 : 4.31) + (roaming ? cruise : 0)) * max(0, cos(turn));
       c.speed += (target - c.speed) * (1 - Math.exp(-dt * 6));
-      c.pace += c.speed * dt * 5.95;
+      c.pace += (c.speed * dt * 5.95) / animal.scale.x;
       p.x = x + dt * sin(animal.rotation.y) * c.speed;
       p.z = z + dt * cos(animal.rotation.y) * c.speed;
       p.y =
-        (b.giant ? 0 : H(p.x, p.z)) + air + (air ? 0.38 * sin(clock * 1.35) + 0.96 * effort : 0);
+        (b.giant ? 0 : H(p.x, p.z)) +
+        air +
+        (air ? 0.38 * sin(clock * 1.35) + 0.96 * effort + (i < 6 ? 0 : 1.36 * (i % 3)) : 0);
       c.animate({ actor: animal, H, clock, effort, pace: c.pace, stride: min(1, c.speed * 1.4) });
     }
   }
