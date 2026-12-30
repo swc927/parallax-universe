@@ -1,0 +1,22 @@
+# Field notes and attribution
+
+## Distributed assets
+
+* [Solar System Scope](https://www.solarsystemscope.com/textures/) by INOVE, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Global equirectangular maps of Mercury, Venus atmosphere, Earth day/night/clouds, Moon, Mars, Jupiter, Saturn and ring opacity, Uranus, Neptune, Sun and stars with Milky Way. The maps use imagery, elevation data and filled gaps. Derived WebP files are resized, compressed and relit in shaders. Recolouring for distant stars and exoplanets is illustrative.
+* [Rock Ground](https://polyhaven.com/a/rock_ground) and [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) from Poly Haven, CC0. Diffuse and tangent normals converted to WebP. These are Earth analogues for local detail.
+* Manrope and IBM Plex Mono, Latin subsets via Fontsource, SIL Open Font License. Three.js, MIT. See licenses/.
+* Solar positions generated with [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross. Mean radii from [NASA/JPL planetary data](https://ssd.jpl.nasa.gov/planets/phys_par.html). See [NASA Solar System](https://science.nasa.gov/solar-system/), [Proxima Centauri b](https://science.nasa.gov/exoplanet-catalog/proxima-centauri-b/), [TRAPPIST-1 e](https://science.nasa.gov/exoplanet-catalog/trappist-1-e/), [M31](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/), [M42](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-42/), [Sagittarius A*](https://science.nasa.gov/image-article/apod-2013-september-6-the-quiet-sagittarius-a/). Rounded distances, apparent directions and illustrative extents for deep sky objects. No claim of agency sponsorship.
+
+## YouTube study before implementation
+
+Selected frames reviewed on 30 December 2026. Links for comparison only. No film, audio or video frames are distributed.
+
+| Reference | Sample | Design observation |
+| --- | --- | --- |
+| [NASA Johnson · Earth](https://www.youtube.com/watch?v=oFDeNcu3mnc) | 0:39, 1:08 of 1:37 | Bright cloud sheets over much darker water, narrow blue limb, nearly black night. |
+| [JPL · The Great Crossing](https://www.youtube.com/watch?v=ZaTAYOpUP6o) | 0:03, 0:20, 0:27 of 0:49 | Cassini sequence. The band narrows to a line then opens with different brightness. |
+| [JPL · Juno flyby](https://www.youtube.com/watch?v=CC7OJ7gFLvE) | 1:59–2:23 of 3:59 | JunoCam reconstruction. Soft terminator and persistent eddies during close approach. |
+| [japp3 playzz · navigation tutorial](https://www.youtube.com/watch?v=93iy4h2whtc) | 7:55 of 27:24 and chapter list | Descent viewpoint, speed, search and visited locations. Interaction reference only. |
+| [JPL · Jezero](https://www.youtube.com/watch?v=HceiCCUJTe0) | 0:03 and 0:32 of 0:45 | Rover panorama, dark broken foreground and increasingly pale ridges. |
+| [NASA · Shallow Lightning](https://www.youtube.com/watch?v=tq_6DClZ0Ns) | 0:02 and 0:26–0:30 of 0:52 | Simulated journey from cream swirls into dark blue storm towers. |
+| [Apollo 11 EVA restoration](https://www.youtube.com/watch?v=S9HdPi9Ikhk) | 1:31:17 of 3:02:30 | Low-resolution monochrome reference for deep shadows and a black sky. |
