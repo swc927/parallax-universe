@@ -1,6 +1,19 @@
 {
-  "name":"parallax-universe","version":"1.0.0","private":true,"type":"module",
-  "scripts":{"build":"node build.mjs","check":"node check.mjs"},
-  "dependencies":{"three":"0.181.2"},
-  "devDependencies":{"esbuild":"0.28.2","astronomy-engine":"2.1.19"}
+  "name": "parallax-universe",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs",
+    "test": "npm run check && npm run build && node verify.mjs"
+  },
+  "dependencies": {
+    "three": "0.181.2"
+  },
+  "devDependencies": {
+    "astronomy-engine": "2.1.19",
+    "esbuild": "0.28.2",
+    "playwright": "^1.66.1"
+  }
 }

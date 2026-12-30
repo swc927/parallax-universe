@@ -1,0 +1,1009 @@
+import * as T from 'three';
+import { catalog, LY } from './catalog.js';
+import {
+  transitField,
+  spaceScene,
+  compose,
+  V,
+  bodies,
+  lightAt,
+  clamp,
+  distLabel,
+  pi,
+  tex,
+} from './space.js';
+import { makeCraft, ships } from './craft.js';
+import { icon, badge } from './icons.js';
+import { siteScene } from './land.js';
+
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => Array.from(document.querySelectorAll(s));
+const button = (a, s, i = '', css = 'glass') =>
+  '<button class="pill ' + css + '" data-a="' + a + '">' + (i ? icon(i) : '') + s + '</button>';
+const row = (s, v) => '<div class="detail"><div>' + s + '</div><span>' + v + '</span></div>';
+const keys = (s) =>
+  s
+    .split(' ')
+    .map((s) => '<kbd>' + s + '</kbd>')
+    .join('');
+const hints = (s) =>
+  s.map(([k, d]) => '<span>' + (k === 'Mouse' ? icon('mouse') : keys(k)) + d + '</span>').join('');
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let renderer;
+try {
+  renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  $('#loading small').textContent = 'WebGL 2 is unavailable. Enable hardware acceleration and reopen.';
+  throw e;
+}
+renderer.domElement.id = 'viewport';
+document.body.prepend(renderer.domElement);
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(1.55, devicePixelRatio));
+const cam = new T.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 300000);
+cam.rotation.order = 'YXZ';
+$('#loading small').textContent = 'Building the star field';
+const scene = spaceScene(),
+  fleet = [],
+  key = new T.DirectionalLight(0xfff2d9, 3.2),
+  fill = new T.DirectionalLight(0xe4f5ff, 1.24);
+fill.position.set(2, 1, 2);
+scene.add(key, fill, new T.HemisphereLight(0xaed3ff, 0x445776, 0.84));
+const streaks = transitField();
+scene.add(streaks);
+const envMap = new T.WebGLCubeRenderTarget(128, { type: T.HalfFloatType });
+const probe = new T.CubeCamera(0.1, 300000, envMap);
+const pos = V(),
+  vel = V(),
+  held = new Set(),
+  stick = V();
+let dest = bodies.earth,
+  site,
+  model = 0,
+  ship,
+  mod = '',
+  transition = null,
+  orbit = false,
+  first = false,
+  hide = false,
+  yaw = 0,
+  pitch = 0,
+  drag = null,
+  boost = 1,
+  zoom = 1,
+  sim = 0,
+  travelTime = 0,
+  probeAt = -10,
+  timer,
+  ctx,
+  hum,
+  amp,
+  sound = false;
+const journal = (() => {
+  try {
+    return JSON.parse(localStorage.getItem('parallax-1')) || {};
+  } catch {
+    return {};
+  }
+})();
+function record(id, status = 1) {
+  journal[id] = Math.max(journal[id] || 0, status);
+  try {
+    localStorage.setItem('parallax-1', JSON.stringify(journal));
+  } catch {}
+}
+function notice(s) {
+  clearTimeout(timer);
+  $('#notice').textContent = s;
+  $('#notice').style.opacity = 1;
+  timer = setTimeout(() => ($('#notice').style.opacity = 0), 2300);
+}
+function choose(i) {
+  if (ship) ship.removeFromParent();
+  model = i;
+  ship = fleet[i] ??= makeCraft(i);
+  (site?.env || scene).add(ship);
+  $('#badge').innerHTML = badge(i);
+  $('#craft strong').textContent = ships[i][0];
+  if (site) {
+    ship.scale.setScalar(1);
+    site.env.userData.light.color.set(ships[i][2]);
+    ship.position.set(0, 0.61, 0);
+    ship.rotation.set(0, 0.15, 0);
+    ship.visible = true;
+  }
+}
+function resize() {
+  cam.aspect = innerWidth / innerHeight;
+  cam.fov = cam.aspect < 0.95 ? 70 : 54;
+  cam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+resize();
+window.addEventListener('resize', resize);
+function heading(v) {
+  v.normalize();
+  yaw = Math.atan2(-v.x, -v.z);
+  pitch = Math.asin(clamp(v.y, -1, 1));
+  cam.rotation.set(pitch, yaw, 0, 'YXZ');
+}
+function spawn(b) {
+  dest = b;
+  orbit = first = false;
+  boost = zoom = 1;
+  vel.set(0, 0, 0);
+  probeAt = -20;
+  record(b.id);
+  let delta = V(cam.aspect < 0.85 ? -0.28 : -0.45, cam.aspect < 0.85 ? 0.01 : 0.071, 1).normalize();
+  if (b.i > 0 && b.i < 9) {
+    // Preserve the direction of sunlight and choose a half-lit approach.
+    const l = lightAt(b),
+      up = V(0, 1, 0);
+    delta.crossVectors(l, up).normalize().addScaledVector(l, 0.35).normalize();
+    delta.y += 0.16;
+    delta.normalize();
+  }
+  const range =
+    b.r *
+    (b.i === 6
+      ? 5
+      : b.id === 'sgr'
+        ? 7.6
+        : b.deep
+          ? 3.4
+          : b.star
+            ? 3.15
+            : cam.aspect < 0.85
+              ? 2.76
+              : 2.55);
+  pos.copy(b.pos).addScaledVector(delta, range);
+  heading(delta.clone().negate());
+  if (b.i === 0) {
+    yaw = pitch = 0;
+  } else {
+    yaw += cam.aspect < 0.85 ? 0.19 : 0.32;
+    pitch += 0.035;
+  }
+  cam.rotation.set(pitch, yaw, 0, 'YXZ');
+  cam.position.set(0, 0, 0);
+  refresh();
+}
+function orbitToggle() {
+  orbit = !orbit;
+  vel.set(0, 0, 0);
+  if (orbit) heading(dest.pos.clone().sub(pos));
+  refresh();
+}
+function refresh() {
+  let b = dest;
+  $('#credit').textContent =
+    b.id === 'orion'
+      ? 'Orion · NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team'
+      : b.id === 'andromeda'
+        ? 'GALEX · NASA/JPL/California Institute of Technology'
+        : '';
+  document.body.classList.toggle('landed', !!site);
+  $('[data-a=camera]').title = site ? 'Reset landing view (C)' : 'Switch camera (C)';
+  $('#world').textContent = b.name;
+  $('#world').classList.toggle('long', b.name.length > 7);
+  $('#sector').textContent = site ? (b.giant ? 'Cloud station' : 'On foot') : b.group;
+  $('#class').textContent = site ? b.site + ' · Simulation' : b.type;
+  $('#unit').textContent = b.deep ? 'Range' : 'Altitude';
+  $('#actions').innerHTML = site
+    ? button('lift', 'Take off', 'lift', 'primary') + button('return', 'To ship', 'ufo')
+    : (b.site
+        ? button('land', 'Land', 'land', 'primary')
+        : button('info', 'Discover', 'info', 'primary')) +
+      button('orbit', orbit ? 'Stop orbit' : 'Orbit', 'orbit', orbit ? 'active glass' : 'glass');
+  $('#hints').innerHTML = hints(
+    site
+      ? [
+          ['W A S D', 'Walk'],
+          ['Mouse', 'Look'],
+          ['Shift', 'Run'],
+          ['T', 'Torch'],
+          ['L', 'Take off'],
+        ]
+      : [
+          ['W A S D', 'Fly'],
+          ['Mouse', 'Look'],
+          ['Shift', 'Boost'],
+          ['Q E', 'Down / up'],
+          ['C', 'Camera'],
+        ],
+  );
+  $('#aim').style.display = site || first ? 'block' : 'none';
+  $('#tag').hidden = !!site;
+  if (site) {
+    $('#site').innerHTML =
+      '<small id="clock"></small><input id="phase" aria-label="Local time" type="range" min="0" max="999" value="' +
+      site.phase * 1000 +
+      '"><button data-a="cycle">' +
+      (site.auto ? 'Pause cycle' : 'Run cycle') +
+      '</button>' +
+      (b.weather === 'Vacuum'
+        ? '<small>Airless · No wind</small>'
+        : '<button class="' +
+          (site.weather ? 'active' : '') +
+          '" data-a="weather">' +
+          icon('storm') +
+          b.weather +
+          '</button>') +
+      button('torch', site.torch ? 'Light on' : 'Torch', 'sun', site.torch ? 'active' : '') +
+      (b.i === 0
+        ? ''
+        : '<button class="' +
+          (site.wildlife.visible ? 'active' : '') +
+          '" data-a="life">Imagined life ' +
+          (site.wildlife.visible ? 'on' : 'off') +
+          '</button>');
+    $('#phase').oninput = (e) => {
+      site.phase = Number(e.target.value) / 1000;
+      site.auto = false;
+      $('[data-a=cycle]').textContent = 'Run cycle';
+    };
+  }
+}
+function timeName(v) {
+  const m = Math.floor(v * 1440);
+  return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':');
+}
+function resetKeys() {
+  held.clear();
+  stick.setScalar(0);
+  drag = null;
+  $('#stick b').style.transform = 'none';
+}
+function closePanel() {
+  mod = '';
+  $('#modal').hidden = true;
+  resetKeys();
+  $$('nav button').forEach((b) => b.classList.toggle('active', b.dataset.a === 'fly'));
+}
+function jump(b, kind = 'warp') {
+  if (transition) return;
+  closePanel();
+  resetKeys();
+  orbit = false;
+  const title =
+    kind === 'land' ? 'Descending to ' + b.site : kind === 'lift' ? 'Returning to orbit' : 'In transit';
+  transition = {
+    b,
+    kind,
+    start: performance.now(),
+    switched: false,
+    duration: reduce ? 380 : kind === 'warp' ? 1770 : 2000,
+  };
+  $('#jump').classList.toggle('transit', kind === 'warp');
+  $('#jump').hidden = false;
+  $('#jump h2').textContent = b.name;
+  $('#travel').textContent = title;
+  $('#jump').style.opacity = 0;
+}
+function advance(now) {
+  const j = transition,
+    u = clamp((now - j.start) / j.duration, 0, 1);
+  $('#jump').style.opacity = Math.min(1, u * 3.6, (1 - u) * (j.kind === 'warp' ? 3.6 : 2.4));
+  $('.track div').style.width = u * 100 + '%';
+  if (!j.switched && u >= 0.46) {
+    j.switched = true;
+    if (site) {
+      site.dispose();
+      site = null;
+      scene.add(ship);
+    }
+    renderer.shadowMap.enabled = j.kind === 'land';
+    if (j.kind === 'land') {
+      dest = j.b;
+      site = siteScene(dest, ship);
+      choose(model);
+      record(dest.id, 2);
+      yaw = 0;
+      pitch = -0.12;
+      vel.setScalar(0);
+      site.env.environment = envMap.texture;
+      site.env.environmentIntensity = 0.25;
+      cam.far = 3600;
+      cam.near = 0.045;
+      cam.fov = 67;
+      cam.updateProjectionMatrix();
+      refresh();
+    } else {
+      cam.far = 300000;
+      cam.near = 0.1;
+      resize();
+      spawn(j.b);
+    }
+  }
+  if (u >= 1) {
+    transition = null;
+    $('#jump').hidden = true;
+    resetKeys();
+  }
+  return u;
+}
+function sonar() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    amp = ctx.createGain();
+    amp.gain.value = 0;
+    amp.connect(ctx.destination);
+    hum = ctx.createOscillator();
+    hum.frequency.value = 55;
+    hum.connect(amp);
+    hum.start();
+    const aux = ctx.createOscillator();
+    aux.frequency.value = 56.2;
+    aux.connect(amp);
+    aux.start();
+  }
+  ctx.resume();
+  sound = !sound;
+  audioIcon();
+}
+function audioIcon() {
+  const el = $('[data-a=audio]');
+  el.innerHTML = icon(sound ? 'sound' : 'silent');
+  el.title = sound ? 'Mute cabin sound' : 'Enable cabin sound';
+  el.classList.toggle('active', sound);
+}
+function label(s) {
+  return s.replace(/ (km|AU|ly)(\/s)?$/, ' <em>$1$2</em>');
+}
+function radar() {
+  const c = $('#radar').getContext('2d');
+  c.clearRect(0, 0, 300, 300);
+  c.save();
+  c.translate(150, 150);
+  c.fillStyle = 'rgba(5,17,32,.58)';
+  c.strokeStyle = '#bbf5ff66';
+  c.lineWidth = 1.7;
+  function circle(r) {
+    c.beginPath();
+    c.arc(0, 0, r, 0, 2 * pi);
+    c.stroke();
+  }
+  circle(141);
+  c.fill();
+  c.strokeStyle = '#b3d9ff3d';
+  circle(124);
+  circle(83);
+  circle(42);
+  for (let i = 0; i < 72; i++) {
+    c.rotate(pi / 36);
+    c.strokeStyle = i % 9 ? '#b3d9ff66' : '#e4ffff';
+    c.beginPath();
+    c.moveTo(0, 134);
+    c.lineTo(0, i % 9 ? 130 : 122);
+    c.stroke();
+  }
+  c.setLineDash([4, 7]);
+  c.beginPath();
+  c.moveTo(0, -120);
+  c.lineTo(0, 120);
+  c.moveTo(-120, 0);
+  c.lineTo(120, 0);
+  c.strokeStyle = '#b2f4ff55';
+  c.stroke();
+  c.setLineDash([]);
+  let g = c.createRadialGradient(0, 0, 0, 0, 0, 125);
+  g.addColorStop(0, '#75f2df45');
+  g.addColorStop(1, '#75f2df05');
+  c.fillStyle = g;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.arc(0, 0, 124, -2.2, -0.94);
+  c.fill();
+  const q = cam.quaternion.clone().invert();
+  for (const b of catalog) {
+    if (b.group !== dest.group && b !== dest) continue;
+    const v = b.pos.clone().sub(pos).applyQuaternion(q),
+      a = Math.atan2(v.x, -v.z),
+      r = clamp(24 + Math.log10(1 + v.length() / dest.r) * 16, 32, 114);
+    c.save();
+    c.translate(sin(a) * r, -cos(a) * r);
+    c.fillStyle = b === dest ? '#78ffee' : b.star ? '#ffd492' : '#d7e8ff';
+    c.shadowColor = c.fillStyle;
+    c.shadowBlur = 9;
+    c.beginPath();
+    c.arc(0, 0, b === dest ? 6 : 3.6, 0, 2 * pi);
+    c.fill();
+    c.restore();
+  }
+  c.fillStyle = '#8dffef';
+  c.beginPath();
+  c.moveTo(0, -15);
+  c.lineTo(10, 11);
+  c.lineTo(0, 6);
+  c.lineTo(-10, 11);
+  c.fill();
+  c.restore();
+}
+const { sin, cos } = Math;
+function telemetry() {
+  if (site) {
+    $('#clock').textContent = 'Local ' + timeName(site.phase);
+    $('#phase').value = site.phase * 1000;
+    return;
+  }
+  $('#alt').innerHTML = label(
+    distLabel(Math.max(0, pos.distanceTo(dest.pos) - (dest.deep ? 0 : dest.r))),
+  );
+  $('#speed').innerHTML = label(distLabel(vel.length()) + '/s');
+  radar();
+  const tag = $('#tag');
+  tag.hidden = true;
+  for (const b of catalog) {
+    if (b === dest || b.group !== dest.group) continue;
+    const v = b.pos.clone().sub(pos),
+      d = v.length();
+    v.setLength(1000).project(cam);
+    const x = (v.x + 1) * 0.5,
+      y = (1 - v.y) * 0.5;
+    if (
+      dest.pos
+        .clone()
+        .sub(pos)
+        .distanceTo(v.clone().unproject(cam).setLength(pos.distanceTo(dest.pos))) <
+        dest.r * 1.1 &&
+      d > pos.distanceTo(dest.pos)
+    )
+      continue;
+    if (v.z > 1 || x < 0.24 || x > 0.82 || y < 0.15 || y > 0.69 || (x < 0.63 && y > 0.49)) continue;
+    tag.style.left = x * 100 + '%';
+    tag.style.top = y * 100 + '%';
+    tag.innerHTML =
+      '<b></b><div>' + b.name + '<small>' + distLabel(d) + '</small></div>' + icon('arrow');
+    tag.dataset.to = b.id;
+    tag.hidden = false;
+    break;
+  }
+}
+function numberVisited() {
+  return catalog.filter((b) => journal[b.id]).length;
+}
+function panel(a) {
+  if (mod === a) {
+    closePanel();
+    return;
+  }
+  mod = a;
+  resetKeys();
+  $('#modal').hidden = false;
+  $$('nav button').forEach((el) => el.classList.toggle('active', el.dataset.a === a));
+  const titles = {
+    atlas: 'Star atlas',
+    hangar: 'Hangar',
+    log: 'Logbook',
+    info: dest.name,
+    help: 'Flight manual',
+  };
+  let sub = 'PARALLAX',
+    html = '';
+  if (a === 'atlas') {
+    sub = numberVisited() + ' / ' + catalog.length + ' visited';
+    html =
+      '<input type="search" placeholder="Find a planet, star or galaxy" aria-label="Search destinations"><div class="filters">' +
+      ['All', 'Solar System', 'Nearby stars', 'Deep sky']
+        .map(
+          (s, i) =>
+            '<button data-filter="' +
+            s +
+            '" class="' +
+            (i === 0 ? 'active' : '') +
+            '">' +
+            s +
+            '</button>',
+        )
+        .join('') +
+      '</div><div id="grid"></div><p>Choose a destination to travel. Select your current location to reset the approach.</p>';
+  }
+  if (a === 'hangar') {
+    sub = 'Craft selection';
+    html =
+      '<div class="models">' +
+      ships
+        .map(
+          ([s, k, c, d, m], i) =>
+            '<button class="model ' +
+            (model === i ? 'selected' : '') +
+            '" data-model="' +
+            i +
+            '"><div>' +
+            badge(i) +
+            '<small>' +
+            k +
+            ' · ' +
+            m +
+            '× speed</small><strong>' +
+            s +
+            '</strong><p>' +
+            d +
+            '</p><span style="color:' +
+            c +
+            '">' +
+            (model === i ? 'In use' : 'Pilot ' + s) +
+            '</span></div></button>',
+        )
+        .join('') +
+      '</div>';
+  }
+  if (a === 'log') {
+    const list = catalog.filter((b) => journal[b.id]);
+    sub = list.length + ' visited · ' + list.filter((b) => journal[b.id] === 2).length + ' landed';
+    html =
+      '<p>Saved in this browser when local storage is available.</p>' +
+      list
+        .map((b) =>
+          row(
+            '<b>' +
+              b.name +
+              '</b><small>' +
+              (journal[b.id] === 2 ? 'Landed' : 'Visited') +
+              ' · ' +
+              b.group +
+              '</small>',
+            '<button data-go="' + b.id + '">Revisit ' + icon('arrow') + '</button>',
+          ),
+        )
+        .join('') +
+      button('atlas', 'Explore more', 'orbit', 'primary');
+  }
+  if (a === 'info') {
+    const b = dest;
+    sub = b.group + ' · ' + b.type;
+    html =
+      '<p>' +
+      b.note +
+      '</p>' +
+      row(
+        b.deep ? 'Approx. distance from Sun' : 'Mean radius' + (b.i >= 10 ? ' (approx.)' : ''),
+        b.deep ? distLabel(b.pos.length()) : distLabel(b.r),
+      ) +
+      (b.site
+        ? row('Landing site', b.site) +
+          row('Conditions', b.weather) +
+          row('Life', b.i === 0 ? 'Confirmed on Earth' : 'No confirmed detection')
+        : '') +
+      '<p>' +
+      (b.giant ? 'The platform is fictional. There is no solid ground to stand on here. ' : '') +
+      (b.i >= 10
+        ? 'Distant views are artistic models. '
+        : 'Solar positions are frozen at 2 Jan 2027, 12:00 UTC. ') +
+      (b.site ? 'Terrain, weather and local time are simulated.' : '') +
+      '</p>' +
+      button('atlas', 'Star atlas', 'orbit', 'primary') +
+      button('help', 'Controls & sources', 'help');
+  }
+  if (a === 'help') {
+    sub = 'Pilot guide';
+    html =
+      [
+        ['Fly or walk', 'W A S D'],
+        ['Look around', 'Drag ← ↑ → ↓'],
+        ['Descend / climb', 'Q E'],
+        ['Boost / run', 'Shift'],
+        ['Speed multiplier', '[ ]'],
+        ['Brake / reset view', 'Space R'],
+        ['Orbit / first-person view', 'O C'],
+        ['Land / take off', 'L'],
+        ['Torch / change local time', 'T N'],
+        ['Star atlas / hangar / logbook', 'M H J'],
+        ['Hide controls / full screen', 'V F'],
+        ['Choose craft', '1 2 3'],
+      ]
+        .map(([s, k]) => row(s, keys(k)))
+        .join('') +
+      '<p>Drag the sky to steer. Scroll to change your field of view. The scanner shows relative bearings on a compressed distance scale. Jump by choosing a marker or a destination in the atlas. On a touch screen, use the joystick and arrow buttons.</p><p>Walk near your ship after touchdown. Use the time slider for a particular light, or run a full cycle in 330 seconds. A torch helps at night. Airless worlds have no weather. Imagined life is optional outside Earth.</p><p>Solar positions are a fixed snapshot. Travel speeds, surface scenery, cloud platforms, weather and deep-space views are simulated. Stars stay visible for navigation.</p><small>Maps & science</small><p><a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · adapted maps under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Ground scans by <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a> · CC0. Astronomy Engine, <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener">JPL</a> and NASA Science. <a href="https://github.com/swc927/parallax-universe/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits and viewing notes</a>.</p>';
+  }
+  const pane = $('.panel');
+  pane.innerHTML =
+    '<div class="head"><div><small>' +
+    sub +
+    '</small><h2 id="panelname">' +
+    titles[a] +
+    '</h2></div><button aria-label="Close" data-a="fly" class="circle glass">' +
+    icon('x') +
+    '</button></div>' +
+    html;
+  pane.scrollTop = 0;
+  pane.focus({ preventScroll: true });
+  if (a === 'atlas') {
+    const input = $('#modal input');
+    let group = 'All';
+    const show = () => {
+      const targets = catalog.filter(
+        (b) =>
+          (group === 'All' || group === b.group) &&
+          (b.name + ' ' + b.type + ' ' + b.group)
+            .toLowerCase()
+            .includes(input.value.toLowerCase().trim()),
+      );
+      $('#grid').innerHTML =
+        targets
+          .map(
+            (b) =>
+              '<button class="card" data-go="' +
+              b.id +
+              '"><div class="orb" style="--c:' +
+              b.air +
+              '36;background-image:url(' +
+              (window.packed[b.map] || window.packed.stars) +
+              ')"></div><div>' +
+              b.name +
+              '<small>' +
+              (dest === b
+                ? 'Current location'
+                : distLabel(pos.distanceTo(b.pos)) + (journal[b.id] ? ' ✓' : '')) +
+              '</small></div></button>',
+          )
+          .join('') || '<p>No matching destinations.</p>';
+    };
+    input.oninput = show;
+    $$('[data-filter]').forEach(
+      (el) =>
+        (el.onclick = () => {
+          group = el.dataset.filter;
+          $$('[data-filter]').forEach((e) => e.classList.toggle('active', e === el));
+          show();
+        }),
+    );
+    show();
+  }
+}
+function action(a) {
+  if (transition || boot) return;
+  if (['atlas', 'hangar', 'log', 'help', 'info'].includes(a)) return panel(a);
+  switch (a) {
+    case 'fly':
+      closePanel();
+      break;
+    case 'audio':
+      sonar();
+      break;
+    case 'fullscreen':
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen)
+        document.documentElement.requestFullscreen().catch(() => notice('Full screen unavailable'));
+      else notice('Use browser full screen');
+      break;
+    case 'camera':
+      if (site) {
+        action('return');
+        notice('View reset to the landing site');
+        break;
+      }
+      first = !first;
+      notice(first ? 'First-person view' : 'Chase view');
+      refresh();
+      break;
+    case 'orbit':
+      if (!site) orbitToggle();
+      break;
+    case 'land':
+      if (!site && dest.site) jump(dest, 'land');
+      else if (!site) notice('This object has no landing site');
+      break;
+    case 'lift':
+      if (site) jump(dest, 'lift');
+      break;
+    case 'next':
+      jump(bodies[$('#tag').dataset.to]);
+      break;
+    case 'return':
+      site.eye.set(0, 1.7, 7);
+      yaw = 0;
+      pitch = -0.12;
+      break;
+    case 'weather':
+      site.weather = !site.weather;
+      refresh();
+      notice(site.weather ? dest.weather : 'Calm conditions');
+      break;
+    case 'cycle':
+      site.auto = !site.auto;
+      refresh();
+      break;
+    case 'torch':
+      site.torch = !site.torch;
+      refresh();
+      break;
+    case 'life':
+      site.wildlife.visible = !site.wildlife.visible;
+      refresh();
+      break;
+  }
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button');
+  if (e.target === $('#modal')) closePanel();
+  if (!el || transition) return;
+  const { a, go, model: i } = el.dataset;
+  if (a) action(a);
+  if (go) jump(bodies[go]);
+  if (i != null) {
+    choose(+i);
+    closePanel();
+    notice('Piloting ' + ships[model][0]);
+  }
+});
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Escape') {
+    if (hide) {
+      hide = false;
+      $('#hud').hidden = false;
+    }
+    return closePanel();
+  }
+  if (mod || transition || boot) return;
+  if (e.target.type === 'range' && e.code.startsWith('Arrow')) return;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.repeat) return;
+  held.add(e.code);
+  const a = {
+    KeyM: 'atlas',
+    KeyH: 'hangar',
+    KeyJ: 'log',
+    KeyF: 'fullscreen',
+    KeyC: 'camera',
+    KeyL: site ? 'lift' : 'land',
+    KeyO: 'orbit',
+    KeyI: 'info',
+    Slash: 'help',
+  }[e.code];
+  if (a) return action(a);
+  if (e.code === 'KeyV') {
+    $('#hud').hidden = hide = !hide;
+    if (hide) notice('V to restore controls');
+  }
+  if (e.code === 'KeyR') {
+    if (site) action('return');
+    else spawn(dest);
+  }
+  if (e.code === 'KeyT' && site) action('torch');
+  if (e.code === 'KeyN' && site) {
+    site.phase = site.phase < 0.23 || site.phase > 0.77 ? 0.47 : 0.92;
+    site.auto = false;
+    refresh();
+  }
+  if (/^Digit[123]$/.test(e.code)) {
+    choose(Number(e.key) - 1);
+    notice('Piloting ' + ships[model][0]);
+  }
+  if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+    boost = clamp(boost * (e.code === 'BracketLeft' ? 0.5 : 2), 0.125, 32);
+    notice('Flight speed ×' + boost);
+  }
+  if (e.code === 'Space') {
+    vel.setScalar(0);
+    if (orbit) orbitToggle();
+  }
+});
+window.addEventListener('keyup', (e) => held.delete(e.code));
+window.addEventListener('blur', resetKeys);
+const canvas = renderer.domElement;
+canvas.onpointerdown = (e) => {
+  if (mod || transition || boot) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  if (orbit) orbitToggle();
+};
+canvas.onpointermove = (e) => {
+  if (e.pointerId !== drag?.id) return;
+  let speed = (0.0039 * ships[model][5]) / zoom;
+  yaw -= (e.clientX - drag.x) * speed;
+  pitch = clamp(pitch - (e.clientY - drag.y) * speed, -1.565, 1.565);
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+};
+canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
+canvas.onwheel = (e) => {
+  if (!site) zoom = clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.62, 4);
+};
+$('#stick').onpointerdown = (e) => {
+  e.currentTarget.setPointerCapture(e.pointerId);
+  joystick(e);
+};
+function joystick(e) {
+  const rect = $('#stick').getBoundingClientRect();
+  stick
+    .set(e.clientX - rect.x - rect.width / 2, 0, e.clientY - rect.y - rect.height / 2)
+    .divideScalar(35)
+    .clampLength(0, 1);
+  $('#stick b').style.transform = 'translate(' + stick.x * 31 + 'px,' + stick.z * 31 + 'px)';
+}
+$('#stick').onpointermove = (e) => {
+  if (e.currentTarget.hasPointerCapture(e.pointerId)) joystick(e);
+};
+$('#stick').onlostpointercapture = () => {
+  stick.setScalar(0);
+  $('#stick b').style.transform = 'none';
+};
+$$('[data-key]').forEach((el) => {
+  el.onpointerdown = (e) => {
+    el.setPointerCapture(e.pointerId);
+    held.add(el.dataset.key);
+  };
+  el.onlostpointercapture = () => held.delete(el.dataset.key);
+});
+const axis = (p, n) => Number(held.has(p)) - Number(held.has(n));
+function flight(dt, u) {
+  const moving = V(
+      axis('KeyD', 'KeyA') + stick.x,
+      axis('KeyE', 'KeyQ'),
+      axis('KeyS', 'KeyW') + stick.z,
+    ).clampLength(0, 1),
+    fast = held.has('ShiftLeft') || held.has('ShiftRight');
+  const turn = axis('ArrowLeft', 'ArrowRight'),
+    rise = axis('ArrowUp', 'ArrowDown');
+  if (orbit && (moving.lengthSq() || turn || rise)) orbitToggle();
+  yaw += turn * dt * 1.31;
+  pitch = clamp(pitch + rise * dt, -1.555, 1.555);
+  if (orbit) {
+    const v = pos
+      .clone()
+      .sub(dest.pos)
+      .applyAxisAngle(V(0, 1, 0), 0.133 * dt);
+    pos.copy(dest.pos).add(v);
+    heading(v.negate());
+  }
+  cam.rotation.set(pitch, yaw, 0, 'YXZ');
+  cam.fov = (cam.aspect < 0.95 ? 70 : 54) / zoom + (fast && moving.lengthSq() ? 3 : 0);
+  if (transition && !reduce) {
+    if (transition.kind === 'warp') cam.fov += sin(pi * u) * 23;
+    else {
+      const f = transition.kind === 'land' ? clamp(u * 2.2, 0, 1) : clamp((1 - u) * 1.9, 0, 1);
+      const look = new T.Quaternion().setFromRotationMatrix(
+        new T.Matrix4().lookAt(pos, dest.pos, V(0, 1, 0)),
+      );
+      cam.quaternion.slerp(look, f);
+      cam.fov *= 1 - f * 0.63;
+    }
+  }
+  cam.updateProjectionMatrix();
+  let d = pos.distanceTo(dest.pos),
+    r = dest.r;
+  const speed = clamp((d - r) * 0.26, r * 0.036, r * 1e7) * (fast ? 6 : 1) * ships[model][4] * boost;
+  if (!transition && !orbit) {
+    const want = moving.clone().applyQuaternion(cam.quaternion).multiplyScalar(speed);
+    vel.lerp(want, 1 - Math.exp(-dt * (moving.lengthSq() ? 5 : 10)));
+    if (vel.length() < 0.1) vel.setScalar(0);
+    const displacement = vel.clone().multiplyScalar(dt);
+    // Sweep the path before moving, including boosted passes near a small body.
+    let best = displacement.length();
+    const dir = displacement.clone().normalize();
+    if (best > 0)
+      for (const b of catalog) {
+        if (b.id === 'orion' || b.id === 'andromeda') continue;
+        const toward = b.pos.clone().sub(pos),
+          at = toward.dot(dir),
+          floor = b.r * (b.id === 'sgr' ? 1.7 : 1.024);
+        if (at < 0 || at > best + floor) continue;
+        const perp = toward.lengthSq() - at * at;
+        if (perp < floor * floor) {
+          best = Math.min(best, Math.max(0, at - Math.sqrt(floor * floor - perp)));
+          vel.setScalar(0);
+        }
+      }
+    pos.addScaledVector(dir, best);
+    const close = catalog
+      .filter((b) => b.pos.distanceTo(pos) < b.r * 4 && b.pos.distanceTo(pos) < d)
+      .sort((a, b) => a.pos.distanceTo(pos) - b.pos.distanceTo(pos))[0];
+    if (close && close !== dest) {
+      dest = close;
+      record(close.id);
+      refresh();
+    }
+  }
+  compose(scene, pos, sim);
+  key.position.copy(lightAt(dest));
+  key.position.multiplyScalar(10);
+  ship.visible = !first;
+  const s = Math.min(1, cam.aspect * 0.95);
+  const warp = transition?.kind === 'warp' && !reduce;
+  const intensity = warp ? sin(pi * u) : !reduce && fast ? moving.length() * 0.16 : 0;
+  travelTime += dt * (warp ? 1.5 : 0.43);
+  const uniforms = streaks.material.uniforms;
+  uniforms.power.value = intensity;
+  uniforms.time.value = travelTime;
+  streaks.visible = false;
+  ship.scale.setScalar(s * (1 - intensity * 0.45));
+  const z = 8 * zoom;
+  ship.position
+    .set(-0.57 * s, -1.29 + sin(sim * 1.09) * 0.033 - (cam.aspect < 0.85 ? 0.32 : 0), -z)
+    .applyQuaternion(cam.quaternion);
+  ship.quaternion
+    .copy(cam.quaternion)
+    .multiply(
+      new T.Quaternion().setFromEuler(
+        new T.Euler(
+          0.113 + moving.z * 0.09,
+          0.23 + sin(sim * 0.2) * 0.09,
+          -0.123 - moving.x * 0.205 + sin(sim * 0.7) * 0.02,
+        ),
+      ),
+    );
+  if (!boot && (sim - probeAt > 1.6 || probeAt < 0)) {
+    probeAt = sim;
+    ship.visible = false;
+    probe.update(renderer, scene);
+    scene.environment = envMap.texture;
+    ship.visible = !first;
+  }
+  streaks.visible = intensity > 0.01;
+  renderer.render(scene, cam);
+}
+function walk(dt, u) {
+  yaw += axis('ArrowLeft', 'ArrowRight') * dt * 1.3;
+  pitch = clamp(pitch + axis('ArrowUp', 'ArrowDown') * dt, -1.53, 1.53);
+  const v = V(axis('KeyD', 'KeyA') + stick.x, 0, axis('KeyS', 'KeyW') + stick.z)
+    .clampLength(0, 1)
+    .applyAxisAngle(V(0, 1, 0), yaw);
+  const eye = site.eye,
+    q = eye.clone().addScaledVector(v, dt * (held.has('ShiftLeft') || held.has('ShiftRight') ? 9 : 3.6));
+  const r = Math.hypot(q.x, q.z);
+  if (r > 2.03 && r < (dest.giant ? 26.4 : 315) && !(dest.i === 0 && site.H(q.x, q.z) < -1.35)) {
+    eye.x = q.x;
+    eye.z = q.z;
+  }
+  eye.y = T.MathUtils.lerp(eye.y, site.H(eye.x, eye.z) + 1.67, 1 - Math.exp(-dt * 18));
+  cam.position.copy(eye);
+  cam.rotation.set(pitch, yaw, 0, 'YXZ');
+  if (transition && !reduce) {
+    const s = transition.kind === 'land' ? clamp((1 - u) * 2, 0, 1) : clamp(u * 2, 0, 1);
+    cam.position.y += s * s * 33;
+    cam.rotation.x -= 0.95 * s;
+    ship.position.y = 0.61 + s * s * 22;
+  } else ship.position.y = 0.61 + 0.016 * sin(sim * 2);
+  site.update(dt, sim, cam);
+  renderer.render(site.env, cam);
+}
+let last = 0,
+  readAt = -1,
+  boot = true;
+function frame(now) {
+  let dt = Math.min(0.08, (now - last) / 1000);
+  last = now;
+  if (mod) dt = 0;
+  sim += dt;
+  if (amp) {
+    amp.gain.setTargetAtTime(
+      sound && !document.hidden ? (transition ? 0.064 : 0.023) : 0,
+      ctx.currentTime,
+      0.12,
+    );
+    hum.frequency.setTargetAtTime(
+      transition ? 98 : site ? 40 : 54 + clamp((vel.length() / dest.r) * 16, 0, 51),
+      ctx.currentTime,
+      0.24,
+    );
+  }
+  if (boot) {
+    compose(scene, pos, sim);
+    if (!tex.earth.image || !tex.clouds.image || !tex.stars.image) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    boot = false;
+  }
+  const u = transition ? advance(now) : 0;
+  if (site) walk(dt, u);
+  else flight(dt, u);
+  if (now - readAt > 90) {
+    readAt = now;
+    telemetry();
+  }
+  if (!$('#loading').hidden) $('#loading').hidden = true;
+  requestAnimationFrame(frame);
+}
+$$('i[data-icon]').forEach((e) => (e.outerHTML = icon(e.dataset.icon)));
+audioIcon();
+choose(0);
+spawn(dest);
+$('#loading small').textContent = 'Loading Earth orbit';
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange', () => {
+  resetKeys();
+  if (document.hidden && amp) amp.gain.value = 0;
+});

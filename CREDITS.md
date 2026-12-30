@@ -20,3 +20,9 @@ Selected frames reviewed on 30 December 2026. Links for comparison only. No film
 | [JPL · Jezero](https://www.youtube.com/watch?v=HceiCCUJTe0) | 0:03 and 0:32 of 0:45 | Rover panorama, dark broken foreground and increasingly pale ridges. |
 | [NASA · Shallow Lightning](https://www.youtube.com/watch?v=tq_6DClZ0Ns) | 0:02 and 0:26–0:30 of 0:52 | Simulated journey from cream swirls into dark blue storm towers. |
 | [Apollo 11 EVA restoration](https://www.youtube.com/watch?v=S9HdPi9Ikhk) | 1:31:17 of 3:02:30 | Low-resolution monochrome reference for deep shadows and a black sky. |
+
+## Deep sky textures
+
+* [Hubble’s sharpest view of the Orion Nebula](https://esahubble.org/images/heic0601a/) — NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+* [Andromeda Galaxy, PIA04921](https://science.nasa.gov/photojournal/andromeda-galaxy/) — NASA/JPL/California Institute of Technology. GALEX false-colour ultraviolet image.
+* The images are re-encoded, lit and spread across layers for motion parallax. Depth, star particles, scale of the glowing region and hidden views are interpretations.

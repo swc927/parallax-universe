@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Parallax · Space Explorer</title><style>/*STYLE*/</style></head>
+<body>
+<div id="hud">
+<header>
+<div class="brand"><svg viewBox="0 0 55 48" width="50" height="44" fill="none" stroke="currentColor"><circle cx="27" cy="24" r="15" stroke-width="2.7"/><ellipse cx="27" cy="24" rx="28" ry="7" transform="rotate(-36 27 24)" stroke-width="2.3"/><path fill="#79ffed" stroke="none" d="M43 0q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7"/></svg>PARALLAX</div>
+<nav class="glass"><button data-a="fly" class="active"><i data-icon="nav"></i><span>Flight</span></button><button data-a="atlas"><i data-icon="orbit"></i><span>Star atlas</span></button><button data-a="hangar"><i data-icon="ufo"></i><span>Hangar</span></button><button data-a="log"><i data-icon="book"></i><span>Logbook</span></button></nav>
+<div class="tools"><button data-a="audio" title="Enable cabin sound" class="circle glass"></button><button data-a="camera" title="Switch camera (C)" class="circle glass"><i data-icon="cam"></i></button><button data-a="fullscreen" title="Full screen (F)" class="circle glass"><i data-icon="max"></i></button><button data-a="help" title="Flight manual (?)" class="circle glass"><i data-icon="help"></i></button></div>
+</header>
+<section id="telemetry">
+<div class="eyebrow"><b class="dot"></b><span id="sector"></span></div>
+<div class="row"><h1 id="world"></h1><button class="info" data-a="info" title="About this destination"><i data-icon="info"></i></button></div>
+<div id="class"></div>
+<div id="readings"><div><small id="unit">Altitude</small><strong id="alt"></strong></div><div><small>Speed</small><strong id="speed"></strong></div></div>
+<div id="actions" class="row"></div>
+</section>
+<div id="credit"></div><div id="site" class="glass"></div>
+<button id="tag" data-a="next"></button>
+<button id="craft" data-a="hangar"><span id="badge"></span><div><small>Active craft</small><strong></strong></div><i data-icon="up"></i></button>
+<div id="hints"></div>
+<button id="scanner" data-a="atlas" aria-label="Radar · Open star atlas" title="Contact bearings · Star atlas"><canvas width="300" height="300" id="radar"></canvas></button>
+<div id="touch"><div id="stick"><b></b></div><div class="rocker"><button class="circle glass" data-key="KeyE">↑</button><button class="circle glass" data-key="KeyQ">↓</button></div></div>
+<div id="aim"></div>
+</div>
+<div id="notice" role="status"></div>
+<div id="modal" hidden><section class="panel glass" role="dialog" aria-modal="true" aria-labelledby="panelname" tabindex="-1"></section></div>
+<div id="jump" hidden><div><small id="travel"></small><h2></h2><div class="track"><div></div></div></div></div>
+<div id="loading"><div class="brand">PARALLAX</div><small>Preparing your flight</small></div>
+<script>/*APP*/</script></body></html><!--NOTICES-->
